@@ -6,6 +6,33 @@ export const MEMBERS_LIST = [
 
 const MONTHLY_FEE_RULES = (name: string) => name === '곽상태' ? 20000 : 30000;
 
+/**
+ * YY.MM.DD 형식의 날짜를 파싱하여 연도, 월, 일을 반환
+ * @param dateStr - YY.MM.DD 형식의 날짜 문자열
+ * @returns { year: number, month: number, day: number } 또는 null (파싱 실패 시)
+ */
+const parseTransactionDate = (dateStr: string) => {
+  try {
+    const parts = dateStr.split('.');
+    if (parts.length < 2) return null;
+
+    const yy = parseInt(parts[0], 10);
+    const mm = parseInt(parts[1], 10);
+    const dd = parts.length >= 3 ? parseInt(parts[2], 10) : 1;
+
+    // YY 파싱: 00~30 → 2000~2030, 31~99 → 2031~2099
+    // (2030년까지는 2000년대로, 그 이후도 2000년대로 처리)
+    const year = 2000 + yy;
+
+    if (isNaN(yy) || isNaN(mm) || isNaN(dd)) return null;
+    if (yy < 0 || yy > 99 || mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
+
+    return { year, month: mm, day: dd };
+  } catch {
+    return null;
+  }
+};
+
 // Configurable start dates per member
 const GET_START_DATE = (name: string) => {
   // 곽상태: 2025년 1월부터 계산
@@ -39,9 +66,10 @@ export const calculateUnpaidStatus = (transactions: Transaction[]) => {
     const paidAmount = transactions.reduce((sum, t) => {
       if (t.content !== member || t.deposit <= 0) return sum;
 
-      const [yy, mm] = t.date.split('.').map(Number);
-      const txYear = 2000 + yy;
-      const txMonth = mm;
+      const parsedDate = parseTransactionDate(t.date);
+      if (!parsedDate) return sum; // 파싱 실패 시 건너뜀
+
+      const { year: txYear, month: txMonth } = parsedDate;
 
       // Only count payments made within the liability period
       if (txYear > startYear || (txYear === startYear && txMonth >= startMonth)) {
@@ -139,13 +167,17 @@ export const getYearlyData = (transactions: Transaction[], year: string) => {
 
   filtered.forEach(t => {
     try {
-      const parts = t.date.split('.');
-      const monthIdx = parseInt(parts[1], 10) - 1;
+      const parsedDate = parseTransactionDate(t.date);
+      if (!parsedDate) return;
+
+      const monthIdx = parsedDate.month - 1;
       if (monthIdx >= 0 && monthIdx < 12) {
         monthlyData[monthIdx].deposit += t.deposit;
         monthlyData[monthIdx].withdrawal += t.withdrawal;
       }
-    } catch (e) {}
+    } catch (e) {
+      console.warn('[getYearlyData] Date parsing failed:', t.date, e);
+    }
   });
 
   return monthlyData;

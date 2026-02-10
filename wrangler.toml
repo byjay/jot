@@ -1,7 +1,8 @@
 name = "jot"
 compatibility_date = "2024-01-01"
+pages_build_output_dir = "dist"
 
 [[d1_databases]]
-binding = "DB" # Available in your Functions on env.DB
+binding = "DB"
 database_name = "jot-db"
-database_id = "PLACEHOLDER_DB_ID" # Will be updated after creation
+database_id = "4f4d41be-cb6d-409a-b61c-fa41f2811ea6"
