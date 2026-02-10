@@ -41,6 +41,15 @@ export default function App() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const [chatInput, setChatInput] = useState('');
+  const [copiedMessageId, setCopiedMessageId] = useState<number | null>(null);
+
+  // Quick Prompts (추천 질문)
+  const quickPrompts = [
+    "내가 미납한 달은 언제야?",
+    "이번 달 총 지출액是多少?",
+    "누가 가장 많이 냈어?",
+    "내 총 납부액是多少?",
+  ];
 
   // Initialize Data
   useEffect(() => {
@@ -182,7 +191,9 @@ export default function App() {
       timestamp: new Date().toLocaleTimeString()
     };
 
-    setChatMessages(prev => [...prev, userMsg]);
+    const updatedMessages = [...chatMessages, userMsg];
+    setChatMessages(updatedMessages);
+    localStorage.setItem('chatHistory', JSON.stringify(updatedMessages));
     setChatInput('');
     setIsTyping(true);
 
@@ -196,13 +207,45 @@ export default function App() {
         content: answer,
         timestamp: new Date().toLocaleTimeString()
       };
-      setChatMessages(prev => [...prev, aiMsg]);
+      const finalMessages = [...updatedMessages, aiMsg];
+      setChatMessages(finalMessages);
+      localStorage.setItem('chatHistory', JSON.stringify(finalMessages));
     } catch (err) {
       console.error(err);
     } finally {
       setIsTyping(false);
     }
   };
+
+  const handleQuickPrompt = (prompt: string) => {
+    setChatInput(prompt);
+    setTimeout(() => {
+      handleSendMessage();
+    }, 100);
+  };
+
+  const handleClearChat = () => {
+    setChatMessages([]);
+    localStorage.removeItem('chatHistory');
+  };
+
+  const handleCopyMessage = (content: string, id: number) => {
+    navigator.clipboard.writeText(content);
+    setCopiedMessageId(id);
+    setTimeout(() => setCopiedMessageId(null), 2000);
+  };
+
+  // Load chat history on mount
+  useEffect(() => {
+    const saved = localStorage.getItem('chatHistory');
+    if (saved) {
+      try {
+        setChatMessages(JSON.parse(saved));
+      } catch (e) {
+        console.error('Failed to load chat history:', e);
+      }
+    }
+  }, []);
 
   return (
     <div className="flex justify-center min-h-screen bg-gray-100 font-sans text-gray-900">
@@ -345,34 +388,77 @@ export default function App() {
                 <span className="material-icons-round">smart_toy</span>
                 <span className="font-bold">사이좋계 AI 비서</span>
               </div>
-              <button onClick={() => setShowChat(false)}>
-                <span className="material-icons-round">close</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleClearChat}
+                  className="p-2 rounded-full hover:bg-white/20 transition-colors"
+                  title="대화 지우기"
+                >
+                  <span className="material-icons-round text-lg">delete_outline</span>
+                </button>
+                <button onClick={() => setShowChat(false)}>
+                  <span className="material-icons-round">close</span>
+                </button>
+              </div>
             </header>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50 flex flex-col no-scrollbar">
               {chatMessages.length === 0 && (
                 <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 mt-4 text-center">
-                  <p className="text-sm text-gray-600 leading-relaxed">
+                  <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <span className="material-icons-round text-white text-2xl">psychology</span>
+                  </div>
+                  <p className="text-sm text-gray-700 leading-relaxed mb-4">
                     안녕하세요, <span className="font-bold text-blue-600">{loginName}</span>님!<br />
-                    계무 업무를 도와드리는 AI 비서입니다.<br />
-                    <b>"내가 미납한 달은 언제야?"</b> <br />또는 입출금 내역에 대해 물어보세요.
+                    계무 업무를 도와드리는 AI 비서입니다.
                   </p>
+
+                  {/* Quick Prompts */}
+                  <div className="mt-4 space-y-2">
+                    <p className="text-xs text-gray-500 font-medium mb-2">빠른 질문</p>
+                    {quickPrompts.map((prompt, idx) => (
+                      <button
+                        key={idx}
+                        onClick={() => handleQuickPrompt(prompt)}
+                        className="w-full text-left px-3 py-2 bg-gray-50 hover:bg-blue-50 rounded-xl text-sm text-gray-700 hover:text-blue-700 transition-colors flex items-center gap-2"
+                      >
+                        <span className="material-icons-round text-base text-gray-400">flash_on</span>
+                        <span>{prompt}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
               {chatMessages.map(msg => (
                 <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[80%] px-4 py-3 rounded-2xl text-sm shadow-sm ${msg.role === 'user' ? 'bg-blue-600 text-white rounded-tr-none' : 'bg-white text-gray-800 rounded-tl-none border border-gray-100'}`}>
-                    {msg.content}
+                  <div className={`max-w-[80%] group relative`}>
+                    <div className={`px-4 py-3 rounded-2xl text-sm shadow-sm ${msg.role === 'user'
+                      ? 'bg-blue-600 text-white rounded-tr-none'
+                      : 'bg-white text-gray-800 rounded-tl-none border border-gray-100'}`}>
+                      {msg.content}
+                    </div>
+                    <div className={`flex items-center gap-1 mt-1 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                      <span className="text-[10px] text-gray-400">{msg.timestamp}</span>
+                      {msg.role === 'assistant' && (
+                        <button
+                          onClick={() => handleCopyMessage(msg.content, msg.id)}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity p-1"
+                        >
+                          <span className="material-icons-round text-xs text-gray-400">
+                            {copiedMessageId === msg.id ? 'check' : 'content_copy'}
+                          </span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))}
               {isTyping && (
                 <div className="flex justify-start">
                   <div className="bg-white px-4 py-3 rounded-2xl rounded-tl-none border border-gray-100 flex items-center gap-1 shadow-sm">
-                    <div className="w-1.5 h-1.5 bg-gray-300 rounded-full animate-bounce"></div>
-                    <div className="w-1.5 h-1.5 bg-gray-300 rounded-full animate-bounce [animation-delay:0.2s]"></div>
-                    <div className="w-1.5 h-1.5 bg-gray-300 rounded-full animate-bounce [animation-delay:0.4s]"></div>
+                    <div className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce"></div>
+                    <div className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce [animation-delay:0.2s]"></div>
+                    <div className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce [animation-delay:0.4s]"></div>
                   </div>
                 </div>
               )}
@@ -384,8 +470,9 @@ export default function App() {
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-                placeholder="메시지를 입력하세요..."
+                placeholder="질문을 입력하세요..."
                 className="flex-1 bg-gray-50 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                disabled={isTyping}
               />
               <button
                 onClick={handleSendMessage}
