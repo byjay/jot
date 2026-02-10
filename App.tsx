@@ -8,12 +8,16 @@ import Dashboard from './components/Dashboard';
 import Statistics from './components/Statistics';
 import Community from './components/Community';
 import AdminPanel from './components/AdminPanel';
+import HomeGrid from './components/HomeGrid';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<'home' | 'stats' | 'community' | 'admin'>('home');
+  // Navigation State
+  const [activeTab, setActiveTab] = useState<'home' | 'ledger' | 'stats' | 'community' | 'admin'>('home');
+
+  // Data State
   const [transactions, setTransactions] = useState<Transaction[]>(INITIAL_DATA);
   const [totalBalance, setTotalBalance] = useState<number>(0);
-  
+
   // Login State
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [loginName, setLoginName] = useState('');
@@ -55,7 +59,7 @@ export default function App() {
   const checkLoginNotifications = (name: string) => {
     const unpaidList = calculateUnpaidStatus(transactions);
     const myUnpaid = unpaidList.find(u => u.name === name);
-    
+
     // Get Latest Notice
     const notices = getNotices();
     const latestNotice = notices.length > 0 ? notices[0] : undefined;
@@ -75,10 +79,10 @@ export default function App() {
       setIsLoggedIn(true);
       sessionStorage.setItem('memberName', name);
       setLoginError('');
-      
+
       const adminStatus = name === '김봉정';
       setIsAdmin(adminStatus);
-      
+
       checkLoginNotifications(name);
     } else {
       setLoginError('등록된 회원이 아닙니다.');
@@ -102,7 +106,7 @@ export default function App() {
         return;
       }
       const sorted = [...newTransactions].sort((a, b) => b.id - a.id);
-      
+
       setTransactions(sorted);
       await saveLedger(sorted);
       alert(`데이터가 ${sorted.length}건으로 업데이트 되었습니다.`);
@@ -118,34 +122,33 @@ export default function App() {
     await saveLedger(updatedList);
   };
 
-  // Login Overlay
+  // Login Overlay (SOL Style)
   if (!isLoggedIn) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-bg-dark p-6 relative overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-primary/20 via-bg-dark to-bg-dark pointer-events-none"></div>
-        <div className="glass w-full max-w-sm p-8 rounded-3xl relative z-10 text-center shadow-2xl">
-           <div className="w-16 h-16 bg-primary rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg shadow-primary/30">
-             <span className="material-icons-round text-3xl text-white">lock</span>
-           </div>
-           <h1 className="text-2xl font-extrabold text-white mb-2">사이좋계 장부</h1>
-           <p className="text-white/40 text-xs mb-8">회원 이름을 입력하여 접속하세요.</p>
-           
-           <input 
-             type="text" 
-             value={loginName}
-             onChange={(e) => setLoginName(e.target.value)}
-             placeholder="이름 입력"
-             className="w-full bg-black/30 border border-white/10 rounded-xl px-4 py-3 text-white text-center mb-2 focus:border-primary outline-none transition-colors"
-             onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
-           />
-           {loginError && <p className="text-red-400 text-xs mb-4">{loginError}</p>}
-           
-           <button 
-             onClick={handleLogin}
-             className="w-full bg-primary hover:bg-primary-dark text-white font-bold py-3 rounded-xl shadow-lg shadow-primary/20 transition-all active:scale-95"
-           >
-             입장하기
-           </button>
+      <div className="flex items-center justify-center min-h-screen bg-white p-6 relative overflow-hidden">
+        <div className="w-full max-w-sm p-8 bg-white rounded-3xl shadow-2xl relative z-10 text-center animate-fade-in-up border border-gray-100">
+          <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-6">
+            <span className="material-icons-round text-4xl text-blue-600">lock_open</span>
+          </div>
+          <h1 className="text-2xl font-extrabold text-gray-800 mb-2 tracking-tight">사이좋계</h1>
+          <p className="text-gray-400 text-xs mb-8">안전한 서비스 이용을 위해 이름을 입력해주세요</p>
+
+          <input
+            type="text"
+            value={loginName}
+            onChange={(e) => setLoginName(e.target.value)}
+            placeholder="이름을 입력하세요"
+            className="w-full bg-gray-50 border-2 border-transparent focus:border-blue-500 focus:bg-white rounded-2xl px-4 py-4 text-gray-800 text-center mb-3 font-bold text-lg outline-none transition-all placeholder:font-normal placeholder:text-gray-300"
+            onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
+          />
+          {loginError && <p className="text-red-500 text-xs mb-4 font-medium">{loginError}</p>}
+
+          <button
+            onClick={handleLogin}
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-2xl shadow-lg shadow-blue-500/30 transition-all active:scale-95 text-lg"
+          >
+            시작하기
+          </button>
         </div>
       </div>
     );
@@ -153,30 +156,58 @@ export default function App() {
 
   // Navigation Items
   const navItems = [
-    { id: 'home', icon: 'dashboard', label: '메인' },
+    { id: 'home', icon: 'home', label: '홈' },
+    { id: 'ledger', icon: 'account_balance_wallet', label: '장부' },
     { id: 'stats', icon: 'pie_chart', label: '통계' },
     { id: 'community', icon: 'forum', label: '소통' },
+    { id: 'all', icon: 'menu', label: '전체' },
   ];
 
-  if (isAdmin) {
-    navItems.push({ id: 'admin', icon: 'settings', label: '관리' });
-  }
-
   return (
-    <div className="flex justify-center min-h-screen bg-bg-dark font-sans text-white">
-      <div className="w-full max-w-md bg-bg-dark flex flex-col relative h-screen overflow-hidden shadow-2xl">
-        
-        {/* Global Header */}
-        <header className="h-14 bg-bg-dark/95 backdrop-blur-xl border-b border-white/5 flex items-center justify-center shrink-0 z-50">
-           <h1 className="text-lg font-extrabold text-white tracking-tight">사이좋계 장부</h1>
+    <div className="flex justify-center min-h-screen bg-gray-100 font-sans text-gray-900">
+      <div className="w-full max-w-md bg-[#f5f7fa] flex flex-col relative h-screen overflow-hidden shadow-2xl">
+
+        {/* Global Header (SOL Style: Centered Title) */}
+        <header className="h-14 bg-white/80 backdrop-blur-md sticky top-0 z-40 flex items-center justify-center shrink-0 border-b border-gray-100/50">
+          <div className="absolute left-4">
+            <div onClick={() => setActiveTab('home')} className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 font-bold text-xs ring-2 ring-white shadow-sm cursor-pointer">
+              {loginName[0]}
+            </div>
+          </div>
+
+          <h1 className="text-md font-extrabold text-gray-900 tracking-tight">
+            {activeTab === 'home' ? '사이좋계' :
+              activeTab === 'ledger' ? '장부 내역' :
+                activeTab === 'stats' ? '자산 분석' :
+                  activeTab === 'community' ? '소통 광장' :
+                    activeTab === 'admin' ? '관리자 모드' : '전체 메뉴'}
+          </h1>
+
+          <div className="absolute right-4 flex items-center gap-1">
+            <button onClick={() => setShowNotification(true)} className="p-2 relative rounded-full hover:bg-gray-100 transition-colors">
+              <span className="material-icons-round text-gray-700 text-xl">notifications</span>
+              {notificationData.unpaid && <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white"></span>}
+            </button>
+            {isAdmin && (
+              <button onClick={() => setActiveTab('admin')} className="p-2 rounded-full hover:bg-gray-100 transition-colors">
+                <span className="material-icons-round text-gray-500 text-xl">settings</span>
+              </button>
+            )}
+          </div>
         </header>
 
         {/* Main Content Area */}
-        <div className="flex-1 overflow-y-auto no-scrollbar pb-20 relative">
+        <div className="flex-1 overflow-y-auto no-scrollbar pb-[110px]">
           {activeTab === 'home' && (
-            <Dashboard 
-              transactions={transactions} 
-              totalBalance={totalBalance} 
+            <HomeGrid
+              onNavigate={(tab) => setActiveTab(tab)}
+              isAdmin={isAdmin}
+            />
+          )}
+          {activeTab === 'ledger' && (
+            <Dashboard
+              transactions={transactions}
+              totalBalance={totalBalance}
               currentUser={sessionStorage.getItem('memberName')}
               onEditTransaction={handleEditTransaction}
             />
@@ -184,83 +215,106 @@ export default function App() {
           {activeTab === 'stats' && <Statistics transactions={transactions} />}
           {activeTab === 'community' && <Community />}
           {activeTab === 'admin' && isAdmin && <AdminPanel onUpdateData={handleUpdateData} />}
+          {activeTab === 'all' && (
+            <div className="p-6">
+              <h2 className="text-lg font-bold mb-4">전체 메뉴</h2>
+              <div className="bg-white rounded-2xl p-4 shadow-sm space-y-2">
+                <button onClick={() => setActiveTab('stats')} className="w-full text-left p-3 hover:bg-gray-50 rounded-xl flex items-center gap-3">
+                  <span className="material-icons-round text-blue-500">pie_chart</span>
+                  <span className="font-bold">통계 분석</span>
+                </button>
+                {isAdmin && (
+                  <button onClick={() => setActiveTab('admin')} className="w-full text-left p-3 hover:bg-gray-50 rounded-xl flex items-center gap-3">
+                    <span className="material-icons-round text-gray-500">admin_panel_settings</span>
+                    <span className="font-bold">관리자 패널</span>
+                  </button>
+                )}
+                <button onClick={handleLogout} className="w-full text-left p-3 hover:bg-gray-50 rounded-xl flex items-center gap-3 text-red-500">
+                  <span className="material-icons-round">logout</span>
+                  <span className="font-bold">로그아웃</span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Login Notification Modal */}
+        {/* Notification Modal */}
         {showNotification && (
-          <div className="absolute inset-0 z-[60] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-fade-in">
-             <div className="w-full bg-surface-dark border border-white/10 rounded-3xl shadow-2xl overflow-hidden animate-scale-in">
-                <div className="bg-primary/20 p-4 flex items-center gap-2 border-b border-white/5">
-                   <span className="material-icons-round text-primary-300">notifications_active</span>
-                   <h2 className="font-bold text-white">알림</h2>
-                </div>
-                
-                <div className="p-5 space-y-5">
-                   {/* Unpaid Section */}
-                   {notificationData.unpaid && (
-                     <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4">
-                        <div className="flex items-center gap-2 mb-2 text-red-400">
-                           <span className="material-icons-round text-lg">warning</span>
-                           <span className="text-xs font-bold uppercase tracking-wider">회비 미납 안내</span>
-                        </div>
-                        <p className="text-white text-sm leading-relaxed">
-                           <span className="font-bold">{loginName}</span>님, 현재 <span className="text-red-400 font-bold">{notificationData.unpaid.labels}</span>이 확인되었습니다.
-                        </p>
-                        <p className="text-right text-xl font-extrabold text-red-400 mt-1">
-                           ₩{new Intl.NumberFormat('ko-KR').format(notificationData.unpaid.shortage)}
-                        </p>
-                     </div>
-                   )}
+          <div className="absolute inset-0 z-[60] flex items-center justify-center p-6 bg-black/40 backdrop-blur-sm animate-fade-in">
+            <div className="w-full bg-white rounded-3xl shadow-2xl overflow-hidden animate-scale-in">
+              <div className="bg-gray-50 p-4 flex items-center gap-2 border-b border-gray-100">
+                <h2 className="font-bold text-gray-800 ml-1">알림센터</h2>
+                <button onClick={() => setShowNotification(false)} className="ml-auto text-gray-400 hover:text-gray-600">
+                  <span className="material-icons-round">close</span>
+                </button>
+              </div>
 
-                   {/* Notice Section */}
-                   {notificationData.notice && (
-                     <div className="bg-white/5 border border-white/10 rounded-xl p-4">
-                        <div className="flex items-center gap-2 mb-2 text-primary-300">
-                           <span className="material-icons-round text-lg">campaign</span>
-                           <span className="text-xs font-bold uppercase tracking-wider">최근 공지사항</span>
-                        </div>
-                        <p className="text-white/80 text-sm leading-relaxed whitespace-pre-wrap">
-                           {notificationData.notice.content}
-                        </p>
-                        <p className="text-right text-[10px] text-white/30 mt-2">
-                           {notificationData.notice.date} · {notificationData.notice.user}
-                        </p>
-                     </div>
-                   )}
-                </div>
+              <div className="p-5 space-y-5">
+                {/* Unpaid Section */}
+                {notificationData.unpaid && (
+                  <div className="bg-red-50 border border-red-100 rounded-2xl p-4">
+                    <div className="flex items-center gap-2 mb-2 text-red-600">
+                      <span className="material-icons-round text-lg">error_outline</span>
+                      <span className="text-xs font-bold uppercase tracking-wider">납부 필요</span>
+                    </div>
+                    <p className="text-gray-700 text-sm leading-relaxed mb-2">
+                      <span className="font-bold">{notificationData.unpaid.labels}</span> 회비가 미납되었습니다.
+                    </p>
+                    <p className="text-right text-xl font-extrabold text-red-600">
+                      ₩{new Intl.NumberFormat('ko-KR').format(notificationData.unpaid.shortage)}
+                    </p>
+                  </div>
+                )}
 
-                <div className="p-4 bg-black/20 border-t border-white/5">
-                   <button 
-                     onClick={() => setShowNotification(false)}
-                     className="w-full py-3 bg-white text-bg-dark font-bold rounded-xl active:scale-95 transition-transform"
-                   >
-                     확인했습니다
-                   </button>
-                </div>
-             </div>
+                {/* Notice Section */}
+                {notificationData.notice && (
+                  <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4">
+                    <div className="flex items-center gap-2 mb-2 text-blue-600">
+                      <span className="material-icons-round text-lg">campaign</span>
+                      <span className="text-xs font-bold uppercase tracking-wider">공지사항</span>
+                    </div>
+                    <p className="text-gray-700 text-sm leading-relaxed whitespace-pre-wrap">
+                      {notificationData.notice.content}
+                    </p>
+                    <p className="text-right text-[10px] text-gray-400 mt-2">
+                      {notificationData.notice.date} · {notificationData.notice.user}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="p-4 bg-gray-50 border-t border-gray-100">
+                <button
+                  onClick={() => setShowNotification(false)}
+                  className="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl active:scale-95 transition-transform shadow-lg shadow-blue-500/20"
+                >
+                  확인했습니다
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
-        {/* Bottom Navigation */}
-        <nav className="absolute bottom-0 w-full bg-surface-dark/95 backdrop-blur-xl border-t border-white/5 pb-safe pt-1 px-2 flex justify-between items-center z-50 h-[84px]">
-          {navItems.map((item) => (
-            <button 
-              key={item.id}
-              onClick={() => setActiveTab(item.id as any)}
-              className={`flex-1 flex flex-col items-center justify-center gap-1 h-full transition-all duration-300 relative group ${activeTab === item.id ? 'text-white' : 'text-white/30'}`}
-            >
-              <div className={`relative p-1.5 rounded-xl transition-all duration-300 ${activeTab === item.id ? 'bg-white/10 -translate-y-1' : 'group-hover:bg-white/5'}`}>
-                <span className="material-icons-round text-2xl">{item.icon}</span>
-              </div>
-              <span className={`text-[10px] font-medium transition-all duration-300 ${activeTab === item.id ? 'opacity-100' : 'opacity-60'}`}>{item.label}</span>
-            </button>
-          ))}
-        </nav>
-        
-        {/* Quick Logout Button */}
-        <button onClick={handleLogout} className="absolute top-3 right-3 z-[60] p-2 bg-black/20 rounded-full text-white/30 hover:text-white hover:bg-red-500/20 transition-all">
-           <span className="material-icons-round text-sm">logout</span>
-        </button>
+        {/* Floating Bottom Navigation */}
+        <div className="absolute bottom-6 left-5 right-5 z-50">
+          <nav className="bg-white/90 backdrop-blur-xl border border-white/20 px-2 py-2 flex justify-between items-center h-[70px] rounded-[28px] shadow-[0_10px_30px_rgba(0,0,0,0.12)]">
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id as any)}
+                className={`flex-1 flex flex-col items-center justify-center gap-1 h-full transition-all duration-300 relative group ${activeTab === item.id ? 'text-blue-600' : 'text-gray-400'}`}
+              >
+                <div className={`relative p-1 transition-all duration-300 flex items-center justify-center`}>
+                  <span className={`material-icons-round text-[26px] ${activeTab === item.id ? '-translate-y-0.5 scale-110' : 'translate-y-0'} transition-all duration-300`}>{item.icon}</span>
+                  {activeTab === item.id && (
+                    <div className="absolute -bottom-1 w-1 h-1 bg-blue-600 rounded-full animate-bounce"></div>
+                  )}
+                </div>
+                <span className={`text-[9px] font-extrabold ${activeTab === item.id ? 'opacity-100' : 'opacity-60'}`}>{item.label}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
 
       </div>
     </div>

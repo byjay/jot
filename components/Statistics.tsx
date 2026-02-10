@@ -1,50 +1,48 @@
 import React, { useState, useMemo } from 'react';
 import { Transaction } from '../types';
-import { getYearlyData, getExpenseData, getExpenseDetails } from '../services/analysisService';
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-  ArcElement
-} from 'chart.js';
-import { Bar, Doughnut } from 'react-chartjs-2';
+import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title, PointElement, LineElement } from 'chart.js';
+import { Doughnut, Bar } from 'react-chartjs-2';
+import { getExpenseData, getExpenseDetails, getYearlyData } from '../services/analysisService';
 
-ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend, ArcElement);
+ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title, PointElement, LineElement);
 
 interface Props {
   transactions: Transaction[];
 }
 
 export default function Statistics({ transactions }: Props) {
-  const [activeTab, setActiveTab] = useState<'yearly' | 'expense'>('yearly');
-  const [selectedYear, setSelectedYear] = useState('all');
+  const currentYear = new Date().getFullYear().toString();
+  const [filterYear, setFilterYear] = useState<string>(currentYear);
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
 
-  const yearlyData = useMemo(() => getYearlyData(transactions, selectedYear), [transactions, selectedYear]);
-  const expenseData = useMemo(() => getExpenseData(transactions, selectedYear), [transactions, selectedYear]);
+  // 0. Data Guard
+  if (!transactions || transactions.length === 0) {
+    return (
+      <div className="flex flex-col h-full bg-[#f5f7fa] items-center justify-center p-10 text-center animate-fade-in">
+        <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-4 text-gray-300">
+          <span className="material-icons-round text-5xl">analytics</span>
+        </div>
+        <h2 className="text-xl font-extrabold text-gray-800 mb-2">데이터가 없습니다</h2>
+        <p className="text-sm text-gray-400">아직 등록된 거래 내역이 없어<br />통계를 분석할 수 없습니다.</p>
+      </div>
+    );
+  }
 
-  const barData = {
-    labels: Array.from({ length: 12 }, (_, i) => `${i + 1}월`),
-    datasets: [
-      {
-        label: '입금',
-        data: yearlyData.map(d => d.deposit),
-        backgroundColor: 'rgba(74, 222, 128, 0.7)', // green-400
-        borderRadius: 3,
-      },
-      {
-        label: '지출',
-        data: yearlyData.map(d => d.withdrawal),
-        backgroundColor: 'rgba(248, 113, 113, 0.7)', // red-400
-        borderRadius: 3,
-      },
-    ],
-  };
+  const years = useMemo(() => {
+    const s = new Set(transactions.map(t => '20' + t.date.split('.')[0]));
+    const list = Array.from(s).sort().reverse();
+    return list.length > 0 ? list : [currentYear];
+  }, [transactions, currentYear]);
 
+  // Ensure filterYear is valid
+  useMemo(() => {
+    if (filterYear !== 'all' && !years.includes(filterYear)) {
+      setFilterYear(years[0] || 'all');
+    }
+  }, [years, filterYear]);
+
+  // 1. Expense Breakdown (Doughnut)
+  const expenseData = getExpenseData(transactions, filterYear);
   const totalExpense = Object.values(expenseData).reduce((a, b) => a + b, 0);
 
   const doughnutData = {
@@ -52,193 +50,184 @@ export default function Statistics({ transactions }: Props) {
     datasets: [
       {
         data: Object.values(expenseData),
-        backgroundColor: [
-          'rgba(248, 113, 113, 0.8)', // red (Meeting)
-          'rgba(250, 204, 21, 0.8)',  // yellow (Event)
-          'rgba(56, 189, 248, 0.8)',  // blue (Lodging)
-          'rgba(52, 211, 153, 0.8)',  // green (Other)
-        ],
+        backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#6366f1'],
         borderWidth: 0,
-        hoverOffset: 4
+        hoverOffset: 4,
       },
     ],
   };
 
-  const chartOptions = {
-    responsive: true,
+  const doughnutOptions = {
+    cutout: '70%',
     maintainAspectRatio: false,
     plugins: {
-      legend: { position: 'bottom' as const, labels: { color: 'white', font: { size: 10 }, boxWidth: 10 } },
-      title: { display: false },
-    },
-    scales: {
-      x: { ticks: { color: 'rgba(255,255,255,0.7)', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,0.05)' } },
-      y: { ticks: { color: 'rgba(255,255,255,0.7)', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,0.05)' } },
-    },
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: (item: any) => ` ${item.label}: ₩${new Intl.NumberFormat('ko-KR').format(item.raw)}`
+        }
+      }
+    }
   };
 
-  // Helper to render Year Buttons
-  const renderYearSelector = () => (
-    <div className="flex gap-1.5 justify-center mb-3">
-      {['2023', '2024', '2025', '2026', 'all'].map(year => (
-        <button
-          key={year}
-          onClick={() => { setSelectedYear(year); setExpandedCategory(null); }}
-          className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-colors ${
-            selectedYear === year 
-              ? 'bg-white text-bg-dark border-white' 
-              : 'bg-transparent text-white/40 border-white/10'
-          }`}
-        >
-          {year === 'all' ? '전체' : year}
-        </button>
-      ))}
-    </div>
-  );
+  // 2. Yearly Trend (Bar/Line)
+  const yearlyTrend = getYearlyData(transactions, filterYear);
+  const barData = {
+    labels: Array.from({ length: 12 }, (_, i) => `${i + 1}월`),
+    datasets: [
+      {
+        type: 'bar' as const,
+        label: '입금(회비)',
+        data: yearlyTrend.map(d => d.deposit),
+        backgroundColor: '#3b82f6',
+        borderRadius: 4,
+        barThickness: 10,
+      },
+      {
+        type: 'line' as const,
+        label: '지출',
+        data: yearlyTrend.map(d => d.withdrawal),
+        borderColor: '#ef4444',
+        borderWidth: 2,
+        pointBackgroundColor: '#ef4444',
+        tension: 0.3,
+      }
+    ],
+  };
+
+  const barOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    scales: {
+      x: {
+        grid: { display: false },
+        ticks: { font: { size: 10 }, color: '#9ca3af' }
+      },
+      y: {
+        display: false,
+        grid: { display: false }
+      }
+    },
+    plugins: {
+      legend: {
+        position: 'bottom' as const,
+        labels: { font: { size: 10, family: 'sans-serif', weight: 'bold' }, usePointStyle: true, boxWidth: 6, color: '#4b5563' }
+      }
+    }
+  };
+
+  const detailedExpenses = expandedCategory ? getExpenseDetails(transactions, filterYear, expandedCategory) : [];
+  const topCategoryEntry = Object.entries(expenseData).sort((a, b) => b[1] - a[1])[0];
+  const topCategoryName = topCategoryEntry ? topCategoryEntry[0] : '-';
 
   return (
-    <div className="flex flex-col min-h-full bg-bg-dark animate-fade-in p-4 pb-24">
-      {/* Sub-header Tabs */}
-      <div className="flex bg-surface-dark p-0.5 rounded-lg mt-1 mb-4 border border-white/5">
-          <button 
-            onClick={() => setActiveTab('yearly')}
-            className={`flex-1 py-1.5 text-[11px] font-bold rounded-md transition-all ${activeTab === 'yearly' ? 'bg-primary text-white shadow-lg' : 'text-white/40'}`}
+    <div className="flex flex-col h-full bg-[#f5f7fa] animate-fade-in p-5 overflow-y-auto no-scrollbar pb-24">
+
+      {/* Header & Year Filter */}
+      <div className="flex justify-between items-center mb-6">
+        <h2 className="text-xl font-extrabold text-gray-800 tracking-tight">자산 분석</h2>
+        <div className="relative">
+          <select
+            value={filterYear}
+            onChange={(e) => setFilterYear(e.target.value)}
+            className="appearance-none bg-white border border-gray-200 text-gray-700 font-bold text-xs rounded-xl pl-3 pr-8 py-2 outline-none shadow-sm focus:border-blue-500 transition-colors"
           >
-            년별 흐름
-          </button>
-          <button 
-            onClick={() => setActiveTab('expense')}
-            className={`flex-1 py-1.5 text-[11px] font-bold rounded-md transition-all ${activeTab === 'expense' ? 'bg-primary text-white shadow-lg' : 'text-white/40'}`}
-          >
-            지출 분석
-          </button>
+            {years.map(y => <option key={y} value={y}>{y}년</option>)}
+            <option value="all">전체 기간</option>
+          </select>
+          <span className="material-icons-round absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 text-sm pointer-events-none">expand_more</span>
+        </div>
       </div>
 
-      {activeTab === 'yearly' && (
-        <div className="space-y-3">
-          {renderYearSelector()}
-          
-          <div className="bg-surface-dark border border-white/5 rounded-2xl p-3 h-56 shadow-xl">
-            <Bar data={barData} options={chartOptions} />
+      {/* 1. Total Expense Summary Card */}
+      <div className="bg-white rounded-3xl p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] mb-4 relative overflow-hidden">
+        <div className="flex justify-between items-start relative z-10 mb-4">
+          <div>
+            <p className="text-[10px] text-gray-400 font-bold mb-1 uppercase tracking-wider">총 지출액</p>
+            <p className="text-2xl font-extrabold text-gray-800 tracking-tight">
+              ₩{new Intl.NumberFormat('ko-KR').format(totalExpense)}
+            </p>
           </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-             <div className="bg-surface-dark border border-white/5 rounded-xl p-3 text-center">
-                <p className="text-[10px] text-white/40 mb-0.5">총 입금</p>
-                <p className="text-base font-bold text-green-400">
-                  +{new Intl.NumberFormat('ko-KR').format(yearlyData.reduce((acc, curr) => acc + curr.deposit, 0))}
-                </p>
-             </div>
-             <div className="bg-surface-dark border border-white/5 rounded-xl p-3 text-center">
-                <p className="text-[10px] text-white/40 mb-0.5">총 지출</p>
-                <p className="text-base font-bold text-red-400">
-                  -{new Intl.NumberFormat('ko-KR').format(yearlyData.reduce((acc, curr) => acc + curr.withdrawal, 0))}
-                </p>
-             </div>
+          <div className="w-10 h-10 bg-red-50 rounded-xl flex items-center justify-center text-red-500 shadow-inner">
+            <span className="material-icons-round text-xl">trending_down</span>
           </div>
         </div>
-      )}
 
-      {activeTab === 'expense' && (
-        <div className="space-y-4">
-          {renderYearSelector()}
+        {/* Doughnut Chart */}
+        <div className="flex items-center justify-center relative mb-4">
+          <div className="w-40 h-40 relative z-10">
+            <Doughnut data={doughnutData} options={doughnutOptions} />
+            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+              <span className="text-[10px] text-gray-400 font-bold">최다 지출</span>
+              <span className="text-sm font-extrabold text-gray-800">{topCategoryName}</span>
+            </div>
+          </div>
+        </div>
 
-          <div className="bg-surface-dark border border-white/5 rounded-2xl p-4 h-60 shadow-xl relative flex items-center justify-center">
-             <Doughnut 
-               data={doughnutData} 
-               options={{
-                 responsive: true,
-                 maintainAspectRatio: false,
-                 cutout: '70%',
-                 plugins: {
-                   legend: { display: false }
-                 }
-               }} 
-             />
-             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none pb-1">
-                <span className="text-white/30 text-[9px] mb-0.5">
-                  {selectedYear === 'all' ? '전체 지출' : `${selectedYear}년 지출`}
-                </span>
-                <span className="text-lg font-bold text-white">
-                  {new Intl.NumberFormat('ko-KR').format(totalExpense)}
-                </span>
-             </div>
+        {/* Legend Grid */}
+        <div className="grid grid-cols-2 gap-2">
+          {Object.entries(expenseData).length > 0 ? Object.entries(expenseData).map(([key, value], idx) => (
+            <div
+              key={key}
+              onClick={() => setExpandedCategory(expandedCategory === key ? null : key)}
+              className={`flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-all border ${expandedCategory === key ? 'bg-blue-50 border-blue-100 shadow-sm' : 'bg-gray-50 border-transparent hover:bg-gray-100'}`}
+            >
+              <div className="flex items-center gap-2 overflow-hidden">
+                <div className={`w-2 h-2 rounded-full shrink-0`} style={{ backgroundColor: doughnutData.datasets[0].backgroundColor[idx] || '#ccc' }}></div>
+                <span className="text-[10px] text-gray-600 font-bold truncate">{key}</span>
+              </div>
+              <span className="text-[10px] text-gray-500 font-mono font-medium">
+                {((value / totalExpense) * 100).toFixed(0)}%
+              </span>
+            </div>
+          )) : (
+            <p className="col-span-2 text-center text-xs text-gray-400 py-2">지출 내역이 없습니다.</p>
+          )}
+        </div>
+      </div>
+
+      {/* 2. Detailed Breakdown (Expandable) */}
+      {expandedCategory && (
+        <div className="bg-white rounded-3xl p-5 shadow-[0_4px_20px_rgba(0,0,0,0.03)] mb-4 animate-fade-in-down border border-blue-100 relative overflow-hidden">
+          <div className="absolute top-0 left-0 w-1 h-full bg-blue-500/50"></div>
+          <div className="flex items-center justify-between mb-3 pb-2 border-b border-gray-50 pl-2">
+            <h3 className="font-bold text-gray-800 text-sm flex items-center gap-2">
+              {expandedCategory} 상세
+            </h3>
+            <button onClick={() => setExpandedCategory(null)} className="text-gray-300 hover:text-gray-600 transition-colors">
+              <span className="material-icons-round text-lg">close</span>
+            </button>
           </div>
 
-          {/* Custom Legend & Detail List */}
-          <div className="space-y-2">
-            <p className="text-[10px] text-white/40 text-center mb-1">항목을 터치하여 상세 내역을 확인하세요.</p>
-            {Object.entries(expenseData).sort((a,b) => b[1] - a[1]).map(([cat, amount], idx) => {
-              const percentage = totalExpense > 0 ? ((amount / totalExpense) * 100).toFixed(1) : '0';
-              const colors = ['bg-red-400', 'bg-yellow-400', 'bg-sky-400', 'bg-emerald-400'];
-              const isExpanded = expandedCategory === cat;
-              
-              const details = isExpanded ? getExpenseDetails(transactions, selectedYear, cat) : [];
-              const groupedDetails = details.reduce((acc, tx) => {
-                const month = tx.date.substring(0, 5); 
-                if (!acc[month]) acc[month] = [];
-                acc[month].push(tx);
-                return acc;
-              }, {} as Record<string, Transaction[]>);
-
-              return (
-                <div key={cat} className={`rounded-xl border transition-all overflow-hidden ${isExpanded ? 'bg-surface-dark border-white/20' : 'bg-surface-dark border-white/5 hover:bg-white/5'}`}>
-                   <div 
-                      className="flex items-center justify-between p-2.5 cursor-pointer"
-                      onClick={() => setExpandedCategory(isExpanded ? null : cat)}
-                   >
-                      <div className="flex items-center gap-2.5">
-                          <div className={`w-2.5 h-2.5 rounded-full ${colors[idx % colors.length]} shadow-[0_0_8px_rgba(0,0,0,0.5)]`}></div>
-                          <span className="text-[13px] font-bold text-white">{cat}</span>
-                      </div>
-                      <div className="text-right flex items-center gap-2">
-                          <div>
-                            <p className="text-[13px] font-bold text-white">
-                              {new Intl.NumberFormat('ko-KR').format(amount)}원
-                            </p>
-                            <p className="text-[9px] text-white/40">{percentage}%</p>
-                          </div>
-                          <span className={`material-icons-round text-white/20 transition-transform duration-300 text-sm ${isExpanded ? 'rotate-180' : ''}`}>expand_more</span>
-                      </div>
-                   </div>
-
-                   <div className={`transition-all duration-300 ease-in-out overflow-hidden ${isExpanded ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0'}`}>
-                     <div className="bg-black/20 border-t border-white/5 p-2.5">
-                       {details.length === 0 ? (
-                         <p className="text-center text-[10px] text-white/30 py-3">상세 내역이 없습니다.</p>
-                       ) : (
-                         <div className="space-y-3 max-h-56 overflow-y-auto custom-scrollbar pr-1">
-                           {Object.keys(groupedDetails).sort().reverse().map(month => (
-                             <div key={month}>
-                               <h4 className="text-[9px] font-bold text-primary-300 mb-1 ml-0.5">{month}</h4>
-                               <div className="space-y-1">
-                                 {groupedDetails[month].map(tx => (
-                                   <div key={tx.id} className="flex justify-between items-center p-2 bg-white/5 rounded-md border border-white/5">
-                                      <div className="min-w-0 flex-1 mr-2">
-                                         <div className="flex items-center gap-2">
-                                           <span className="text-white/80 font-bold text-[11px] truncate">{tx.rawContent || tx.content}</span>
-                                           <span className="text-[9px] text-white/30">{tx.date.split('.')[2]}일</span>
-                                         </div>
-                                         {tx.memo && <p className="text-[9px] text-white/50 truncate mt-0.5">{tx.memo}</p>}
-                                      </div>
-                                      <span className="text-red-400 font-bold text-[11px] whitespace-nowrap">
-                                        -{new Intl.NumberFormat('ko-KR').format(tx.withdrawal)}
-                                      </span>
-                                   </div>
-                                 ))}
-                               </div>
-                             </div>
-                           ))}
-                         </div>
-                       )}
-                     </div>
-                   </div>
+          <div className="space-y-2 max-h-52 overflow-y-auto custom-scrollbar pr-1 pl-2">
+            {detailedExpenses.length > 0 ? detailedExpenses.map(tx => (
+              <div key={tx.id} className="flex justify-between items-center py-2 border-b border-gray-50 last:border-0 hover:bg-gray-50 px-2 rounded-lg transition-colors">
+                <div className="min-w-0 mr-2">
+                  <p className="text-xs font-bold text-gray-700 truncate">{tx.content}</p>
+                  <p className="text-[10px] text-gray-400 font-mono mt-0.5">{tx.date}</p>
                 </div>
-              );
-            })}
+                <p className="text-xs font-bold text-red-500 whitespace-nowrap">-₩{new Intl.NumberFormat('ko-KR').format(tx.withdrawal)}</p>
+              </div>
+            )) : (
+              <p className="text-center text-xs text-gray-400 py-4">해당 카테고리의 지출 내역이 없습니다.</p>
+            )}
           </div>
         </div>
       )}
+
+      {/* 3. Yearly Trend Chart */}
+      <div className="bg-white rounded-3xl p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] pb-2">
+        <h3 className="font-bold text-gray-800 mb-6 flex items-center gap-2 text-sm">
+          <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center text-blue-500">
+            <span className="material-icons-round text-lg">stacked_bar_chart</span>
+          </div>
+          월별 자산 흐름
+        </h3>
+        <div className="h-44 w-full">
+          <Bar data={barData} options={barOptions} />
+        </div>
+      </div>
+
     </div>
   );
 }

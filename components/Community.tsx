@@ -1,337 +1,307 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { getNotices, saveNotices, getReceipts, saveReceipts } from '../services/storage';
 import { Notice, Receipt } from '../types';
-import { 
-  getNotices, saveNotices, 
-  getReceipts, saveReceipts, uploadReceiptImage 
-} from '../services/storage';
+import { analyzeReceiptWithGemini } from '../services/aiService';
 
 export default function Community() {
-  const [activeTab, setActiveTab] = useState<'notices' | 'receipts'>('notices');
-  const [notices, setNotices] = useState<Notice[]>([]);
-  const [receipts, setReceipts] = useState<Receipt[]>([]);
-  
-  const [isUploading, setIsUploading] = useState(false);
-
-  // Notice State
-  const [newNoticeContent, setNewNoticeContent] = useState('');
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [editingText, setEditingText] = useState('');
-
-  // Refs
-  const pasteAreaRef = useRef<HTMLDivElement>(null);
-
-  // User Info
+  const [activeTab, setActiveTab] = useState<'notice' | 'receipt'>('notice');
+  const [isAdmin, setIsAdmin] = useState(false);
   const currentUser = sessionStorage.getItem('memberName') || '익명';
-  const isAdmin = currentUser === '김봉정';
 
   useEffect(() => {
-    // Load Data from Storage Service
-    setNotices(getNotices());
-    setReceipts(getReceipts());
+    setIsAdmin(currentUser === '김봉정');
+  }, [currentUser]);
 
-    const handleGlobalPaste = (e: ClipboardEvent) => {
-      if (activeTab === 'receipts' && e.clipboardData) {
-        const items = e.clipboardData.items;
-        let found = false;
-        for (let i = 0; i < items.length; i++) {
-          if (items[i].type.indexOf('image') !== -1) {
-             const blob = items[i].getAsFile();
-             if (blob) {
-               processFile(blob);
-               found = true;
-             }
-          }
-        }
-        if (found) e.preventDefault();
-      }
-    };
-    window.addEventListener('paste', handleGlobalPaste);
-    return () => {
-      window.removeEventListener('paste', handleGlobalPaste);
-    };
-  }, [activeTab]);
+  // Notice State
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const [newNotice, setNewNotice] = useState('');
 
-  // ================= NOTICES LOGIC =================
-  const syncNotices = async (updated: Notice[]) => {
-    setNotices(updated);
-    await saveNotices(updated);
-  };
+  // Receipt State
+  const [receipts, setReceipts] = useState<Receipt[]>([]);
+  const [receiptView, setReceiptView] = useState<'grid' | 'list'>('grid');
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleAddNotice = async () => {
-    if (!newNoticeContent.trim()) return;
-    
-    const newNotice: Notice = {
+  // Image Modal
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
+
+  // Load Data
+  useEffect(() => {
+    const loadedNotices = getNotices();
+    setNotices(loadedNotices);
+
+    const loadedReceipts = getReceipts();
+    setReceipts(loadedReceipts);
+  }, []);
+
+  const handlePostNotice = async () => {
+    if (!newNotice.trim()) return;
+    const notice: Notice = {
       id: Date.now(),
       user: currentUser,
-      content: newNoticeContent,
-      date: new Date().toLocaleDateString('ko-KR')
+      content: newNotice,
+      date: new Date().toLocaleDateString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit' }),
     };
-    
-    const updated = [newNotice, ...notices];
-    await syncNotices(updated);
-    setNewNoticeContent('');
+    const updated = [notice, ...notices];
+    setNotices(updated);
+    await saveNotices(updated);
+    setNewNotice('');
   };
 
   const handleDeleteNotice = async (id: number) => {
-    if(!confirm('정말 삭제하시겠습니까?')) return;
-    const updated = notices.filter(n => n.id !== id);
-    await syncNotices(updated);
-  }
-
-  const startEditing = (notice: Notice) => {
-    setEditingId(notice.id);
-    setEditingText(notice.content);
-  };
-
-  const cancelEditing = () => {
-    setEditingId(null);
-    setEditingText('');
-  };
-
-  const saveEditing = async (id: number) => {
-    if (!editingText.trim()) return;
-    const updated = notices.map(n => n.id === id ? { ...n, content: editingText } : n);
-    await syncNotices(updated);
-    setEditingId(null);
-    setEditingText('');
-  };
-
-  // ================= RECEIPTS LOGIC =================
-  const syncReceipts = async (updated: Receipt[]) => {
-    setReceipts(updated);
-    await saveReceipts(updated);
-  };
-
-  const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    processFile(file);
-  };
-
-  const processFile = async (file: File) => {
-    setIsUploading(true);
-    try {
-      // 1. Upload (Mock/Local)
-      const downloadUrl = await uploadReceiptImage(file);
-      
-      // 2. Add to List
-      const newReceipt: Receipt = {
-        id: Date.now(),
-        name: file.name || '이미지',
-        user: currentUser,
-        date: new Date().toLocaleDateString('ko-KR'),
-        dataUrl: downloadUrl
-      };
-
-      const updated = [newReceipt, ...receipts];
-      await syncReceipts(updated);
-      
-    } catch (e) {
-      console.error(e);
-      alert("이미지 처리 중 오류가 발생했습니다.");
-    } finally {
-      setIsUploading(false);
+    if (window.confirm('공지사항을 삭제하시겠습니까?')) {
+      const updated = notices.filter(n => n.id !== id);
+      setNotices(updated);
+      await saveNotices(updated);
     }
   };
 
-  const handleManualPasteClick = () => {
-    if (pasteAreaRef.current) {
-      pasteAreaRef.current.focus();
-      // Provide visual feedback
-      pasteAreaRef.current.style.borderColor = '#8237eb';
-      setTimeout(() => {
-        if (pasteAreaRef.current) pasteAreaRef.current.style.borderColor = 'rgba(255,255,255,0.1)';
-      }, 1000);
-      alert("점선 영역이 활성화되었습니다.\n'붙여넣기' 메뉴를 눌러주세요.");
+  const handleFileUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+
+    const file = files[0];
+    if (!file.type.startsWith('image/')) {
+      alert('이미지 파일만 업로드 가능합니다.');
+      return;
     }
+
+    setIsAnalyzing(true);
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const dataUrl = e.target?.result as string;
+
+      try {
+        // 1. Send to Gemini for analysis
+        const analysis = await analyzeReceiptWithGemini(dataUrl);
+
+        const newReceipt: Receipt = {
+          id: Date.now(),
+          name: file.name,
+          user: currentUser,
+          date: new Date().toLocaleDateString('ko-KR'),
+          dataUrl: dataUrl,
+          amount: analysis?.amount || 0,
+          items: analysis?.items || '항목 점검 필요',
+          purchaseDate: analysis?.purchaseDate || new Date().toLocaleDateString('ko-KR'),
+          category: analysis?.category || '기타',
+          analyzed: !!analysis
+        };
+
+        const updated = [newReceipt, ...receipts];
+        setReceipts(updated);
+        await saveReceipts(updated);
+
+        if (analysis) {
+          alert(`AI 분석 완료!\n${analysis.purchaseDate} / ₩${analysis.amount.toLocaleString()}\n항목: ${analysis.items}`);
+        } else {
+          alert('영수증이 저장되었습니다. (AI 분석 실패)');
+        }
+      } catch (err) {
+        console.error(err);
+        alert('업로드 중 오류가 발생했습니다.');
+      } finally {
+        setIsAnalyzing(false);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
-  const handleDeleteReceipt = async (id: number) => {
-    if(!confirm('영수증을 삭제하시겠습니까?')) return;
-    const updated = receipts.filter(r => r.id !== id);
-    await syncReceipts(updated);
-  }
+  const formatMoney = (amount?: number) => amount ? new Intl.NumberFormat('ko-KR').format(amount) : '0';
 
   return (
-    <div className="flex flex-col h-full bg-bg-dark animate-fade-in p-4 pb-24">
-      {/* Sub-header Tabs */}
-      <div className="flex bg-surface-dark p-0.5 rounded-lg mt-1 mb-4 border border-white/5">
-          <button 
-            onClick={() => setActiveTab('notices')}
-            className={`flex-1 py-1.5 text-[11px] font-bold rounded-md transition-all ${activeTab === 'notices' ? 'bg-primary text-white shadow-lg' : 'text-white/40'}`}
+    <div className="flex flex-col h-full bg-[#f5f7fa] animate-fade-in relative">
+
+      {isAnalyzing && (
+        <div className="absolute inset-0 z-[100] bg-white/80 backdrop-blur-sm flex flex-col items-center justify-center space-y-4">
+          <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+          <div className="text-center">
+            <p className="font-extrabold text-blue-600">Gemini AI</p>
+            <p className="text-xs text-gray-500 font-bold">영수증 내용을 분석하고 있습니다...</p>
+          </div>
+        </div>
+      )}
+
+      {/* Top Tabs */}
+      <div className="bg-white px-5 pt-4 pb-2 sticky top-0 z-20 shadow-sm border-b border-gray-100 flex justify-between items-end">
+        <div className="flex gap-6">
+          <button
+            onClick={() => setActiveTab('notice')}
+            className={`pb-3 text-sm font-bold transition-all relative ${activeTab === 'notice' ? 'text-gray-900 border-b-2 border-gray-900' : 'text-gray-400'}`}
           >
             공지사항
           </button>
-          <button 
-            onClick={() => setActiveTab('receipts')}
-            className={`flex-1 py-1.5 text-[11px] font-bold rounded-md transition-all ${activeTab === 'receipts' ? 'bg-primary text-white shadow-lg' : 'text-white/40'}`}
+          <button
+            onClick={() => setActiveTab('receipt')}
+            className={`pb-3 text-sm font-bold transition-all relative ${activeTab === 'receipt' ? 'text-gray-900 border-b-2 border-gray-900' : 'text-gray-400'}`}
           >
             영수증
           </button>
+        </div>
+        {activeTab === 'receipt' && (
+          <div className="flex bg-gray-100 rounded-lg p-1 mb-2">
+            <button
+              onClick={() => setReceiptView('grid')}
+              className={`p-1.5 rounded-md transition-all ${receiptView === 'grid' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-400'}`}
+            >
+              <span className="material-icons-round text-[18px]">grid_view</span>
+            </button>
+            <button
+              onClick={() => setReceiptView('list')}
+              className={`p-1.5 rounded-md transition-all ${receiptView === 'list' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-400'}`}
+            >
+              <span className="material-icons-round text-[18px]">view_list</span>
+            </button>
+          </div>
+        )}
       </div>
 
-      {isUploading && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm">
-           <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mb-3"></div>
-           <p className="text-white font-bold animate-pulse">이미지 저장 중...</p>
-        </div>
-      )}
+      <div className="flex-1 overflow-y-auto no-scrollbar p-5 pb-24 space-y-4">
 
-      {activeTab === 'notices' && (
-        <div className="space-y-3">
-           {/* New Notice Input */}
-           <div className="bg-surface-dark p-3 rounded-xl border border-white/10">
-              <textarea 
-                value={newNoticeContent}
-                onChange={(e) => setNewNoticeContent(e.target.value)}
-                placeholder="공지사항 입력..."
-                className="w-full bg-transparent text-xs text-white placeholder:text-white/20 focus:outline-none resize-none mb-2"
-                rows={2}
+        {/* NOTICE TAB: All users can post */}
+        {activeTab === 'notice' && (
+          <>
+            <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 mb-4 focus-within:ring-2 focus-within:ring-blue-100 transition-all">
+              <textarea
+                value={newNotice}
+                onChange={(e) => setNewNotice(e.target.value)}
+                placeholder="모두에게 알릴 소식을 적어주세요!"
+                className="w-full bg-gray-50 rounded-xl p-3 text-sm outline-none resize-none min-h-[60px] font-medium"
               />
-              <div className="flex justify-end">
-                <button 
-                  onClick={handleAddNotice}
-                  disabled={!newNoticeContent.trim()}
-                  className="bg-white/10 hover:bg-white/20 disabled:opacity-30 disabled:hover:bg-white/10 text-white text-[10px] font-bold px-3 py-1.5 rounded-lg transition-colors"
+              <div className="flex justify-end mt-2">
+                <button
+                  onClick={handlePostNotice}
+                  disabled={!newNotice.trim()}
+                  className="bg-blue-600 text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-blue-700 transition-all disabled:opacity-30 flex items-center gap-1 shadow-md shadow-blue-500/20"
                 >
-                  등록하기
+                  <span className="material-icons-round text-sm">send</span>
+                  등록
                 </button>
               </div>
-           </div>
+            </div>
 
-           {/* Notice List */}
-           <div className="space-y-2">
-             {notices.map(notice => {
-               const isOwner = notice.user === currentUser;
-               const canManage = isAdmin || isOwner;
-               const isEditing = editingId === notice.id;
-
-               return (
-                 <div key={notice.id} className="bg-surface-dark border border-white/5 rounded-xl p-3 relative group">
-                    {isEditing ? (
-                      <div className="space-y-2">
-                        <textarea 
-                          value={editingText}
-                          onChange={(e) => setEditingText(e.target.value)}
-                          className="w-full bg-black/20 text-xs text-white p-2 rounded-lg border border-primary/30 focus:outline-none resize-none"
-                          rows={3}
-                        />
-                        <div className="flex justify-end gap-2">
-                          <button onClick={cancelEditing} className="text-[10px] bg-white/5 text-white/60 px-2 py-1 rounded">취소</button>
-                          <button onClick={() => saveEditing(notice.id)} className="text-[10px] bg-primary text-white px-2 py-1 rounded font-bold">저장</button>
+            <div className="space-y-3">
+              {notices.length === 0 ? (
+                <div className="text-center py-20 text-gray-300">
+                  <span className="material-icons-round text-5xl mb-3">campaign</span>
+                  <p className="text-sm font-bold">아무 소식도 없어요</p>
+                </div>
+              ) : (
+                notices.map(notice => (
+                  <div key={notice.id} className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 relative group animate-fade-in-up">
+                    <div className="flex justify-between items-start mb-2">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 font-bold text-xs ring-2 ring-white shadow-sm">
+                          {notice.user[0]}
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-[11px] font-extrabold text-gray-800">{notice.user}</span>
+                          <span className="text-[10px] text-gray-400">{notice.date}</span>
                         </div>
                       </div>
-                    ) : (
-                      <>
-                        <div className="flex justify-between items-start mb-1.5">
-                           <div className="flex items-center gap-2">
-                             <div className="w-5 h-5 rounded-full bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center text-[9px] font-bold text-white">
-                               {notice.user[0]}
-                             </div>
-                             <span className="text-[11px] font-bold text-white">{notice.user}</span>
-                             {notice.user === '김봉정' && <span className="bg-yellow-500/20 text-yellow-500 text-[8px] px-1 rounded font-bold">관리자</span>}
-                           </div>
-                           <span className="text-[9px] text-white/30">{notice.date}</span>
-                        </div>
-                        <p className="text-xs text-white/80 leading-relaxed whitespace-pre-wrap">{notice.content}</p>
-                        
-                        {/* Manage Actions */}
-                        {canManage && (
-                          <div className="flex gap-3 justify-end mt-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                             <button 
-                                onClick={() => startEditing(notice)}
-                                className="text-[10px] text-white/40 hover:text-white flex items-center gap-1"
-                             >
-                                <span className="material-icons-round text-[12px]">edit</span> 수정
-                             </button>
-                             <button 
-                                onClick={() => handleDeleteNotice(notice.id)}
-                                className="text-[10px] text-white/40 hover:text-red-400 flex items-center gap-1"
-                             >
-                                <span className="material-icons-round text-[12px]">delete</span> 삭제
-                             </button>
-                          </div>
-                        )}
-                      </>
-                    )}
-                 </div>
-               );
-             })}
-             {notices.length === 0 && (
-               <p className="text-center text-white/20 text-xs py-4">등록된 공지사항이 없습니다.</p>
-             )}
-           </div>
-        </div>
-      )}
-
-      {activeTab === 'receipts' && (
-        <div className="space-y-3">
-          {/* Enhanced Paste Area for Mobile */}
-          <div 
-             ref={pasteAreaRef}
-             contentEditable
-             className="relative bg-surface-dark border-2 border-dashed border-white/10 rounded-xl p-4 flex flex-col items-center justify-center gap-2 hover:border-primary/50 focus:border-primary/50 focus:bg-white/5 outline-none group transition-all"
-             style={{ minHeight: '100px', caretColor: 'transparent' }}
-             onFocus={(e) => {
-               // Ensure paste is possible
-               e.currentTarget.innerHTML = '';
-             }}
-          >
-             <span className="material-icons-round text-3xl text-white/20 group-focus:text-primary transition-colors pointer-events-none">content_paste</span>
-             <p className="text-[11px] text-white/40 font-medium text-center pointer-events-none">
-               PC: <span className="text-white">Ctrl + V</span><br/>
-               모바일: <span className="text-white">여기 터치 후 '붙여넣기'</span>
-             </p>
-          </div>
-
-          <div className="flex gap-2">
-              <label className="flex-1 h-12 bg-surface-dark border border-white/10 rounded-xl flex items-center justify-center cursor-pointer hover:bg-white/5 transition-all">
-                 <input type="file" accept="image/*" className="hidden" onChange={handleReceiptUpload} />
-                 <div className="flex items-center gap-1.5">
-                   <span className="material-icons-round text-base text-white/40">add_photo_alternate</span>
-                   <span className="text-[10px] text-white/60 font-bold">파일 선택</span>
-                 </div>
-              </label>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-             {receipts.map(receipt => {
-               const isOwner = receipt.user === currentUser;
-               const canDelete = isAdmin || isOwner;
-
-               return (
-                 <div key={receipt.id} className="bg-surface-dark rounded-xl overflow-hidden border border-white/5 group relative">
-                    <img src={receipt.dataUrl} alt={receipt.name} className="w-full h-28 object-cover bg-black/20" />
-                    <div className="p-2">
-                      <p className="text-[11px] font-bold truncate">{receipt.name}</p>
-                      <div className="flex justify-between items-center mt-0.5">
-                        <span className="text-[9px] text-white/40">{receipt.user}</span>
-                        <span className="text-[9px] text-white/30">{receipt.date}</span>
-                      </div>
-                    </div>
-                    
-                    {/* Hover Overlay */}
-                    <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
-                      <a href={receipt.dataUrl} download target="_blank" rel="noopener noreferrer" className="bg-white/10 p-2 rounded-full hover:bg-white/20 text-white">
-                        <span className="material-icons-round">open_in_new</span>
-                      </a>
-                      {canDelete && (
-                        <button onClick={() => handleDeleteReceipt(receipt.id)} className="bg-red-500/20 p-2 rounded-full hover:bg-red-500/40 text-red-400">
-                          <span className="material-icons-round">delete</span>
+                      {(isAdmin || notice.user === currentUser) && (
+                        <button onClick={() => handleDeleteNotice(notice.id)} className="text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity p-1">
+                          <span className="material-icons-round text-sm">delete</span>
                         </button>
                       )}
                     </div>
-                 </div>
-               );
-             })}
-             {receipts.length === 0 && (
-               <div className="col-span-2 text-center py-6">
-                 <p className="text-[10px] text-white/20">영수증이 없습니다.</p>
-               </div>
-             )}
+                    <p className="text-gray-800 text-sm leading-relaxed whitespace-pre-wrap font-medium pl-1 mt-1">
+                      {notice.content}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+          </>
+        )}
+
+        {/* RECEIPT TAB */}
+        {activeTab === 'receipt' && (
+          <>
+            <div
+              onClick={() => fileInputRef.current?.click()}
+              className="flex items-center justify-between p-4 bg-white border-2 border-dashed border-gray-200 rounded-2xl cursor-pointer hover:border-blue-400 hover:bg-blue-50/30 transition-all shadow-sm group"
+            >
+              <div className="flex items-center gap-4">
+                <div className="w-10 h-10 bg-blue-100 text-blue-600 rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform shadow-inner">
+                  <span className="material-icons-round text-xl">camera_alt</span>
+                </div>
+                <div>
+                  <p className="text-sm font-extrabold text-gray-800 tracking-tight">영수증 업로드 & AI 분석</p>
+                  <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Touch to Scan Receipt</p>
+                </div>
+              </div>
+              <div className="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center">
+                <span className="material-icons-round text-gray-300 text-sm">add</span>
+              </div>
+              <input type="file" hidden ref={fileInputRef} accept="image/*" onChange={(e) => handleFileUpload(e.target.files)} />
+            </div>
+
+            {receiptView === 'grid' ? (
+              <div className="grid grid-cols-2 gap-3 mt-4">
+                {receipts.map(receipt => (
+                  <div key={receipt.id} className="bg-white p-2 rounded-2xl shadow-sm border border-gray-100 group relative animate-scale-in">
+                    <div className="aspect-[3/4] rounded-xl overflow-hidden bg-gray-100 mb-2 relative cursor-pointer" onClick={() => setPreviewImage(receipt.dataUrl)}>
+                      <img src={receipt.dataUrl} alt="receipt" className="w-full h-full object-cover transition-transform group-hover:scale-105" />
+                      {receipt.analyzed && (
+                        <div className="absolute top-2 right-2 px-2 py-0.5 bg-blue-600/90 text-[8px] text-white font-extrabold rounded-full backdrop-blur-sm flex items-center gap-1">
+                          <span className="material-icons-round text-[10px]">auto_awesome</span> AI
+                        </div>
+                      )}
+                    </div>
+                    <div className="px-1">
+                      <p className="text-xs font-extrabold text-gray-800 truncate">{receipt.name}</p>
+                      <p className="text-[10px] text-red-500 font-bold mt-1">₩{formatMoney(receipt.amount)}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-3 mt-4">
+                {receipts.map(receipt => (
+                  <div key={receipt.id} className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-4 hover:shadow-md transition-shadow cursor-pointer" onClick={() => setPreviewImage(receipt.dataUrl)}>
+                    <div className="w-14 h-14 rounded-xl overflow-hidden bg-gray-50 flex-shrink-0 border border-gray-100">
+                      <img src={receipt.dataUrl} className="w-full h-full object-cover" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex justify-between items-start mb-1">
+                        <span className="text-[10px] font-extrabold text-blue-600 bg-blue-50 px-2 py-0.5 rounded uppercase tracking-wider">{receipt.category || '기타'}</span>
+                        <span className="text-[10px] text-gray-400 font-mono italic">{receipt.purchaseDate || receipt.date}</span>
+                      </div>
+                      <h4 className="text-xs font-extrabold text-gray-800 truncate mb-1">{receipt.items || receipt.name}</h4>
+                      <p className="text-sm font-black text-gray-900 tracking-tight">₩{formatMoney(receipt.amount)}</p>
+                    </div>
+                    <div className="bg-gray-50 p-2 rounded-full">
+                      <span className="material-icons-round text-gray-300 text-sm">visibility</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {receipts.length === 0 && (
+              <div className="text-center py-20 text-gray-300">
+                <p className="text-sm font-bold">등록된 영수증이 없습니다.</p>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* Image Modal */}
+      {previewImage && (
+        <div className="fixed inset-0 z-[110] bg-black/95 flex items-center justify-center p-4 animate-fade-in" onClick={() => setPreviewImage(null)}>
+          <div className="relative max-w-full max-h-full" onClick={e => e.stopPropagation()}>
+            <img src={previewImage} alt="preview" className="max-w-full max-h-full rounded-2xl shadow-2xl ring-4 ring-white/10" />
+            <button
+              onClick={() => setPreviewImage(null)}
+              className="absolute -top-12 right-0 bg-white/10 text-white p-2 rounded-full hover:bg-white/20 transition-colors"
+            >
+              <span className="material-icons-round text-3xl">close</span>
+            </button>
           </div>
         </div>
       )}
+
     </div>
   );
 }

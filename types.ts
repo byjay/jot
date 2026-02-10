@@ -39,4 +39,10 @@ export interface Receipt {
   user: string;
   date: string;
   dataUrl: string;
+  // AI Extracted fields
+  amount?: number;
+  items?: string;
+  purchaseDate?: string;
+  category?: string;
+  analyzed?: boolean;
 }
