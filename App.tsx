@@ -9,10 +9,14 @@ import Statistics from './components/Statistics';
 import Community from './components/Community';
 import AdminPanel from './components/AdminPanel';
 import HomeGrid from './components/HomeGrid';
+import { askGeminiAboutPayments } from './services/aiService';
+import { getPaymentSummaryForAI } from './services/analysisService';
+import { ChatMessage } from './types';
 
 export default function App() {
   // Navigation State
-  const [activeTab, setActiveTab] = useState<'home' | 'ledger' | 'stats' | 'community' | 'admin'>('home');
+  // Navigation State
+  const [activeTab, setActiveTab] = useState<'home' | 'ledger' | 'stats' | 'community' | 'admin' | 'all'>('home');
 
   // Data State
   const [transactions, setTransactions] = useState<Transaction[]>(INITIAL_DATA);
@@ -32,6 +36,12 @@ export default function App() {
 
   // Admin State
   const [isAdmin, setIsAdmin] = useState(false);
+
+  // Chat State
+  const [showChat, setShowChat] = useState(false);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [isTyping, setIsTyping] = useState(false);
+  const [chatInput, setChatInput] = useState('');
 
   // Initialize Data
   useEffect(() => {
@@ -163,6 +173,38 @@ export default function App() {
     { id: 'all', icon: 'menu', label: '전체' },
   ];
 
+  const handleSendMessage = async () => {
+    if (!chatInput.trim()) return;
+
+    const userMsg: ChatMessage = {
+      id: Date.now(),
+      role: 'user',
+      content: chatInput,
+      timestamp: new Date().toLocaleTimeString()
+    };
+
+    setChatMessages(prev => [...prev, userMsg]);
+    setChatInput('');
+    setIsTyping(true);
+
+    try {
+      const context = getPaymentSummaryForAI(transactions, loginName);
+      const answer = await askGeminiAboutPayments(chatInput, context);
+
+      const aiMsg: ChatMessage = {
+        id: Date.now() + 1,
+        role: 'assistant',
+        content: answer,
+        timestamp: new Date().toLocaleTimeString()
+      };
+      setChatMessages(prev => [...prev, aiMsg]);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsTyping(false);
+    }
+  };
+
   return (
     <div className="flex justify-center min-h-screen bg-gray-100 font-sans text-gray-900">
       <div className="w-full max-w-md bg-[#f5f7fa] flex flex-col relative h-screen overflow-hidden shadow-2xl">
@@ -202,6 +244,7 @@ export default function App() {
             <HomeGrid
               onNavigate={(tab) => setActiveTab(tab)}
               isAdmin={isAdmin}
+              transactions={transactions}
             />
           )}
           {activeTab === 'ledger' && (
@@ -295,6 +338,77 @@ export default function App() {
           </div>
         )}
 
+        {/* AI Chat Modal */}
+        {showChat && (
+          <div className="absolute inset-0 z-[70] flex flex-col bg-white animate-fade-in-up">
+            <header className="h-14 bg-gemini-gradient flex items-center justify-between px-4 shrink-0 text-white shadow-md">
+              <div className="flex items-center gap-2">
+                <span className="material-icons-round">smart_toy</span>
+                <span className="font-bold">사이좋계 AI 비서</span>
+              </div>
+              <button onClick={() => setShowChat(false)}>
+                <span className="material-icons-round">close</span>
+              </button>
+            </header>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50 flex flex-col no-scrollbar">
+              {chatMessages.length === 0 && (
+                <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 mt-4 text-center">
+                  <p className="text-sm text-gray-600 leading-relaxed">
+                    안녕하세요, <span className="font-bold text-blue-600">{loginName}</span>님!<br />
+                    계무 업무를 도와드리는 AI 비서입니다.<br />
+                    <b>"내가 미납한 달은 언제야?"</b> <br />또는 입출금 내역에 대해 물어보세요.
+                  </p>
+                </div>
+              )}
+              {chatMessages.map(msg => (
+                <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  <div className={`max-w-[80%] px-4 py-3 rounded-2xl text-sm shadow-sm ${msg.role === 'user' ? 'bg-blue-600 text-white rounded-tr-none' : 'bg-white text-gray-800 rounded-tl-none border border-gray-100'}`}>
+                    {msg.content}
+                  </div>
+                </div>
+              ))}
+              {isTyping && (
+                <div className="flex justify-start">
+                  <div className="bg-white px-4 py-3 rounded-2xl rounded-tl-none border border-gray-100 flex items-center gap-1 shadow-sm">
+                    <div className="w-1.5 h-1.5 bg-gray-300 rounded-full animate-bounce"></div>
+                    <div className="w-1.5 h-1.5 bg-gray-300 rounded-full animate-bounce [animation-delay:0.2s]"></div>
+                    <div className="w-1.5 h-1.5 bg-gray-300 rounded-full animate-bounce [animation-delay:0.4s]"></div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="p-4 bg-white border-t border-gray-100 flex gap-2 items-center">
+              <input
+                type="text"
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+                placeholder="메시지를 입력하세요..."
+                className="flex-1 bg-gray-50 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+              />
+              <button
+                onClick={handleSendMessage}
+                disabled={isTyping || !chatInput.trim()}
+                className="w-12 h-12 bg-blue-600 text-white rounded-xl flex items-center justify-center shadow-lg shadow-blue-200 disabled:opacity-50 transition-all active:scale-95"
+              >
+                <span className="material-icons-round">send</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Floating AI Assistant Button */}
+        {!showChat && (
+          <button
+            onClick={() => setShowChat(true)}
+            className="absolute bottom-28 right-6 z-40 w-14 h-14 bg-gemini-gradient text-white rounded-2xl shadow-xl shadow-purple-500/40 flex items-center justify-center animate-bounce transition-all active:scale-90"
+          >
+            <span className="material-icons-round text-2xl">smart_toy</span>
+          </button>
+        )}
+
         {/* Floating Bottom Navigation */}
         <div className="absolute bottom-6 left-5 right-5 z-50">
           <nav className="bg-white/90 backdrop-blur-xl border border-white/20 px-2 py-2 flex justify-between items-center h-[70px] rounded-[28px] shadow-[0_10px_30px_rgba(0,0,0,0.12)]">
@@ -305,12 +419,12 @@ export default function App() {
                 className={`flex-1 flex flex-col items-center justify-center gap-1 h-full transition-all duration-300 relative group ${activeTab === item.id ? 'text-blue-600' : 'text-gray-400'}`}
               >
                 <div className={`relative p-1 transition-all duration-300 flex items-center justify-center`}>
-                  <span className={`material-icons-round text-[26px] ${activeTab === item.id ? '-translate-y-0.5 scale-110' : 'translate-y-0'} transition-all duration-300`}>{item.icon}</span>
+                  <span className={`material-icons-round text-[26px] ${activeTab === item.id ? '-translate-y-0.5 scale-110' : 'translate-y-0 text-gray-400'} transition-all duration-300`}>{item.icon}</span>
                   {activeTab === item.id && (
-                    <div className="absolute -bottom-1 w-1 h-1 bg-blue-600 rounded-full animate-bounce"></div>
+                    <div className="absolute -inset-1 bg-blue-50 rounded-full -z-10 animate-pulse-soft opacity-50"></div>
                   )}
                 </div>
-                <span className={`text-[9px] font-extrabold ${activeTab === item.id ? 'opacity-100' : 'opacity-60'}`}>{item.label}</span>
+                <span className={`text-[9px] font-extrabold ${activeTab === item.id ? 'text-blue-600' : 'text-gray-400 opacity-60'}`}>{item.label}</span>
               </button>
             ))}
           </nav>

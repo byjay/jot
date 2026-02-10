@@ -139,7 +139,7 @@ export default function Dashboard({ transactions, totalBalance, currentUser, onE
               )}
             </div>
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-2xl font-extrabold text-gray-900 tracking-tight">₩{formatMoney(totalBalance)}</span>
+              <span className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-700 to-indigo-600 tracking-tight">₩{formatMoney(totalBalance)}</span>
             </div>
 
             <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
@@ -174,7 +174,7 @@ export default function Dashboard({ transactions, totalBalance, currentUser, onE
                         onClick={() => setFilterType(type as any)}
                         className={`flex-1 py-2 rounded-xl text-[11px] font-bold border transition-all shadow-sm
                           ${filterType === type
-                            ? (type === 'deposit' ? 'bg-green-50 text-green-600 border-green-200' : type === 'withdrawal' ? 'bg-red-50 text-red-600 border-red-200' : 'bg-gray-800 text-white border-gray-800')
+                            ? (type === 'deposit' ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white border-transparent' : type === 'withdrawal' ? 'bg-gradient-to-r from-rose-500 to-red-600 text-white border-transparent' : 'bg-gray-800 text-white border-gray-800')
                             : 'bg-white text-gray-500 border-gray-200 hover:bg-gray-50'}`}
                       >
                         {type === 'all' ? '전체' : type === 'deposit' ? '입금' : '출금'}
@@ -289,14 +289,14 @@ export default function Dashboard({ transactions, totalBalance, currentUser, onE
               </div>
             </div>
             {memberViewMode === 'status' && (
-              <div className="flex items-center justify-between p-5 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl shadow-lg shadow-blue-500/30 relative overflow-hidden">
-                <div className="absolute right-0 top-0 w-24 h-24 bg-white/10 blur-2xl rounded-full -mr-8 -mt-8 pointer-events-none"></div>
+              <div className="flex items-center justify-between p-5 bg-gradient-to-br from-indigo-600 via-blue-600 to-teal-500 rounded-2xl shadow-xl shadow-blue-500/30 relative overflow-hidden">
+                <div className="absolute right-0 top-0 w-32 h-32 bg-white/10 blur-3xl rounded-full -mr-12 -mt-12 pointer-events-none"></div>
                 <div className="relative z-10 text-white">
-                  <p className="text-xs text-blue-100 font-medium mb-1">총 납입금</p>
-                  <p className="text-3xl font-extrabold tracking-tight">₩{formatMoney(totalPool)}</p>
+                  <p className="text-xs text-blue-50 font-bold mb-1 opacity-80 uppercase tracking-widest">모임 총 자산</p>
+                  <p className="text-3xl font-black tracking-tighter">₩{formatMoney(totalPool)}</p>
                 </div>
-                <div className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center text-white backdrop-blur-sm z-10 shadow-inner border border-white/10">
-                  <span className="material-icons-round text-2xl">groups</span>
+                <div className="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center text-white backdrop-blur-md z-10 shadow-lg border border-white/20 transform rotate-3 hover:rotate-0 transition-transform">
+                  <span className="material-icons-round text-3xl">account_balance</span>
                 </div>
               </div>
             )}

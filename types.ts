@@ -46,3 +46,10 @@ export interface Receipt {
   category?: string;
   analyzed?: boolean;
 }
+
+export interface ChatMessage {
+  id: number;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+}

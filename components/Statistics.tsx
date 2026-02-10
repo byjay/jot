@@ -1,10 +1,31 @@
 import React, { useState, useMemo } from 'react';
 import { Transaction } from '../types';
-import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title, PointElement, LineElement } from 'chart.js';
 import { Doughnut, Bar } from 'react-chartjs-2';
 import { getExpenseData, getExpenseDetails, getYearlyData } from '../services/analysisService';
+import {
+  Chart as ChartJS,
+  ArcElement,
+  Tooltip,
+  Legend,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Title,
+  PointElement,
+  LineElement
+} from 'chart.js';
 
-ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title, PointElement, LineElement);
+// Chart.js 등록
+ChartJS.register(
+  ArcElement,
+  Tooltip,
+  Legend,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  PointElement,
+  LineElement
+);
 
 interface Props {
   transactions: Transaction[];
@@ -76,12 +97,12 @@ export default function Statistics({ transactions }: Props) {
     labels: Array.from({ length: 12 }, (_, i) => `${i + 1}월`),
     datasets: [
       {
-        type: 'bar' as const,
         label: '입금(회비)',
         data: yearlyTrend.map(d => d.deposit),
         backgroundColor: '#3b82f6',
         borderRadius: 4,
         barThickness: 10,
+        order: 2
       },
       {
         type: 'line' as const,
@@ -91,11 +112,12 @@ export default function Statistics({ transactions }: Props) {
         borderWidth: 2,
         pointBackgroundColor: '#ef4444',
         tension: 0.3,
+        order: 1
       }
     ],
   };
 
-  const barOptions = {
+  const barOptions: any = {
     responsive: true,
     maintainAspectRatio: false,
     scales: {
@@ -118,7 +140,7 @@ export default function Statistics({ transactions }: Props) {
 
   const detailedExpenses = expandedCategory ? getExpenseDetails(transactions, filterYear, expandedCategory) : [];
   const topCategoryEntry = Object.entries(expenseData).sort((a, b) => b[1] - a[1])[0];
-  const topCategoryName = topCategoryEntry ? topCategoryEntry[0] : '-';
+  const topCategoryName = topCategoryEntry && topCategoryEntry[1] > 0 ? topCategoryEntry[0] : '-';
 
   return (
     <div className="flex flex-col h-full bg-[#f5f7fa] animate-fade-in p-5 overflow-y-auto no-scrollbar pb-24">
@@ -131,6 +153,7 @@ export default function Statistics({ transactions }: Props) {
             value={filterYear}
             onChange={(e) => setFilterYear(e.target.value)}
             className="appearance-none bg-white border border-gray-200 text-gray-700 font-bold text-xs rounded-xl pl-3 pr-8 py-2 outline-none shadow-sm focus:border-blue-500 transition-colors"
+            title="연도 필터"
           >
             {years.map(y => <option key={y} value={y}>{y}년</option>)}
             <option value="all">전체 기간</option>
@@ -154,22 +177,29 @@ export default function Statistics({ transactions }: Props) {
         </div>
 
         {/* Doughnut Chart */}
-        <div className="flex items-center justify-center relative mb-4">
-          <div className="w-40 h-40 relative z-10">
-            <Doughnut data={doughnutData} options={doughnutOptions} />
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-[10px] text-gray-400 font-bold">최다 지출</span>
-              <span className="text-sm font-extrabold text-gray-800">{topCategoryName}</span>
+        <div className="flex items-center justify-center relative mb-4 h-48 w-full">
+          {totalExpense > 0 ? (
+            <div className="w-40 h-40 relative z-10">
+              <Doughnut data={doughnutData} options={doughnutOptions} />
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <span className="text-[10px] text-gray-400 font-bold">최다 지출</span>
+                <span className="text-sm font-extrabold text-gray-800">{topCategoryName}</span>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center text-gray-300">
+              <span className="material-icons-round text-5xl mb-2">donut_large</span>
+              <p className="text-xs font-bold">지출 내역 없음</p>
+            </div>
+          )}
         </div>
 
         {/* Legend Grid */}
         <div className="grid grid-cols-2 gap-2">
-          {Object.entries(expenseData).length > 0 ? Object.entries(expenseData).map(([key, value], idx) => (
+          {Object.entries(expenseData).map(([key, value], idx) => (
             <div
               key={key}
-              onClick={() => setExpandedCategory(expandedCategory === key ? null : key)}
+              onClick={() => value > 0 && setExpandedCategory(expandedCategory === key ? null : key)}
               className={`flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-all border ${expandedCategory === key ? 'bg-blue-50 border-blue-100 shadow-sm' : 'bg-gray-50 border-transparent hover:bg-gray-100'}`}
             >
               <div className="flex items-center gap-2 overflow-hidden">
@@ -177,12 +207,10 @@ export default function Statistics({ transactions }: Props) {
                 <span className="text-[10px] text-gray-600 font-bold truncate">{key}</span>
               </div>
               <span className="text-[10px] text-gray-500 font-mono font-medium">
-                {((value / totalExpense) * 100).toFixed(0)}%
+                {totalExpense > 0 ? ((value / totalExpense) * 100).toFixed(0) : 0}%
               </span>
             </div>
-          )) : (
-            <p className="col-span-2 text-center text-xs text-gray-400 py-2">지출 내역이 없습니다.</p>
-          )}
+          ))}
         </div>
       </div>
 
@@ -224,7 +252,7 @@ export default function Statistics({ transactions }: Props) {
           월별 자산 흐름
         </h3>
         <div className="h-44 w-full">
-          <Bar data={barData} options={barOptions} />
+          <Bar data={barData as any} options={barOptions} />
         </div>
       </div>
 

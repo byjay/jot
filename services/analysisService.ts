@@ -58,7 +58,7 @@ export const calculateUnpaidStatus = (transactions: Transaction[]) => {
     // 1. Calculate Expected Amount (from Member's Start Date to Now)
     let expectedMonths = 0;
     if (currentYear > startYear || (currentYear === startYear && currentMonth >= startMonth)) {
-       expectedMonths = (currentYear - startYear) * 12 + (currentMonth - startMonth) + 1;
+      expectedMonths = (currentYear - startYear) * 12 + (currentMonth - startMonth) + 1;
     }
     const expectedAmount = expectedMonths * fee;
 
@@ -84,9 +84,9 @@ export const calculateUnpaidStatus = (transactions: Transaction[]) => {
       const unpaidMonthCount = Math.ceil(shortage / fee);
       const label = unpaidMonthCount === 1 ? '당월분' : `${unpaidMonthCount}개월분 미납`;
 
-      unpaidData.push({ 
-        name: member, 
-        shortage, 
+      unpaidData.push({
+        name: member,
+        shortage,
         labels: label
       });
     }
@@ -109,24 +109,24 @@ export interface MonthlyStatus {
 export const getMemberMonthlyHistory = (transactions: Transaction[], memberName: string): MonthlyStatus[] => {
   const history: MonthlyStatus[] = [];
   const fee = MONTHLY_FEE_RULES(memberName);
-  
+
   const today = new Date();
   const currentYear = today.getFullYear();
   const currentMonth = today.getMonth() + 1;
 
   // Global visualization start date (2023.01)
-  let y = 2023; 
+  let y = 2023;
   let m = 1;
 
   while (y < currentYear || (y === currentYear && m <= currentMonth)) {
     // Format YY.MM
     const yearShort = String(y).slice(2);
     const monthStr = String(m).padStart(2, '0');
-    const datePrefix = `${yearShort}.${monthStr}`; 
+    const datePrefix = `${yearShort}.${monthStr}`;
 
-    const monthTxs = transactions.filter(t => 
-      t.content === memberName && 
-      t.deposit > 0 && 
+    const monthTxs = transactions.filter(t =>
+      t.content === memberName &&
+      t.deposit > 0 &&
       t.date.startsWith(datePrefix)
     );
 
@@ -159,9 +159,9 @@ export const getMemberMonthlyHistory = (transactions: Transaction[], memberName:
 
 // Logic for Yearly Chart
 export const getYearlyData = (transactions: Transaction[], year: string) => {
-  const filtered = year === 'all' 
-    ? transactions 
-    : transactions.filter(t => t.date.startsWith(year.slice(2))); 
+  const filtered = year === 'all'
+    ? transactions
+    : transactions.filter(t => t.date.startsWith(year.slice(2)));
 
   const monthlyData = Array(12).fill(0).map(() => ({ deposit: 0, withdrawal: 0 }));
 
@@ -221,4 +221,26 @@ export const getExpenseDetails = (transactions: Transaction[], year: string, cat
     if (year !== 'all' && !t.date.startsWith(year.slice(2))) return false;
     return getCategory(t.content) === category;
   });
+};
+
+/**
+ * AI용 납부 현황 요약 텍스트 생성
+ */
+export const getPaymentSummaryForAI = (transactions: Transaction[], memberName: string) => {
+  const history = getMemberMonthlyHistory(transactions, memberName);
+  const unpaid = history.filter(h => h.status === 'missed' || h.status === 'partial');
+
+  let summary = `회원명: ${memberName}\n`;
+  summary += `최근 잔액: ₩${transactions.length > 0 ? transactions[0].balance.toLocaleString() : 0}\n\n`;
+
+  if (unpaid.length === 0) {
+    summary += `모든 회비를 정상적으로 납부하셨습니다.`;
+  } else {
+    summary += `[미납/부분납 내역]\n`;
+    unpaid.forEach(u => {
+      summary += `- ${u.year}년 ${u.month}월: ${u.status === 'missed' ? '미납' : '부분납 (₩' + u.amount.toLocaleString() + ')'}\n`;
+    });
+  }
+
+  return summary;
 };
