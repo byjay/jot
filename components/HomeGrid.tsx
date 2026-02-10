@@ -11,11 +11,32 @@ interface HomeGridProps {
 
 export default function HomeGrid({ onNavigate, isAdmin, transactions }: HomeGridProps) {
     const [showCalendar, setShowCalendar] = useState(false);
+    const [showSettlement, setShowSettlement] = useState(false);
+
+    // Settlement Logic: Group expenses by month
+    const settlementData = React.useMemo(() => {
+        const grouped: Record<string, { total: number, items: Transaction[] }> = {};
+
+        transactions.forEach(tx => {
+            if (tx.withdrawal > 0) {
+                // date format: YY.MM.DD
+                const monthKey = tx.date.substring(0, 5); // YY.MM
+                if (!grouped[monthKey]) {
+                    grouped[monthKey] = { total: 0, items: [] };
+                }
+                grouped[monthKey].total += tx.withdrawal;
+                grouped[monthKey].items.push(tx);
+            }
+        });
+
+        // Sort by latest month
+        return Object.entries(grouped).sort((a, b) => b[0].localeCompare(a[0]));
+    }, [transactions]);
 
     const mainItems = [
         { id: 'ledger', label: '장부 보기', icon: 'account_balance_wallet', color: 'bg-gradient-to-br from-orange-400 to-rose-500', sub: '사이좋계' },
-        // { id: 'stats', label: '통계 분석', icon: 'pie_chart', color: 'bg-gradient-to-br from-blue-500 to-indigo-600', sub: '자산현황' },  // 일시 제거
-        { id: 'community', label: '소통 광장', icon: 'forum', color: 'bg-gradient-to-br from-emerald-400 to-teal-600', sub: '공지/영수증' },
+        { id: 'stats', label: '통계 분석', icon: 'pie_chart', color: 'bg-gradient-to-br from-blue-500 to-indigo-600', sub: '자산현황' },
+        { id: 'community', label: '공지/영수증 등록', icon: 'forum', color: 'bg-gradient-to-br from-emerald-400 to-teal-600', sub: '공지/영수증' },
     ];
 
     if (isAdmin) {
@@ -24,9 +45,9 @@ export default function HomeGrid({ onNavigate, isAdmin, transactions }: HomeGrid
 
     const subApps = [
         { id: 'event', label: '이벤트', icon: 'celebration', color: 'text-pink-500', bg: 'bg-pink-50' },
-        { id: 'tax', label: '정산', icon: 'calculate', color: 'text-green-500', bg: 'bg-green-50' },
+        { id: 'tax', label: '정산', icon: 'calculate', color: 'text-green-500', bg: 'bg-green-50', action: () => setShowSettlement(true) },
         { id: 'schedule', label: '일정', icon: 'calendar_today', color: 'text-purple-500', bg: 'bg-purple-50', action: () => setShowCalendar(true) },
-        { id: 'more', label: '더보기', icon: 'add', color: 'text-gray-400', bg: 'bg-gray-100' },
+        // Removed 'More' button as requested
     ];
 
     return (
@@ -87,6 +108,54 @@ export default function HomeGrid({ onNavigate, isAdmin, transactions }: HomeGrid
                     notices={getNotices()}
                     onClose={() => setShowCalendar(false)}
                 />
+            )}
+
+            {/* Settlement Modal */}
+            {showSettlement && (
+                <div className="absolute inset-0 z-[80] bg-white flex flex-col animate-fade-in-up">
+                    <header className="h-14 bg-gradient-to-r from-green-500 to-teal-600 flex items-center justify-between px-4 shrink-0 text-white shadow-md">
+                        <div className="flex items-center gap-2">
+                            <span className="material-icons-round">calculate</span>
+                            <span className="font-bold">월별 정산 내역</span>
+                        </div>
+                        <button onClick={() => setShowSettlement(false)} className="p-2">
+                            <span className="material-icons-round">close</span>
+                        </button>
+                    </header>
+
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50 no-scrollbar">
+                        {settlementData.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center h-64 text-gray-400">
+                                <span className="material-icons-round text-5xl mb-2">receipt_long</span>
+                                <p className="text-sm">정산할 지출 내역이 없습니다.</p>
+                            </div>
+                        ) : (
+                            settlementData.map(([month, data]) => (
+                                <div key={month} className="bg-white rounded-3xl p-5 shadow-sm border border-gray-100">
+                                    <div className="flex justify-between items-center mb-4 border-b border-gray-50 pb-3">
+                                        <h3 className="text-lg font-extrabold text-gray-800">20{month} 지출</h3>
+                                        <span className="text-xl font-bold text-red-500">
+                                            -₩{data.total.toLocaleString()}
+                                        </span>
+                                    </div>
+                                    <div className="space-y-3">
+                                        {data.items.map(tx => (
+                                            <div key={tx.id} className="flex justify-between items-center text-sm">
+                                                <div className="flex flex-col gap-0.5">
+                                                    <span className="font-bold text-gray-700">{tx.content}</span>
+                                                    <span className="text-[10px] text-gray-400">{tx.date}</span>
+                                                </div>
+                                                <span className="text-gray-600 font-medium whitespace-nowrap">
+                                                    ₩{tx.withdrawal.toLocaleString()}
+                                                </span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                </div>
             )}
         </div>
     );

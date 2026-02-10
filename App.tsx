@@ -15,7 +15,6 @@ import { ChatMessage } from './types';
 
 export default function App() {
   // Navigation State
-  // Navigation State
   const [activeTab, setActiveTab] = useState<'home' | 'ledger' | 'stats' | 'community' | 'admin' | 'all'>('home');
 
   // Data State
@@ -148,7 +147,7 @@ export default function App() {
             value={loginName}
             onChange={(e) => setLoginName(e.target.value)}
             placeholder="이름을 입력하세요"
-            className="w-full bg-gray-50 border-2 border-transparent focus:border-blue-500 focus:bg-white rounded-2xl px-4 py-4 text-gray-800 text-center mb-3 font-bold text-lg outline-none transition-all placeholder:font-normal placeholder:text-gray-300"
+            className="w-full bg-blue-50 border-2 border-transparent focus:border-blue-500 focus:bg-white rounded-2xl px-4 py-4 text-gray-800 text-center mb-3 font-bold text-lg outline-none transition-all placeholder:font-normal placeholder:text-gray-400"
             onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
           />
           {loginError && <p className="text-red-500 text-xs mb-4 font-medium">{loginError}</p>}
@@ -211,9 +210,9 @@ export default function App() {
 
         {/* Global Header (SOL Style: Centered Title) */}
         <header className="h-14 bg-white/80 backdrop-blur-md sticky top-0 z-40 flex items-center justify-center shrink-0 border-b border-gray-100/50">
-          <div className="absolute left-4">
-            <div onClick={() => setActiveTab('home')} className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 font-bold text-xs ring-2 ring-white shadow-sm cursor-pointer">
-              {loginName[0]}
+          <div className="absolute left-4 flex items-center gap-2">
+            <div onClick={() => setActiveTab('home')} className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 font-bold text-xs ring-2 ring-white shadow-sm cursor-pointer hover:bg-blue-100 transition-colors">
+              <span className="material-icons-round text-lg">home</span>
             </div>
           </div>
 
@@ -221,7 +220,7 @@ export default function App() {
             {activeTab === 'home' ? '사이좋계' :
               activeTab === 'ledger' ? '장부 내역' :
                 activeTab === 'stats' ? '자산 분석' :
-                  activeTab === 'community' ? '소통 광장' :
+                  activeTab === 'community' ? '공지/영수증 등록' :
                     activeTab === 'admin' ? '관리자 모드' : '전체 메뉴'}
           </h1>
 
@@ -239,7 +238,7 @@ export default function App() {
         </header>
 
         {/* Main Content Area */}
-        <div className="flex-1 overflow-y-auto no-scrollbar pb-[110px]">
+        <div className="flex-1 overflow-y-auto no-scrollbar pb-safe">
           {activeTab === 'home' && (
             <HomeGrid
               onNavigate={(tab) => setActiveTab(tab)}
@@ -409,16 +408,16 @@ export default function App() {
           </button>
         )}
 
-        {/* Floating Bottom Navigation */}
-        <div className="absolute bottom-6 left-5 right-5 z-50">
-          <nav className="bg-white/90 backdrop-blur-xl border border-white/20 px-2 py-2 flex justify-between items-center h-[70px] rounded-[28px] shadow-[0_10px_30px_rgba(0,0,0,0.12)]">
+        {/* Fixed Bottom Navigation (iOS Style) */}
+        <div className="fixed bottom-0 left-0 right-0 z-50 safe-area-inset-bottom">
+          <div className="bg-white/80 backdrop-blur-xl border-t border-white/20 px-4 py-2 pb-safe flex justify-between items-center h-[70px] shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
             {navItems.map((item) => (
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id as any)}
                 className={`flex-1 flex flex-col items-center justify-center gap-1 h-full transition-all duration-300 relative group ${activeTab === item.id ? 'text-blue-600' : 'text-gray-400'}`}
               >
-                <div className={`relative p-1 transition-all duration-300 flex items-center justify-center`}>
+                <div className="relative p-1 transition-all duration-300 flex items-center justify-center">
                   <span className={`material-icons-round text-[26px] ${activeTab === item.id ? '-translate-y-0.5 scale-110' : 'translate-y-0 text-gray-400'} transition-all duration-300`}>{item.icon}</span>
                   {activeTab === item.id && (
                     <div className="absolute -inset-1 bg-blue-50 rounded-full -z-10 animate-pulse-soft opacity-50"></div>
@@ -427,7 +426,7 @@ export default function App() {
                 <span className={`text-[9px] font-extrabold ${activeTab === item.id ? 'text-blue-600' : 'text-gray-400 opacity-60'}`}>{item.label}</span>
               </button>
             ))}
-          </nav>
+          </div>
         </div>
 
       </div>
