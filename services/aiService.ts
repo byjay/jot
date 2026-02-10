@@ -1,5 +1,5 @@
 /**
- * AI Chatbot for Payment Inquiries (Direct Gemini API)
+ * AI Chatbot for Payment Inquiries (Zhipu AI / GLM)
  */
 
 const API_KEY = import.meta.env.VITE_GEMINI_API_KEY || "";
@@ -22,36 +22,38 @@ ${context}
 답변 형식 가이드:
 - 숫자는 콤마로 구분 (예: 100,000원)
 - 날짜는 YY.MM.DD 형식
-- 불필요한 설명은 생략하고 핵심 정보 위주로`;
+- 불필요한 설명은 생옥하고 핵심 정보 위주로`;
 
     try {
+        // Zhipu AI OpenAI-compatible API
         const response = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${API_KEY}`,
+            "https://open.bigmodel.cn/api/paas/v4/chat/completions",
             {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${API_KEY}`
+                },
                 body: JSON.stringify({
-                    contents: [{
-                        parts: [
-                            { text: systemPrompt + "\n\n사용자 질문: " + prompt }
-                        ]
-                    }],
-                    generationConfig: {
-                        temperature: 0,
-                        maxOutputTokens: 512,
-                    }
+                    model: "glm-4-flash",
+                    messages: [
+                        { role: "system", content: systemPrompt },
+                        { role: "user", content: prompt }
+                    ],
+                    temperature: 0,
+                    max_tokens: 512,
                 }),
             }
         );
 
         if (!response.ok) {
             const errorData = await response.json();
-            console.error("Gemini API Error:", errorData);
+            console.error("Zhipu API Error:", errorData);
             throw new Error(`API 오류: ${response.status}`);
         }
 
         const data = await response.json();
-        const answer = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        const answer = data.choices?.[0]?.message?.content;
 
         if (!answer) {
             console.error("AI Error: No content in response", data);
@@ -65,8 +67,8 @@ ${context}
     }
 }
 
-// Keeping this solely to avoid breaking imports, but it won't work with Zhipu Key.
+// Receipt analysis disabled
 export async function analyzeReceiptWithGemini(base64Image: string): Promise<any | null> {
-    console.warn("Receipt analysis is currently disabled due to provider switch.");
+    console.warn("Receipt analysis is currently disabled.");
     return null;
 }
