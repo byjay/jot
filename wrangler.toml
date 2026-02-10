@@ -1,0 +1,7 @@
+name = "jot"
+compatibility_date = "2024-01-01"
+
+[[d1_databases]]
+binding = "DB" # Available in your Functions on env.DB
+database_name = "jot-db"
+database_id = "PLACEHOLDER_DB_ID" # Will be updated after creation
