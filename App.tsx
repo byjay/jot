@@ -249,7 +249,7 @@ export default function App() {
 
   return (
     <div className="flex justify-center min-h-screen bg-gray-100 font-sans text-gray-900">
-      <div className="w-full max-w-md bg-[#f5f7fa] flex flex-col relative h-screen overflow-hidden shadow-2xl">
+      <div className="w-full max-w-md bg-white flex flex-col relative h-screen overflow-hidden shadow-2xl">
 
         {/* Global Header (SOL Style: Centered Title) */}
         <header className="h-14 bg-white/80 backdrop-blur-md sticky top-0 z-40 flex items-center justify-center shrink-0 border-b border-gray-100/50">
