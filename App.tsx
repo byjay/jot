@@ -246,6 +246,9 @@ export default function App() {
     { id: 'all', icon: 'menu', label: '전체' },
   ];
 
+  // AI Provider State
+  const [aiProvider, setAiProvider] = useState<'gemini' | 'perplexity'>('gemini');
+
   const handleSendMessage = async () => {
     if (!chatInput.trim() || isTyping) return;
 
@@ -262,7 +265,7 @@ export default function App() {
     setIsTyping(true);
 
     try {
-      const context = getPaymentSummaryForAI(transactions, loginName);
+      const summaryContext = getPaymentSummaryForAI(transactions, loginName);
 
       // AI Placeholder for streaming
       const aiMsgId = Date.now() + 1;
@@ -275,7 +278,9 @@ export default function App() {
       setChatMessages(prev => [...prev, initialAiMsg]);
 
       let fullAnswer = "";
-      const stream = streamChatResponse([], chatInput); // Simplified params
+      // Pass full history (excluding the current prompt as it's passed separately in text)
+      // Actually, my new streamChatResponse takes history and text.
+      const stream = streamChatResponse(chatMessages, chatInput, aiProvider);
 
       for await (const chunk of stream) {
         fullAnswer += chunk;
@@ -302,8 +307,9 @@ export default function App() {
         timestamp: new Date().toLocaleTimeString()
       }]));
 
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      alert(`에러: ${err.message}`);
     } finally {
       setIsTyping(false);
     }
@@ -542,6 +548,20 @@ export default function App() {
                     <img src="/dad_dancing.png" alt="AI" className="w-full h-full object-cover" />
                   </div>
                   <span className="font-bold">사이좋계 AI 비서</span>
+                  <div className="flex bg-white/20 p-0.5 rounded-lg ml-2">
+                    <button
+                      onClick={() => setAiProvider('gemini')}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all ${aiProvider === 'gemini' ? 'bg-white text-blue-600 shadow-sm' : 'text-white/70 hover:text-white'}`}
+                    >
+                      Gemini
+                    </button>
+                    <button
+                      onClick={() => setAiProvider('perplexity')}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all ${aiProvider === 'perplexity' ? 'bg-white text-purple-600 shadow-sm' : 'text-white/70 hover:text-white'}`}
+                    >
+                      PPLX
+                    </button>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <button

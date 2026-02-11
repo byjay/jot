@@ -34,9 +34,24 @@ interface Props {
 }
 
 export default function Statistics({ transactions }: Props) {
-  const currentYear = new Date().getFullYear().toString();
-  const [filterYear, setFilterYear] = useState<string>(currentYear);
+  const years = useMemo(() => {
+    const s = new Set(transactions.map(t => {
+      const parts = t.date.split('.');
+      return '20' + parts[0];
+    }));
+    const list = Array.from(s).filter(y => y.length === 4).sort().reverse();
+    return list.length > 0 ? list : [new Date().getFullYear().toString()];
+  }, [transactions]);
+
+  const [filterYear, setFilterYear] = useState<string>(years[0] || 'all');
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
+
+  // Sync filterYear if years change
+  useMemo(() => {
+    if (filterYear !== 'all' && !years.includes(filterYear)) {
+      setFilterYear(years[0] || 'all');
+    }
+  }, [years, filterYear]);
 
   // 0. Data Guard
   if (!transactions || transactions.length === 0) {
@@ -51,18 +66,6 @@ export default function Statistics({ transactions }: Props) {
     );
   }
 
-  const years = useMemo(() => {
-    const s = new Set(transactions.map(t => '20' + t.date.split('.')[0]));
-    const list = Array.from(s).sort().reverse();
-    return list.length > 0 ? list : [currentYear];
-  }, [transactions, currentYear]);
-
-  // Ensure filterYear is valid
-  useMemo(() => {
-    if (filterYear !== 'all' && !years.includes(filterYear)) {
-      setFilterYear(years[0] || 'all');
-    }
-  }, [years, filterYear]);
 
   // 1. Expense Breakdown (Doughnut)
   const expenseData = getExpenseData(transactions, filterYear);
