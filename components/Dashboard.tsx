@@ -22,10 +22,12 @@ export default function Dashboard({ transactions, totalBalance, currentUser, onE
   // Edit State
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
+  // Initialize filter with current user on mount
   useEffect(() => {
     if (currentUser && filterContent === 'all') {
       setFilterContent(currentUser);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser]);
 
   const handleShowAll = () => {

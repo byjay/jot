@@ -9,7 +9,24 @@
       "Bash(git rm:*)",
       "Bash(cmd.exe:*)",
       "Bash(npm install:*)",
-      "Bash(npm run dev:*)"
+      "Bash(npm run dev:*)",
+      "Bash(tasklist:*)",
+      "Bash(findstr:*)",
+      "Bash(netstat:*)",
+      "Bash(start http://localhost:3001)",
+      "Bash(powershell:*)",
+      "Bash(timeout:*)",
+      "Bash(start http://localhost:3002)",
+      "Bash(start \"\" \"http://127.0.0.1:3002\" --new)",
+      "Bash(ping:*)",
+      "Bash(start \"\" \"http://localhost:3003\")",
+      "Bash(start \"\" \"http://localhost:3004\")",
+      "Bash(start \"\" \"http://localhost:3006\")",
+      "Bash(find:*)",
+      "Bash(node:*)",
+      "Bash(npx tailwindcss --help:*)",
+      "Bash(npx:*)",
+      "Bash(npm run build:*)"
     ]
   }
 }

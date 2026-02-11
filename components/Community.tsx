@@ -6,11 +6,13 @@ import { analyzeReceiptWithGemini } from '../services/aiService';
 export default function Community() {
   const [activeTab, setActiveTab] = useState<'notice' | 'receipt'>('notice');
   const [isAdmin, setIsAdmin] = useState(false);
-  const currentUser = sessionStorage.getItem('memberName') || '익명';
+  const [currentUser, setCurrentUser] = useState('익명');
 
   useEffect(() => {
-    setIsAdmin(currentUser === '김봉정');
-  }, [currentUser]);
+    const savedUser = sessionStorage.getItem('memberName') || '익명';
+    setCurrentUser(savedUser);
+    setIsAdmin(savedUser === '김봉정');
+  }, []);
 
   // Notice State
   const [notices, setNotices] = useState<Notice[]>([]);

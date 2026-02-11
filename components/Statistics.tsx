@@ -12,7 +12,8 @@ import {
   BarElement,
   Title,
   PointElement,
-  LineElement
+  LineElement,
+  LineController
 } from 'chart.js';
 
 // Chart.js 등록
@@ -24,7 +25,8 @@ ChartJS.register(
   LinearScale,
   BarElement,
   PointElement,
-  LineElement
+  LineElement,
+  LineController
 );
 
 interface Props {

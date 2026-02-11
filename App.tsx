@@ -74,6 +74,18 @@ export default function App() {
     }
   }, [transactions]);
 
+  // Load chat history on mount
+  useEffect(() => {
+    const saved = localStorage.getItem('chatHistory');
+    if (saved) {
+      try {
+        setChatMessages(JSON.parse(saved));
+      } catch (e) {
+        console.error('Failed to load chat history:', e);
+      }
+    }
+  }, []);
+
   const checkLoginNotifications = (name: string) => {
     const unpaidList = calculateUnpaidStatus(transactions);
     const myUnpaid = unpaidList.find(u => u.name === name);
@@ -93,16 +105,23 @@ export default function App() {
 
   const handleLogin = () => {
     const name = loginName.trim();
+    console.log('[Login] Attempting login with name:', `"${name}"`);
+    console.log('[Login] MEMBERS_LIST:', MEMBERS_LIST);
+    console.log('[Login] Is in list:', MEMBERS_LIST.includes(name));
+
     if (MEMBERS_LIST.includes(name)) {
+      console.log('[Login] Login successful for:', name);
       setIsLoggedIn(true);
       sessionStorage.setItem('memberName', name);
       setLoginError('');
 
       const adminStatus = name === '김봉정';
       setIsAdmin(adminStatus);
+      console.log('[Login] Admin status:', adminStatus);
 
       checkLoginNotifications(name);
     } else {
+      console.log('[Login] Login failed - not in list');
       setLoginError('등록된 회원이 아닙니다.');
     }
   };
@@ -235,17 +254,10 @@ export default function App() {
     setTimeout(() => setCopiedMessageId(null), 2000);
   };
 
-  // Load chat history on mount
-  useEffect(() => {
-    const saved = localStorage.getItem('chatHistory');
-    if (saved) {
-      try {
-        setChatMessages(JSON.parse(saved));
-      } catch (e) {
-        console.error('Failed to load chat history:', e);
-      }
-    }
-  }, []);
+
+
+
+  // Login Overlay (SOL Style)
 
   return (
     <div className="flex justify-center min-h-screen bg-gray-100 font-sans text-gray-900">
@@ -281,7 +293,7 @@ export default function App() {
         </header>
 
         {/* Main Content Area */}
-        <div className="flex-1 overflow-y-auto no-scrollbar pb-safe">
+        <div className="flex-1 overflow-y-auto no-scrollbar pb-24">
           {activeTab === 'home' && (
             <HomeGrid
               onNavigate={(tab) => setActiveTab(tab)}
