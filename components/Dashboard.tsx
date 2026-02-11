@@ -236,7 +236,9 @@ export default function Dashboard({ transactions, totalBalance, currentUser, onE
                           </div>
                           <div className="flex flex-col min-w-0 mr-1">
                             <div className="flex items-center gap-2">
-                              <span className={`text-sm font-bold truncate ${isSystem ? 'text-blue-600' : 'text-gray-900'}`}>{t.content}</span>
+                              <span className={`text-sm font-bold truncate ${isSystem ? 'text-blue-600' : 'text-gray-900'}`}>
+                                {t.content === '!경조사' && t.memo ? t.memo : t.content}
+                              </span>
                               {/* Admin Edit Trigger */}
                               {currentUser === '김봉정' && (
                                 <button

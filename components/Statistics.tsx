@@ -205,9 +205,9 @@ export default function Statistics({ transactions }: Props) {
         </div>
 
         {/* Doughnut Chart */}
-        <div className="flex items-center justify-center relative mb-4 h-48 w-full">
+        <div className="flex items-center justify-center relative mb-4 min-h-[200px]">
           {totalExpense > 0 ? (
-            <div className="w-40 h-40 relative z-10">
+            <div className="w-full max-w-[200px] aspect-square relative z-10">
               <Doughnut data={doughnutData} options={doughnutOptions} />
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                 <span className="text-[10px] text-gray-400 font-bold">최다 지출</span>
