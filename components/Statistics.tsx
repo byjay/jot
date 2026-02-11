@@ -251,8 +251,8 @@ export default function Statistics({ transactions }: Props) {
               <span className="material-icons-round">receipt_long</span>
               <span className="font-bold">{expandedCategory} 상세 내역</span>
             </div>
-            <button onClick={() => setExpandedCategory(null)} className="p-2">
-              <span className="material-icons-round">close</span>
+            <button onClick={() => setExpandedCategory(null)} className="w-11 h-11 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 active:bg-white/40 transition-all">
+              <span className="material-icons-round text-2xl">close</span>
             </button>
           </header>
 

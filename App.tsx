@@ -341,8 +341,8 @@ export default function App() {
             <div className="w-full bg-white rounded-3xl shadow-2xl overflow-hidden animate-scale-in">
               <div className="bg-gray-50 p-4 flex items-center gap-2 border-b border-gray-100">
                 <h2 className="font-bold text-gray-800 ml-1">알림센터</h2>
-                <button onClick={() => setShowNotification(false)} className="ml-auto text-gray-400 hover:text-gray-600">
-                  <span className="material-icons-round">close</span>
+                <button onClick={() => setShowNotification(false)} className="ml-auto w-11 h-11 flex items-center justify-center rounded-xl bg-gray-200 hover:bg-gray-300 active:bg-gray-400 transition-all">
+                  <span className="material-icons-round text-gray-700 text-2xl">close</span>
                 </button>
               </div>
 
@@ -408,8 +408,8 @@ export default function App() {
                 >
                   <span className="material-icons-round text-lg">delete_outline</span>
                 </button>
-                <button onClick={() => setShowChat(false)}>
-                  <span className="material-icons-round">close</span>
+                <button onClick={() => setShowChat(false)} className="w-11 h-11 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 active:bg-white/40 transition-all">
+                  <span className="material-icons-round text-2xl">close</span>
                 </button>
               </div>
             </header>

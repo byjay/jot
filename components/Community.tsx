@@ -29,32 +29,61 @@ export default function Community() {
 
   // Load Data
   useEffect(() => {
-    const loadedNotices = getNotices();
-    setNotices(loadedNotices);
-
+    fetchNotices();
     const loadedReceipts = getReceipts();
     setReceipts(loadedReceipts);
   }, []);
 
+  const fetchNotices = async () => {
+    try {
+      const res = await fetch('/api/notices');
+      if (res.ok) {
+        const data = await res.json();
+        setNotices(data);
+      }
+    } catch (err) {
+      console.error("Failed to fetch notices", err);
+    }
+  };
+
   const handlePostNotice = async () => {
     if (!newNotice.trim()) return;
+
+    // Optimistic UI Update
+    const tempId = Date.now();
     const notice: Notice = {
-      id: Date.now(),
+      id: tempId,
       user: currentUser,
       content: newNotice,
       date: new Date().toLocaleDateString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit' }),
     };
-    const updated = [notice, ...notices];
-    setNotices(updated);
-    await saveNotices(updated);
+
+    setNotices([notice, ...notices]);
     setNewNotice('');
+
+    try {
+      await fetch('/api/notices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(notice)
+      });
+      fetchNotices(); // Refresh to get real ID
+    } catch (err) {
+      alert("전송 실패");
+    }
   };
 
   const handleDeleteNotice = async (id: number) => {
     if (window.confirm('공지사항을 삭제하시겠습니까?')) {
-      const updated = notices.filter(n => n.id !== id);
-      setNotices(updated);
-      await saveNotices(updated);
+      // Optimistic
+      setNotices(notices.filter(n => n.id !== id));
+
+      try {
+        await fetch(`/api/notices?id=${id}`, { method: 'DELETE' });
+      } catch (err) {
+        alert("삭제 실패");
+        fetchNotices();
+      }
     }
   };
 
@@ -296,7 +325,7 @@ export default function Community() {
             <img src={previewImage} alt="preview" className="max-w-full max-h-full rounded-2xl shadow-2xl ring-4 ring-white/10" />
             <button
               onClick={() => setPreviewImage(null)}
-              className="absolute -top-12 right-0 bg-white/10 text-white p-2 rounded-full hover:bg-white/20 transition-colors"
+              className="absolute -top-16 right-0 w-14 h-14 flex items-center justify-center rounded-2xl bg-white/20 hover:bg-white/30 active:bg-white/40 transition-all"
             >
               <span className="material-icons-round text-3xl">close</span>
             </button>

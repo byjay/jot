@@ -111,20 +111,20 @@ export default function Dashboard({ transactions, totalBalance, currentUser, onE
 
       {/* Top Navigation Switch - Compact (Light Theme) */}
       <div className="pt-2 px-4 pb-1">
-        <div className="flex bg-gray-200 p-0.5 rounded-lg relative">
+        <div className="flex bg-gray-100 p-1 rounded-xl relative h-12 items-center">
           <button
             onClick={() => setMainView('ledger')}
-            className={`flex-1 py-2 text-xs font-bold rounded-md transition-all z-10 ${mainView === 'ledger' ? 'text-blue-600' : 'text-gray-500'}`}
+            className={`flex-1 h-full text-xs font-bold rounded-lg transition-all z-10 flex items-center justify-center ${mainView === 'ledger' ? 'text-white' : 'text-gray-500'}`}
           >
             거래 내역
           </button>
           <button
             onClick={() => setMainView('members')}
-            className={`flex-1 py-2 text-xs font-bold rounded-md transition-all z-10 ${mainView === 'members' ? 'text-blue-600' : 'text-gray-500'}`}
+            className={`flex-1 h-full text-xs font-bold rounded-lg transition-all z-10 flex items-center justify-center ${mainView === 'members' ? 'text-white' : 'text-gray-500'}`}
           >
             멤버 현황
           </button>
-          <div className={`absolute top-0.5 bottom-0.5 w-[calc(50%-2px)] bg-white rounded-md shadow-sm transition-all duration-300 ease-in-out ${mainView === 'ledger' ? 'left-0.5' : 'left-[calc(50%+2px)]'}`}></div>
+          <div className={`absolute top-1 bottom-1 w-[calc(50%-4px)] bg-indigo-600 rounded-lg shadow-md transition-all duration-300 ease-in-out ${mainView === 'ledger' ? 'left-1' : 'left-[calc(50%)]'}`}></div>
         </div>
       </div>
 
@@ -229,7 +229,7 @@ export default function Dashboard({ transactions, totalBalance, currentUser, onE
                     const isSystem = t.content.startsWith('@') || t.content.startsWith('!');
                     const day = t.date.split('.')[2];
                     return (
-                      <div key={t.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-50 transition-colors relative group">
+                      <div key={t.id} className="flex items-center justify-between px-4 py-1.5 hover:bg-gray-50 transition-colors relative group">
                         <div className="flex items-start gap-4 flex-1 min-w-0">
                           <div className="flex flex-col items-center justify-center w-8 h-8 bg-gray-50 rounded-lg text-gray-700">
                             <span className="text-sm font-bold leading-none">{day}</span>
@@ -294,11 +294,11 @@ export default function Dashboard({ transactions, totalBalance, currentUser, onE
               <div className="flex items-center justify-between p-5 bg-gradient-to-br from-indigo-600 via-blue-600 to-teal-500 rounded-2xl shadow-xl shadow-blue-500/30 relative overflow-hidden">
                 <div className="absolute right-0 top-0 w-32 h-32 bg-white/10 blur-3xl rounded-full -mr-12 -mt-12 pointer-events-none"></div>
                 <div className="relative z-10 text-white">
-                  <p className="text-xs text-blue-50 font-bold mb-1 opacity-80 uppercase tracking-widest">모임 총 자산</p>
-                  <p className="text-3xl font-black tracking-tighter">₩{formatMoney(totalPool)}</p>
+                  <p className="text-xs text-blue-50 font-bold mb-1 opacity-80 uppercase tracking-widest">모임 총 자산 (현재 잔액)</p>
+                  <p className="text-3xl font-black tracking-tighter">₩{formatMoney(totalBalance)}</p>
                 </div>
                 <div className="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center text-white backdrop-blur-md z-10 shadow-lg border border-white/20 transform rotate-3 hover:rotate-0 transition-transform">
-                  <span className="material-icons-round text-3xl">account_balance</span>
+                  <span className="material-icons-round text-3xl">account_balance_wallet</span>
                 </div>
               </div>
             )}
@@ -433,81 +433,86 @@ export default function Dashboard({ transactions, totalBalance, currentUser, onE
             )}
           </div>
         </div>
-      )}
+      )
+      }
 
       {/* EDIT MODAL (Light Style) */}
-      {editingTx && (
-        <div className="absolute inset-0 z-[70] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-fade-in">
-          <div className="w-full bg-white rounded-3xl shadow-2xl p-6 space-y-5 animate-scale-in">
-            <h3 className="text-gray-800 font-bold text-xl mb-1">내역 수정</h3>
+      {
+        editingTx && (
+          <div className="absolute inset-0 z-[70] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-fade-in">
+            <div className="w-full bg-white rounded-3xl shadow-2xl p-6 space-y-5 animate-scale-in">
+              <h3 className="text-gray-800 font-bold text-xl mb-1">내역 수정</h3>
 
-            <div className="space-y-4">
-              <div>
-                <label className="text-xs text-gray-500 font-bold block mb-1.5">날짜 (YY.MM.DD)</label>
-                <input
-                  type="text"
-                  value={editingTx.date}
-                  onChange={(e) => setEditingTx({ ...editingTx, date: e.target.value })}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-gray-800 text-sm focus:border-blue-500 focus:bg-white outline-none transition-all font-mono"
-                />
-              </div>
-              <div>
-                <label className="text-xs text-gray-500 font-bold block mb-1.5">내용 / 적요</label>
-                <input
-                  type="text"
-                  value={editingTx.content}
-                  onChange={(e) => setEditingTx({ ...editingTx, content: e.target.value })}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-gray-800 text-sm focus:border-blue-500 focus:bg-white outline-none transition-all"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-4">
                 <div>
-                  <label className="text-xs text-green-600 font-bold block mb-1.5">입금액</label>
+                  <label className="text-xs text-gray-500 font-bold block mb-1.5">날짜 (YY.MM.DD)</label>
                   <input
-                    type="number"
-                    value={editingTx.deposit}
-                    onChange={(e) => setEditingTx({ ...editingTx, deposit: Number(e.target.value) })}
-                    className="w-full bg-green-50/50 border border-green-200 rounded-xl p-3 text-gray-800 text-sm focus:border-green-500 focus:bg-white outline-none transition-all font-bold"
+                    type="text"
+                    value={editingTx.date}
+                    onChange={(e) => setEditingTx({ ...editingTx, date: e.target.value })}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-gray-800 text-sm focus:border-blue-500 focus:bg-white outline-none transition-all font-mono"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-red-500 font-bold block mb-1.5">출금액</label>
+                  <label className="text-xs text-gray-500 font-bold block mb-1.5">내용 / 적요</label>
                   <input
-                    type="number"
-                    value={editingTx.withdrawal}
-                    onChange={(e) => setEditingTx({ ...editingTx, withdrawal: Number(e.target.value) })}
-                    className="w-full bg-red-50/50 border border-red-200 rounded-xl p-3 text-gray-800 text-sm focus:border-red-500 focus:bg-white outline-none transition-all font-bold"
+                    type="text"
+                    value={editingTx.content}
+                    onChange={(e) => setEditingTx({ ...editingTx, content: e.target.value })}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-gray-800 text-sm focus:border-blue-500 focus:bg-white outline-none transition-all"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-xs text-green-600 font-bold block mb-1.5">입금액</label>
+                    <input
+                      type="number"
+                      value={editingTx.deposit}
+                      onChange={(e) => setEditingTx({ ...editingTx, deposit: Number(e.target.value) })}
+                      className="w-full bg-green-50/50 border border-green-200 rounded-xl p-3 text-gray-800 text-sm focus:border-green-500 focus:bg-white outline-none transition-all font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs text-red-500 font-bold block mb-1.5">출금액</label>
+                    <input
+                      type="number"
+                      value={editingTx.withdrawal}
+                      onChange={(e) => setEditingTx({ ...editingTx, withdrawal: Number(e.target.value) })}
+                      className="w-full bg-red-50/50 border border-red-200 rounded-xl p-3 text-gray-800 text-sm focus:border-red-500 focus:bg-white outline-none transition-all font-bold"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 font-bold block mb-1.5">메모</label>
+                  <input
+                    type="text"
+                    value={editingTx.memo || ''}
+                    onChange={(e) => setEditingTx({ ...editingTx, memo: e.target.value })}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-gray-800 text-sm focus:border-blue-500 focus:bg-white outline-none transition-all"
                   />
                 </div>
               </div>
-              <div>
-                <label className="text-xs text-gray-500 font-bold block mb-1.5">메모</label>
-                <input
-                  type="text"
-                  value={editingTx.memo || ''}
-                  onChange={(e) => setEditingTx({ ...editingTx, memo: e.target.value })}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-gray-800 text-sm focus:border-blue-500 focus:bg-white outline-none transition-all"
-                />
-              </div>
-            </div>
 
-            <div className="flex gap-3 pt-2">
-              <button
-                onClick={() => setEditingTx(null)}
-                className="flex-1 py-3.5 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold rounded-xl transition-colors"
-              >
-                취소
-              </button>
-              <button
-                onClick={handleSaveEdit}
-                className="flex-1 py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-500/20 transition-all active:scale-95"
-              >
-                저장하기
-              </button>
+              <div className="flex gap-3 pt-2">
+                <button
+                  onClick={() => setEditingTx(null)}
+                  className="flex-1 h-14 bg-gray-200 hover:bg-gray-300 active:bg-gray-400 text-gray-700 font-bold rounded-xl transition-all flex items-center justify-center gap-2"
+                >
+                  <span className="material-icons-round text-xl">close</span>
+                  취소
+                </button>
+                <button
+                  onClick={handleSaveEdit}
+                  className="flex-1 h-14 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-500/20 transition-all active:scale-95 flex items-center justify-center gap-2"
+                >
+                  <span className="material-icons-round text-xl">check</span>
+                  저장하기
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
-    </div>
+        )
+      }
+    </div >
   );
 }
