@@ -90,6 +90,13 @@ export default function Statistics({ transactions }: Props) {
           label: (item: any) => ` ${item.label}: ₩${new Intl.NumberFormat('ko-KR').format(item.raw)}`
         }
       }
+    },
+    onClick: (_: any, elements: any[]) => {
+      if (elements.length > 0) {
+        const index = elements[0].index;
+        const category = doughnutData.labels[index];
+        setExpandedCategory(expandedCategory === category ? null : category);
+      }
     }
   };
 
@@ -147,20 +154,37 @@ export default function Statistics({ transactions }: Props) {
   return (
     <div className="flex flex-col h-full bg-[#f5f7fa] animate-fade-in p-5 overflow-y-auto no-scrollbar pb-24">
 
-      {/* Header & Year Filter */}
-      <div className="flex justify-between items-center mb-6">
+      {/* Header */}
+      <div className="mb-4">
         <h2 className="text-xl font-extrabold text-gray-800 tracking-tight">자산 분석</h2>
-        <div className="relative">
-          <select
-            value={filterYear}
-            onChange={(e) => setFilterYear(e.target.value)}
-            className="appearance-none bg-white border border-gray-200 text-gray-700 font-bold text-xs rounded-xl pl-3 pr-8 py-2 outline-none shadow-sm focus:border-blue-500 transition-colors"
-            title="연도 필터"
+      </div>
+
+      {/* Year Filter - Prominent Button Group */}
+      <div className="mb-6">
+        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+          {years.map(y => (
+            <button
+              key={y}
+              onClick={() => setFilterYear(y)}
+              className={`px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap flex-shrink-0 ${
+                filterYear === y
+                  ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
+                  : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              {y}년
+            </button>
+          ))}
+          <button
+            onClick={() => setFilterYear('all')}
+            className={`px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap flex-shrink-0 ${
+              filterYear === 'all'
+                ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
+                : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+            }`}
           >
-            {years.map(y => <option key={y} value={y}>{y}년</option>)}
-            <option value="all">전체 기간</option>
-          </select>
-          <span className="material-icons-round absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 text-sm pointer-events-none">expand_more</span>
+            전체
+          </button>
         </div>
       </div>
 
