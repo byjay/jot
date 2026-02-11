@@ -27,6 +27,10 @@ export default function Community() {
   // Image Modal
   const [previewImage, setPreviewImage] = useState<string | null>(null);
 
+  // Receipt Detail Modal
+  const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null);
+  const [detailViewMode, setDetailViewMode] = useState<'image' | 'items'>('image');
+
   // Load Data
   useEffect(() => {
     const loadedNotices = getNotices();
@@ -257,50 +261,56 @@ export default function Community() {
               <input type="file" hidden ref={fileInputRef} accept="image/*" onChange={(e) => handleFileUpload(e.target.files)} />
             </div>
 
-            {receiptView === 'grid' ? (
-              <div className="grid grid-cols-2 gap-3 mt-4">
-                {receipts.map(receipt => (
-                  <div key={receipt.id} className="bg-white p-2 rounded-2xl shadow-sm border border-gray-100 group relative animate-scale-in">
-                    <div className="aspect-[3/4] rounded-xl overflow-hidden bg-gray-100 mb-2 relative cursor-pointer" onClick={() => setPreviewImage(receipt.dataUrl)}>
-                      <img src={receipt.dataUrl} alt="receipt" className="w-full h-full object-cover transition-transform group-hover:scale-105" />
-                      {receipt.analyzed && (
-                        <div className="absolute top-2 right-2 px-2 py-0.5 bg-blue-600/90 text-[8px] text-white font-extrabold rounded-full backdrop-blur-sm flex items-center gap-1">
-                          <span className="material-icons-round text-[10px]">auto_awesome</span> AI
+            {/* Grouped Receipt List */}
+            <div className="space-y-6 mt-6">
+              {Object.entries(
+                receipts.reduce((groups, receipt) => {
+                  const date = receipt.purchaseDate || receipt.date;
+                  if (!groups[date]) groups[date] = [];
+                  groups[date].push(receipt);
+                  return groups;
+                }, {} as Record<string, Receipt[]>)
+              ).sort((a, b) => b[0].localeCompare(a[0])).map(([date, groupReceipts]) => (
+                <div key={date}>
+                  <h3 className="text-xs font-bold text-gray-400 mb-3 ml-1 flex items-center gap-2">
+                    <span className="material-icons-round text-sm">calendar_today</span>
+                    {date}
+                  </h3>
+                  <div className="grid grid-cols-2 gap-3">
+                    {groupReceipts.map(receipt => (
+                      <div
+                        key={receipt.id}
+                        onClick={() => {
+                          setSelectedReceipt(receipt);
+                          setDetailViewMode('image');
+                        }}
+                        className="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 active:scale-95 transition-transform"
+                      >
+                        <div className="aspect-[4/3] rounded-xl overflow-hidden bg-gray-50 mb-3 relative">
+                          <img src={receipt.dataUrl} className="w-full h-full object-cover" />
+                          {receipt.analyzed && (
+                            <div className="absolute top-2 right-2 px-1.5 py-0.5 bg-blue-600/90 text-[8px] text-white font-extrabold rounded-full backdrop-blur-sm flex items-center gap-1">
+                              <span className="material-icons-round text-[10px]">auto_awesome</span> AI
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                    <div className="px-1">
-                      <p className="text-xs font-extrabold text-gray-800 truncate">{receipt.name}</p>
-                      <p className="text-[10px] text-red-500 font-bold mt-1">₩{formatMoney(receipt.amount)}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-3 mt-4">
-                {receipts.map(receipt => (
-                  <div key={receipt.id} className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-4 hover:shadow-md transition-shadow cursor-pointer" onClick={() => setPreviewImage(receipt.dataUrl)}>
-                    <div className="w-14 h-14 rounded-xl overflow-hidden bg-gray-50 flex-shrink-0 border border-gray-100">
-                      <img src={receipt.dataUrl} className="w-full h-full object-cover" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex justify-between items-start mb-1">
-                        <span className="text-[10px] font-extrabold text-blue-600 bg-blue-50 px-2 py-0.5 rounded uppercase tracking-wider">{receipt.category || '기타'}</span>
-                        <span className="text-[10px] text-gray-400 font-mono italic">{receipt.purchaseDate || receipt.date}</span>
+                        <div className="flex justify-between items-start">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold text-gray-900 truncate">{receipt.items || receipt.name}</p>
+                            <p className="text-[10px] text-gray-400 mt-0.5">{receipt.category || '기타'}</p>
+                          </div>
+                          <span className="text-xs font-black text-blue-600">₩{new Intl.NumberFormat('ko-KR').format(receipt.amount)}</span>
+                        </div>
                       </div>
-                      <h4 className="text-xs font-extrabold text-gray-800 truncate mb-1">{receipt.items || receipt.name}</h4>
-                      <p className="text-sm font-black text-gray-900 tracking-tight">₩{formatMoney(receipt.amount)}</p>
-                    </div>
-                    <div className="bg-gray-50 p-2 rounded-full">
-                      <span className="material-icons-round text-gray-300 text-sm">visibility</span>
-                    </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            )}
+                </div>
+              ))}
+            </div>
 
             {receipts.length === 0 && (
               <div className="text-center py-20 text-gray-300">
+                <span className="material-icons-round text-5xl mb-3">receipt_long</span>
                 <p className="text-sm font-bold">등록된 영수증이 없습니다.</p>
               </div>
             )}
@@ -308,17 +318,75 @@ export default function Community() {
         )}
       </div>
 
-      {/* Image Modal */}
-      {previewImage && (
-        <div className="fixed inset-0 z-[110] bg-black/95 flex items-center justify-center p-4 animate-fade-in" onClick={() => setPreviewImage(null)}>
-          <div className="relative max-w-full max-h-full" onClick={e => e.stopPropagation()}>
-            <img src={previewImage} alt="preview" className="max-w-full max-h-full rounded-2xl shadow-2xl ring-4 ring-white/10" />
-            <button
-              onClick={() => setPreviewImage(null)}
-              className="absolute -top-16 right-0 w-14 h-14 flex items-center justify-center rounded-2xl bg-white/20 hover:bg-white/30 active:bg-white/40 transition-all"
-            >
-              <span className="material-icons-round text-3xl">close</span>
+      {/* Receipt Detail Modal */}
+      {selectedReceipt && (
+        <div className="fixed inset-0 z-[120] bg-black/90 flex flex-col animate-fade-in">
+          {/* Header */}
+          <div className="h-14 flex items-center justify-between px-4 text-white shrink-0">
+            <h2 className="font-bold text-lg">영수증 상세</h2>
+            <button onClick={() => setSelectedReceipt(null)} className="p-2 rounded-full hover:bg-white/10">
+              <span className="material-icons-round text-2xl">close</span>
             </button>
+          </div>
+
+          {/* Tabs */}
+          <div className="px-4 pb-4 shrink-0">
+            <div className="flex bg-white/10 p-1 rounded-xl backdrop-blur-md">
+              <button
+                onClick={() => setDetailViewMode('image')}
+                className={`flex-1 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 ${detailViewMode === 'image' ? 'bg-white text-black shadow-lg' : 'text-white/60'}`}
+              >
+                <span className="material-icons-round text-base">image</span>
+                영수증 원본
+              </button>
+              <button
+                onClick={() => setDetailViewMode('items')}
+                className={`flex-1 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 ${detailViewMode === 'items' ? 'bg-white text-black shadow-lg' : 'text-white/60'}`}
+              >
+                <span className="material-icons-round text-base">list</span>
+                상세 품목
+              </button>
+            </div>
+          </div>
+
+          {/* Content */}
+          <div className="flex-1 overflow-auto p-4 flex items-center justify-center">
+            {detailViewMode === 'image' ? (
+              <img src={selectedReceipt.dataUrl} className="max-w-full max-h-full rounded-xl shadow-2xl ring-1 ring-white/20" />
+            ) : (
+              <div className="w-full h-full bg-white rounded-2xl p-6 overflow-y-auto">
+                <div className="flex justify-between items-end mb-6 pb-4 border-b border-gray-100">
+                  <div>
+                    <p className="text-xs text-gray-400 font-bold mb-1">총 합계금액</p>
+                    <p className="text-3xl font-black text-blue-600 tracking-tighter">
+                      ₩{new Intl.NumberFormat('ko-KR').format(selectedReceipt.amount)}
+                    </p>
+                  </div>
+                  <span className="text-xs bg-gray-100 px-2 py-1 rounded text-gray-500 font-bold">{selectedReceipt.purchaseDate}</span>
+                </div>
+
+                <div className="space-y-4">
+                  {/* If parsed items exist (assuming we parse them later), for now show basic info */}
+                  <div className="bg-gray-50 p-4 rounded-xl">
+                    <p className="text-xs text-gray-400 font-bold mb-2">구매 내역 (AI 요약)</p>
+                    <p className="text-gray-800 font-medium leading-relaxed whitespace-pre-wrap">
+                      {selectedReceipt.items || "상세 품목 정보가 없습니다."}
+                    </p>
+                  </div>
+
+                  <div className="bg-blue-50 p-4 rounded-xl border border-blue-100">
+                    <div className="flex justify-between mb-1">
+                      <span className="text-xs text-blue-600 font-bold">카테고리</span>
+                      <span className="text-xs font-bold text-gray-700">{selectedReceipt.category || "미분류"}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-xs text-blue-600 font-bold">등록자</span>
+                      <span className="text-xs font-bold text-gray-700">{selectedReceipt.user || "익명"}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
