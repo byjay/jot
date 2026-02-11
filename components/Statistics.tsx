@@ -242,32 +242,57 @@ export default function Statistics({ transactions }: Props) {
         </div>
       </div>
 
-      {/* 2. Detailed Breakdown (Expandable) */}
+      {/* 2. Detailed Breakdown Modal (Fullscreen) */}
       {expandedCategory && (
-        <div className="bg-white rounded-3xl p-5 shadow-[0_4px_20px_rgba(0,0,0,0.03)] mb-4 animate-fade-in-down border border-blue-100 relative overflow-hidden">
-          <div className="absolute top-0 left-0 w-1 h-full bg-blue-500/50"></div>
-          <div className="flex items-center justify-between mb-3 pb-2 border-b border-gray-50 pl-2">
-            <h3 className="font-bold text-gray-800 text-sm flex items-center gap-2">
-              {expandedCategory} 상세
-            </h3>
-            <button onClick={() => setExpandedCategory(null)} className="text-gray-300 hover:text-gray-600 transition-colors">
-              <span className="material-icons-round text-lg">close</span>
+        <div className="absolute inset-0 z-[80] bg-white flex flex-col animate-fade-in-up">
+          {/* Header */}
+          <header className="h-14 bg-gradient-to-r from-blue-600 to-indigo-600 flex items-center justify-between px-4 shrink-0 text-white shadow-md">
+            <div className="flex items-center gap-2">
+              <span className="material-icons-round">receipt_long</span>
+              <span className="font-bold">{expandedCategory} 상세 내역</span>
+            </div>
+            <button onClick={() => setExpandedCategory(null)} className="p-2">
+              <span className="material-icons-round">close</span>
             </button>
-          </div>
+          </header>
 
-          <div className="space-y-2 max-h-52 overflow-y-auto custom-scrollbar pr-1 pl-2">
-            {detailedExpenses.length > 0 ? detailedExpenses.map(tx => (
-              <div key={tx.id} className="flex justify-between items-center py-2 border-b border-gray-50 last:border-0 hover:bg-gray-50 px-2 rounded-lg transition-colors">
-                <div className="min-w-0 mr-2">
-                  <p className="text-xs font-bold text-gray-700 truncate">{tx.content}</p>
-                  <p className="text-[10px] text-gray-400 font-mono mt-0.5">{tx.date}</p>
+          {/* Content */}
+          <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-gray-50">
+            {detailedExpenses.length > 0 ? (
+              detailedExpenses.map(tx => (
+                <div key={tx.id} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
+                  <div className="flex justify-between items-start">
+                    <div className="flex-1 min-w-0 mr-4">
+                      <h4 className="text-base font-bold text-gray-800 mb-1">{tx.content}</h4>
+                      <p className="text-xs text-gray-400 font-mono">{tx.date}</p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="text-lg font-extrabold text-red-500">
+                        -₩{new Intl.NumberFormat('ko-KR').format(tx.withdrawal)}
+                      </p>
+                    </div>
+                  </div>
                 </div>
-                <p className="text-xs font-bold text-red-500 whitespace-nowrap">-₩{new Intl.NumberFormat('ko-KR').format(tx.withdrawal)}</p>
+              ))
+            ) : (
+              <div className="flex flex-col items-center justify-center h-full text-gray-400">
+                <span className="material-icons-round text-6xl mb-4">inbox</span>
+                <p className="text-sm font-bold">해당 카테고리의 지출 내역이 없습니다.</p>
               </div>
-            )) : (
-              <p className="text-center text-xs text-gray-400 py-4">해당 카테고리의 지출 내역이 없습니다.</p>
             )}
           </div>
+
+          {/* Summary Footer */}
+          {detailedExpenses.length > 0 && (
+            <div className="bg-white border-t border-gray-100 p-4 shrink-0">
+              <div className="flex justify-between items-center">
+                <span className="text-sm text-gray-600 font-bold">총 {detailedExpenses.length}건</span>
+                <span className="text-lg font-extrabold text-red-500">
+                  -₩{new Intl.NumberFormat('ko-KR').format(detailedExpenses.reduce((sum, tx) => sum + tx.withdrawal, 0))}
+                </span>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
