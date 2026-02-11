@@ -1,0 +1,69 @@
+{
+  "routes": [
+    {
+      "routePath": "/api/auth",
+      "mountPath": "/api",
+      "method": "POST",
+      "module": [
+        "api/auth.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/chat",
+      "mountPath": "/api",
+      "method": "POST",
+      "module": [
+        "api/chat.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/claims",
+      "mountPath": "/api",
+      "method": "GET",
+      "module": [
+        "api/claims.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/claims",
+      "mountPath": "/api",
+      "method": "PATCH",
+      "module": [
+        "api/claims.ts:onRequestPatch"
+      ]
+    },
+    {
+      "routePath": "/api/claims",
+      "mountPath": "/api",
+      "method": "POST",
+      "module": [
+        "api/claims.ts:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/notices",
+      "mountPath": "/api",
+      "method": "DELETE",
+      "module": [
+        "api/notices.ts:onRequestDelete"
+      ]
+    },
+    {
+      "routePath": "/api/notices",
+      "mountPath": "/api",
+      "method": "GET",
+      "module": [
+        "api/notices.ts:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/notices",
+      "mountPath": "/api",
+      "method": "POST",
+      "module": [
+        "api/notices.ts:onRequestPost"
+      ]
+    }
+  ],
+  "baseURL": "/"
+}

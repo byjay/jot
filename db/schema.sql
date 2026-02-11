@@ -4,7 +4,11 @@ CREATE TABLE IF NOT EXISTS notices (
     user TEXT NOT NULL,
     content TEXT NOT NULL,
     date TEXT NOT NULL,
-    timestamp INTEGER NOT NULL
+    timestamp INTEGER NOT NULL,
+    type TEXT DEFAULT 'general',
+    meetingDate TEXT,
+    meetingTime TEXT,
+    meetingLocation TEXT
 );
 
 -- claims 테이블 생성 (청구 및 영수증 관리)

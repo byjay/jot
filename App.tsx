@@ -377,10 +377,14 @@ export default function App() {
   // Reset chat when opening (User Request: Reset every time)
   useEffect(() => {
     if (showChat) {
+      const displayName = loginName && loginName.length >= 2
+        ? (loginName.length > 2 ? loginName.slice(1) + '이' : loginName)
+        : loginName || '친구';
+
       setChatMessages([{
         id: Date.now(),
         role: 'assistant',
-        content: `반갑다 ${loginName || '친구'}야! \n니 자산관리 담당 봉구다. \n뭐가 궁금하나?`,
+        content: `${displayName} 왔나?\n좋계총무 김봉정 아바타 봉구다\n뭐가 궁금하노?`,
         timestamp: new Date().toLocaleTimeString()
       }]);
       localStorage.removeItem('chatHistory');

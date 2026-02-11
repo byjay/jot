@@ -51,17 +51,20 @@ export default function HomeGrid({
 
     const subApps = [
         { id: 'event', label: '이벤트', icon: 'celebration', color: 'text-pink-500', bg: 'bg-pink-50', action: () => setShowCalendar(true) },
+        { id: 'vote', label: '투표하기', icon: 'how_to_vote', color: 'text-orange-500', bg: 'bg-orange-50', action: () => onNavigate('community') },
         { id: 'tax', label: '정산', icon: 'calculate', color: 'text-green-500', bg: 'bg-green-50', action: () => setShowSettlement(true) },
         { id: 'claim', label: '청구', icon: 'receipt_long', color: 'text-blue-500', bg: 'bg-blue-50', action: () => onShowClaims() },
-        { id: 'schedule', label: '일정', icon: 'calendar_today', color: 'text-purple-500', bg: 'bg-purple-50', action: () => setShowCalendar(true) },
-        { id: 'guide', label: '가이드', icon: 'menu_book', color: 'text-blue-600', bg: 'bg-blue-50', action: () => setShowUsage(true) },
+        { id: 'guide', label: '매뉴얼', icon: 'menu_book', color: 'text-indigo-600', bg: 'bg-indigo-50', action: () => setShowUsage(true) },
     ];
 
     return (
         <div className="p-5 space-y-8 animate-fade-in relative">
             {/* Main Big Cards */}
             <div>
-                <h2 className="text-lg font-extrabold text-gray-800 mb-4 px-1">자주 쓰는 메뉴</h2>
+                <div className="flex justify-between items-end mb-4 px-1">
+                    <h2 className="text-lg font-extrabold text-gray-800">자주 쓰는 메뉴</h2>
+                    <span className="text-[10px] text-gray-400 font-medium">Build: 26.02.11 16:05</span>
+                </div>
                 <div className="grid grid-cols-2 gap-4">
                     {mainItems.map((item) => (
                         <button

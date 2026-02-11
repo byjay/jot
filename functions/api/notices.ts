@@ -18,12 +18,12 @@ export const onRequestGet = async (context: any) => {
 export const onRequestPost = async (context: any) => {
     try {
         const body = await context.request.json() as any;
-        const { user, content, date } = body;
+        const { user, content, date, type, meetingDate, meetingTime, meetingLocation } = body;
         const timestamp = Date.now();
 
         await context.env.DB.prepare(
-            "INSERT INTO notices (user, content, date, timestamp) VALUES (?, ?, ?, ?)"
-        ).bind(user, content, date, timestamp).run();
+            "INSERT INTO notices (user, content, date, timestamp, type, meetingDate, meetingTime, meetingLocation) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+        ).bind(user, content, date, timestamp, type || 'general', meetingDate || null, meetingTime || null, meetingLocation || null).run();
 
         return new Response(JSON.stringify({ success: true }), {
             headers: { "Content-Type": "application/json" }

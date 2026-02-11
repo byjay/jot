@@ -102,7 +102,7 @@ export interface MonthlyStatus {
   month: number;
   label: string;
   amount: number;
-  status: 'missed' | 'partial' | 'paid' | 'over';
+  status: 'missed' | 'partial' | 'paid' | 'over'; // missed(미납), partial(부분), paid(완납), over(초과)
   txs: Transaction[];
 }
 

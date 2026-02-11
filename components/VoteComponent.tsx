@@ -26,7 +26,7 @@ export default function VoteComponent({
 }: VoteComponentProps) {
     const [options, setOptions] = useState<VoteOption[]>(initialOptions);
     const [hasVoted, setHasVoted] = useState(false);
-    const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
+    const [selectedOptionIds, setSelectedOptionIds] = useState<string[]>([]);
     const [showResults, setShowResults] = useState(false);
 
     // 투표 여부 확인
@@ -34,8 +34,8 @@ export default function VoteComponent({
         const voted = options.some(opt => opt.voters.includes(loginName));
         setHasVoted(voted);
         if (voted) {
-            const myVote = options.find(opt => opt.voters.includes(loginName));
-            if (myVote) setSelectedOptionId(myVote.id);
+            const myVotes = options.filter(opt => opt.voters.includes(loginName)).map(opt => opt.id);
+            setSelectedOptionIds(myVotes);
         }
     }, [options, loginName]);
 
@@ -55,35 +55,48 @@ export default function VoteComponent({
     const totalVoters = new Set(options.flatMap(opt => opt.voters)).size;
     const winner = results[0];
 
-    // 투표 처리
-    const handleVote = async (optionId: string) => {
+    // 투표 처리 (중복 선택 가능)
+    const handleToggleSelect = (optionId: string) => {
         if (hasVoted) return;
+        setSelectedOptionIds(prev =>
+            prev.includes(optionId)
+                ? prev.filter(id => id !== optionId)
+                : [...prev, optionId]
+        );
+    };
+
+    const handleVoteSubmit = async () => {
+        if (hasVoted || selectedOptionIds.length === 0) return;
 
         try {
-            const res = await fetch('/api/votes', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    voteId,
-                    optionId,
-                    voter: loginName
+            // 중복 투표를 위해 여러 개의 POST 요청 또는 백엔드 수정 필요
+            // 현재 백엔드는 단일 optionId만 처리하므로 루프 실행 (또는 백엔드 나중에 통합 고려)
+            await Promise.all(selectedOptionIds.map(optionId =>
+                fetch('/api/votes', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        voteId,
+                        optionId,
+                        voter: loginName
+                    })
                 })
-            });
+            ));
 
-            if (res.ok) {
-                setOptions(prev => prev.map(opt => {
-                    if (opt.id === optionId) {
-                        return { ...opt, voters: [...opt.voters, loginName] };
-                    }
-                    return opt;
-                }));
-                setSelectedOptionId(optionId);
-                setHasVoted(true);
-
-                if (onVoteComplete) {
-                    const selected = options.find(o => o.id === optionId);
-                    if (selected) onVoteComplete(selected.label);
+            setOptions(prev => prev.map(opt => {
+                if (selectedOptionIds.includes(opt.id)) {
+                    return { ...opt, voters: [...opt.voters, loginName] };
                 }
+                return opt;
+            }));
+            setHasVoted(true);
+
+            if (onVoteComplete) {
+                const labels = options
+                    .filter(o => selectedOptionIds.includes(o.id))
+                    .map(o => o.label)
+                    .join(', ');
+                onVoteComplete(labels);
             }
         } catch (e) {
             console.error('Vote error:', e);
@@ -106,7 +119,7 @@ export default function VoteComponent({
                 voters: opt.voters.filter(v => v !== loginName)
             })));
             setHasVoted(false);
-            setSelectedOptionId(null);
+            setSelectedOptionIds([]);
         } catch (e) {
             console.error('Cancel vote error:', e);
         }
@@ -184,17 +197,17 @@ export default function VoteComponent({
                     {!showResults ? (
                         <>
                             {options.map((opt) => {
-                                const isSelected = selectedOptionId === opt.id;
+                                const isSelected = selectedOptionIds.includes(opt.id);
                                 const percentage = hasVoted && results.find(r => r.optionId === opt.id)?.percentage || 0;
 
                                 return (
                                     <button
                                         key={opt.id}
-                                        onClick={() => !hasVoted && handleVote(opt.id)}
+                                        onClick={() => !hasVoted && handleToggleSelect(opt.id)}
                                         disabled={hasVoted}
                                         className={`w-full text-left p-4 rounded-2xl border-2 transition-all relative overflow-hidden ${hasVoted
-                                                ? 'cursor-default'
-                                                : 'cursor-pointer active:scale-[0.98]'
+                                            ? 'cursor-default'
+                                            : 'cursor-pointer active:scale-[0.98]'
                                             } ${isSelected
                                                 ? 'border-purple-500 bg-purple-50'
                                                 : hasVoted
@@ -213,8 +226,8 @@ export default function VoteComponent({
                                         <div className="relative z-10 flex justify-between items-center">
                                             <div className="flex items-center gap-3">
                                                 <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${isSelected
-                                                        ? 'border-purple-500 bg-purple-500'
-                                                        : 'border-gray-300 bg-white'
+                                                    ? 'border-purple-500 bg-purple-500'
+                                                    : 'border-gray-300 bg-white'
                                                     }`}>
                                                     {isSelected && (
                                                         <span className="material-icons-round text-white text-[14px]">check</span>
@@ -262,7 +275,7 @@ export default function VoteComponent({
                         /* Results View */
                         <div className="space-y-4">
                             <div className="bg-gradient-to-r from-purple-500 to-pink-500 rounded-2xl p-4 text-white">
-                                <p className="text-xs font-bold opacity-80 mb-1">1등 🏆</p>
+                                <p className="text-xs font-bold opacity-80 mb-1">최다 득표 🏆</p>
                                 <p className="text-lg font-black">{winner?.label}</p>
                                 <p className="text-sm opacity-90">{winner?.count}표 ({winner?.percentage}%)</p>
                             </div>
@@ -322,9 +335,20 @@ export default function VoteComponent({
                     )}
 
                     {!hasVoted && (
-                        <p className="text-center text-xs text-gray-400 font-medium">
-                            원하는 항목을 눌러 투표하세요
-                        </p>
+                        <div className="space-y-2">
+                            <button
+                                onClick={handleVoteSubmit}
+                                disabled={selectedOptionIds.length === 0}
+                                className={`w-full py-4 font-black rounded-xl shadow-lg transition-all active:scale-95 ${selectedOptionIds.length > 0
+                                    ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white'
+                                    : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
+                            >
+                                {selectedOptionIds.length > 0 ? `${selectedOptionIds.length}개 날짜 선택 완료` : '날짜를 선택해 주세요'}
+                            </button>
+                            <p className="text-center text-[10px] text-gray-400 font-medium">
+                                가능한 날짜를 모두 선택해 주세요 (중복 가능)
+                            </p>
+                        </div>
                     )}
 
                     {/* 관리자용: 투표 종료 버튼 */}

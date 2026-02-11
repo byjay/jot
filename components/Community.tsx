@@ -166,9 +166,9 @@ export default function Community({ notices, onRefreshNotices }: CommunityProps)
         await saveReceipts(updated);
 
         if (analysis) {
-          alert(`AI 분석 완료!\n${analysis.purchaseDate} / ₩${analysis.amount.toLocaleString()}\n항목: ${analysis.items}`);
+          alert(`분석 완료!\n${analysis.purchaseDate} / ₩${analysis.amount.toLocaleString()}\n항목: ${analysis.items}`);
         } else {
-          alert('영수증이 저장되었습니다. (AI 분석 실패)');
+          alert('영수증이 저장되었습니다. (수동 확인 필요)');
         }
       } catch (err) {
         console.error(err);
@@ -189,7 +189,7 @@ export default function Community({ notices, onRefreshNotices }: CommunityProps)
         <div className="absolute inset-0 z-[100] bg-white/80 backdrop-blur-sm flex flex-col items-center justify-center space-y-4">
           <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
           <div className="text-center">
-            <p className="font-extrabold text-blue-600">Gemini AI</p>
+            <p className="font-extrabold text-blue-600">Smart Analysis</p>
             <p className="text-xs text-gray-500 font-bold">영수증 내용을 분석하고 있습니다...</p>
           </div>
         </div>
@@ -294,7 +294,7 @@ export default function Community({ notices, onRefreshNotices }: CommunityProps)
                 <span className="text-[10px] text-gray-300 font-bold ml-1">{currentUser} 작성 중</span>
                 <button
                   onClick={handlePostNotice}
-                  disabled={!newNotice.trim() && (noticeType === 'general' || !meetingDate)}
+                  disabled={!newNotice.trim() && (noticeType === 'general' || (noticeType === 'meeting' && !meetingDate))}
                   className={`${noticeType === 'meeting' ? 'bg-pink-500 hover:bg-pink-600 shadow-pink-200' : 'bg-blue-600 hover:bg-blue-700 shadow-blue-200'} text-white px-6 py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-30 flex items-center gap-1 shadow-lg active:scale-95`}
                 >
                   <span className="material-icons-round text-sm">send</span>
@@ -349,15 +349,13 @@ export default function Community({ notices, onRefreshNotices }: CommunityProps)
             )}
 
             {/* Create Vote Button (Admin) */}
-            {isAdmin && (
-              <button
-                onClick={() => setShowCreateVote(true)}
-                className="w-full p-4 bg-gradient-to-r from-purple-50 to-pink-50 border-2 border-dashed border-purple-200 rounded-2xl mb-6 flex items-center justify-center gap-2 text-purple-600 hover:bg-purple-100 transition-all"
-              >
-                <span className="material-icons-round">add_circle</span>
-                <span className="font-bold">새 투표 만들기</span>
-              </button>
-            )}
+            <button
+              onClick={() => setShowCreateVote(true)}
+              className="w-full p-4 bg-gradient-to-r from-purple-50 to-pink-50 border-2 border-dashed border-purple-200 rounded-2xl mb-6 flex items-center justify-center gap-2 text-purple-600 hover:bg-purple-100 transition-all font-bold"
+            >
+              <span className="material-icons-round">add_circle</span>
+              <span>새 투표 만들기</span>
+            </button>
 
             {/* Create Vote Modal */}
             {showCreateVote && (
@@ -557,7 +555,7 @@ export default function Community({ notices, onRefreshNotices }: CommunityProps)
                   <span className="material-icons-round text-xl">camera_alt</span>
                 </div>
                 <div>
-                  <p className="text-sm font-extrabold text-gray-800 tracking-tight">영수증 업로드 & AI 분석</p>
+                  <p className="text-sm font-extrabold text-gray-800 tracking-tight">영수증 업로드 & 자동 분석</p>
                   <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Touch to Scan Receipt</p>
                 </div>
               </div>
@@ -596,7 +594,8 @@ export default function Community({ notices, onRefreshNotices }: CommunityProps)
                           <img src={receipt.dataUrl} alt={receipt.items || "영수증"} className="w-full h-full object-cover" />
                           {receipt.analyzed && (
                             <div className="absolute top-2 right-2 px-1.5 py-0.5 bg-blue-600/90 text-[8px] text-white font-extrabold rounded-full backdrop-blur-sm flex items-center gap-1">
-                              <span className="material-icons-round text-[10px]">auto_awesome</span> AI
+                              <span className="material-icons-round text-[10px]">auto_awesome</span>
+                              <span>자동분석</span>
                             </div>
                           )}
                         </div>
@@ -674,7 +673,7 @@ export default function Community({ notices, onRefreshNotices }: CommunityProps)
                 <div className="space-y-4">
                   {/* If parsed items exist (assuming we parse them later), for now show basic info */}
                   <div className="bg-gray-50 p-4 rounded-xl">
-                    <p className="text-xs text-gray-400 font-bold mb-2">구매 내역 (AI 요약)</p>
+                    <p className="text-xs text-gray-400 font-bold mb-2">구매 내역 (분석 결과)</p>
                     <p className="text-gray-800 font-medium leading-relaxed whitespace-pre-wrap">
                       {selectedReceipt.items || "상세 품목 정보가 없습니다."}
                     </p>

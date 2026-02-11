@@ -9,6 +9,13 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#ffffff">
 
+  <!-- KakaoTalk In-App Browser Out Bridge -->
+  <script>
+    if (navigator.userAgent.match(/KAKAOTALK|Instagram|FBAN|FBAV/i)) {
+      location.href = 'kakaotalk://web/openExternalApp?url=' + encodeURIComponent(window.location.href);
+    }
+  </script>
+
   <!-- Favicon & App Icons -->
   <link rel="icon" type="image/png" href="https://jot.blogreet.com/ledger_app_icon.png">
   <link rel="apple-touch-icon" href="https://jot.blogreet.com/ledger_app_icon.png">
@@ -24,14 +31,14 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://jot.blogreet.com/">
   <meta property="og:title" content="사이좋계 장부">
-  <meta property="og:description" content="자동 정산과 AI 분석으로 완성하는 우리 공동체의 똑똑한 장부.">
+  <meta property="og:description" content="자동 정산과 스마트한 관리로 완성하는 우리 공동체의 똑똑한 장부.">
   <meta property="og:image" content="https://jot.blogreet.com/ledger_app_icon.png">
 
   <!-- Twitter -->
   <meta property="twitter:card" content="summary_large_image">
   <meta property="twitter:url" content="https://jot.blogreet.com/">
   <meta property="twitter:title" content="사이좋계 장부">
-  <meta property="twitter:description" content="자동 정산과 AI 분석으로 완성하는 우리 공동체의 똑똑한 장부.">
+  <meta property="twitter:description" content="자동 정산과 스마트한 관리로 완성하는 우리 공동체의 똑똑한 장부.">
   <meta property="twitter:image" content="https://jot.blogreet.com/ledger_app_icon.png">
 
   <!-- Google AdSense -->
