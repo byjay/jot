@@ -21,6 +21,25 @@ export default function App() {
   const [transactions, setTransactions] = useState<Transaction[]>(INITIAL_DATA);
   const [totalBalance, setTotalBalance] = useState<number>(0);
 
+  // Global Filter State
+  const [filterYear, setFilterYear] = useState<string>('all');
+  const [filterMonth, setFilterMonth] = useState<string>('all');
+  const [filterContent, setFilterContent] = useState<string>('all');
+  const [filterType, setFilterType] = useState<'all' | 'deposit' | 'withdrawal'>('all');
+  const [showYearDropdown, setShowYearDropdown] = useState(false);
+  const yearDropdownRef = React.useRef<HTMLDivElement>(null);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (yearDropdownRef.current && !yearDropdownRef.current.contains(event.target as Node)) {
+        setShowYearDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   // Login State
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [loginName, setLoginName] = useState('');
@@ -351,6 +370,79 @@ export default function App() {
           </div>
         </header>
 
+        {/* Global Filter Bar - Only for Ledger Tab */}
+        {activeTab === 'ledger' && (() => {
+          const years = Array.from(new Set(transactions.map(t => '20' + t.date.split('.')[0]))).sort().reverse();
+          const months = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+          const contents = Array.from(new Set(transactions.map(t => t.content))).sort();
+          const isFiltered = filterType !== 'all' || filterYear !== 'all' || filterMonth !== 'all' || filterContent !== 'all';
+
+          return (
+            <div className="bg-white border-b border-gray-200 px-4 py-3 z-30 sticky top-14 shadow-sm">
+              <div className="flex justify-between items-center mb-3">
+                <div className="flex items-center gap-2">
+                  <span className="material-icons-round text-lg text-blue-600">filter_list</span>
+                  <span className="text-sm font-bold text-gray-800">필터</span>
+                </div>
+                {isFiltered && (
+                  <button
+                    onClick={() => { setFilterYear('all'); setFilterMonth('all'); setFilterContent('all'); setFilterType('all'); }}
+                    className="text-[10px] bg-red-100 text-red-600 px-2 py-1 rounded-full font-bold hover:bg-red-200 transition-colors"
+                  >
+                    초기화
+                  </button>
+                )}
+              </div>
+
+              {/* Year Filter - Dropdown Style */}
+              <div className="mb-3" ref={yearDropdownRef}>
+                <div className="relative">
+                  <button
+                    onClick={() => setShowYearDropdown(!showYearDropdown)}
+                    className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-bold border-2 transition-all ${filterYear !== 'all' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-700 border-gray-200 hover:border-blue-300'}`}
+                  >
+                    <span>{filterYear === 'all' ? '전체 연도' : `${filterYear}년`}</span>
+                    <span className="material-icons-round text-lg">{showYearDropdown ? 'expand_less' : 'expand_more'}</span>
+                  </button>
+                  {showYearDropdown && (
+                    <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-200 rounded-xl shadow-lg z-50 overflow-hidden">
+                      <button onClick={() => { setFilterYear('all'); setShowYearDropdown(false); }} className={`w-full text-left px-4 py-3 text-sm font-bold hover:bg-gray-50 transition-colors ${filterYear === 'all' ? 'bg-blue-50 text-blue-600' : 'text-gray-700'}`}>전체</button>
+                      {years.map(year => (
+                        <button key={year} onClick={() => { setFilterYear(year); setShowYearDropdown(false); }} className={`w-full text-left px-4 py-3 text-sm font-bold hover:bg-gray-50 transition-colors ${filterYear === year ? 'bg-blue-50 text-blue-600' : 'text-gray-700'}`}>{year}년</button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Month Filter - Horizontal Scroll */}
+              <div className="mb-3">
+                <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                  <button onClick={() => setFilterMonth('all')} className={`shrink-0 px-4 py-2 rounded-lg text-xs font-bold border transition-all whitespace-nowrap ${filterMonth === 'all' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-200'}`}>전체</button>
+                  {months.map(month => (
+                    <button key={month} onClick={() => setFilterMonth(month)} className={`shrink-0 px-4 py-2 rounded-lg text-xs font-bold border transition-all whitespace-nowrap ${filterMonth === month ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-200'}`}>{month}월</button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Type & Content Filter */}
+              <div className="grid grid-cols-4 gap-2">
+                {['all', 'deposit', 'withdrawal'].map(type => (
+                  <button key={type} onClick={() => setFilterType(type as any)} className={`py-2 rounded-lg text-[11px] font-bold border transition-all ${filterType === type ? (type === 'deposit' ? 'bg-emerald-500 text-white border-emerald-500' : type === 'withdrawal' ? 'bg-rose-500 text-white border-rose-500' : 'bg-gray-800 text-white border-gray-800') : 'bg-white text-gray-600 border-gray-200'}`}>
+                    {type === 'all' ? '전체' : type === 'deposit' ? '입금' : '출금'}
+                  </button>
+                ))}
+                <button onClick={() => setFilterContent('all')} className={`py-2 rounded-lg text-[11px] font-bold border transition-all truncate ${filterContent === 'all' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-200'}`}>전체회원</button>
+              </div>
+              {filterContent !== 'all' && (
+                <div className="mt-2">
+                  <button className="w-full py-2 rounded-lg text-xs font-bold border border-blue-200 bg-blue-50 text-blue-600">{filterContent}</button>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
         {/* Main Content Area */}
         <div className="flex-1 overflow-y-auto no-scrollbar pb-24">
           {activeTab === 'home' && (
@@ -366,6 +458,14 @@ export default function App() {
               totalBalance={totalBalance}
               currentUser={sessionStorage.getItem('memberName')}
               onEditTransaction={handleEditTransaction}
+              filterYear={filterYear}
+              filterMonth={filterMonth}
+              filterContent={filterContent}
+              filterType={filterType}
+              setFilterYear={setFilterYear}
+              setFilterMonth={setFilterMonth}
+              setFilterContent={setFilterContent}
+              setFilterType={setFilterType}
             />
           )}
           {activeTab === 'stats' && <Statistics transactions={transactions} />}
@@ -656,7 +756,6 @@ export default function App() {
         )}
 
         {/* Fixed Bottom Navigation (iOS Style) */}
-        {!showChat && (
         <div className="fixed bottom-0 left-0 right-0 z-50 safe-area-inset-bottom">
           <div className="bg-white/80 backdrop-blur-xl border-t border-white/20 px-4 py-2 pb-safe flex justify-between items-center h-[70px] shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
             {navItems.map((item) => (
@@ -676,7 +775,6 @@ export default function App() {
             ))}
           </div>
         </div>
-        )}
 
       </div>
     </div>

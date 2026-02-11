@@ -7,17 +7,32 @@ interface DashboardProps {
   totalBalance: number;
   currentUser?: string | null;
   onEditTransaction?: (tx: Transaction) => void;
+  // External filter props
+  filterYear: string;
+  filterMonth: string;
+  filterContent: string;
+  filterType: 'all' | 'deposit' | 'withdrawal';
+  setFilterYear: (val: string) => void;
+  setFilterMonth: (val: string) => void;
+  setFilterContent: (val: string) => void;
+  setFilterType: (val: 'all' | 'deposit' | 'withdrawal') => void;
 }
 
-export default function Dashboard({ transactions, totalBalance, currentUser, onEditTransaction }: DashboardProps) {
+export default function Dashboard({
+  transactions,
+  totalBalance,
+  currentUser,
+  onEditTransaction,
+  filterYear,
+  filterMonth,
+  filterContent,
+  filterType,
+  setFilterYear,
+  setFilterMonth,
+  setFilterContent,
+  setFilterType
+}: DashboardProps) {
   const [mainView, setMainView] = useState<'ledger' | 'members'>('ledger');
-
-  // ================== LEDGER LOGIC ==================
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [filterType, setFilterType] = useState<'all' | 'deposit' | 'withdrawal'>('all');
-  const [filterYear, setFilterYear] = useState<string>('all');
-  const [filterMonth, setFilterMonth] = useState<string>('all');
-  const [filterContent, setFilterContent] = useState<string>('all');
 
   // Edit State
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
@@ -134,86 +149,10 @@ export default function Dashboard({ transactions, totalBalance, currentUser, onE
           <div className="bg-white/90 backdrop-blur sticky top-0 z-20 px-5 py-3 border-b border-gray-100 shadow-sm transition-all">
             <div className="flex justify-between items-center mb-0.5">
               <span className="text-gray-500 text-[10px] font-medium tracking-wider uppercase">현재 잔액</span>
-              {isFiltered && (
-                <button onClick={handleShowAll} className="text-[10px] bg-blue-100 text-blue-600 px-2.5 py-1 rounded-full font-bold animate-pulse hover:bg-blue-200 transition-colors">
-                  필터 초기화
-                </button>
-              )}
             </div>
             <div className="flex items-center gap-2 mb-2">
               <span className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-700 to-indigo-600 tracking-tight">₩{formatMoney(totalBalance)}</span>
             </div>
-
-            <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-              <button
-                onClick={() => setIsFilterOpen(!isFilterOpen)}
-                className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all whitespace-nowrap shadow-sm
-                   ${isFilterOpen ? 'bg-gray-800 text-white border-gray-800' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'}`}
-              >
-                <span className="material-icons-round text-sm">filter_list</span>
-                필터
-              </button>
-              {filterContent !== 'all' && (
-                <span className="px-3 py-1.5 rounded-full bg-blue-50 text-blue-600 border border-blue-100 text-[11px] font-bold whitespace-nowrap flex items-center gap-1">
-                  <span className="material-icons-round text-[12px]">person</span> {filterContent}
-                </span>
-              )}
-              {filterYear !== 'all' && (
-                <span className="px-3 py-1.5 rounded-full bg-gray-50 text-gray-600 border border-gray-200 text-[11px] font-bold whitespace-nowrap">
-                  {filterYear}년
-                </span>
-              )}
-            </div>
-
-            {isFilterOpen && (
-              <div className="mt-3 pt-3 border-t border-gray-100 space-y-4 animate-fade-in-down">
-                <div>
-                  <p className="text-[10px] text-gray-400 mb-1.5 font-bold uppercase tracking-wider">구분</p>
-                  <div className="flex gap-2">
-                    {['all', 'deposit', 'withdrawal'].map(type => (
-                      <button
-                        key={type}
-                        onClick={() => setFilterType(type as any)}
-                        className={`flex-1 py-2 rounded-xl text-[11px] font-bold border transition-all shadow-sm
-                          ${filterType === type
-                            ? (type === 'deposit' ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white border-transparent' : type === 'withdrawal' ? 'bg-gradient-to-r from-rose-500 to-red-600 text-white border-transparent' : 'bg-gray-800 text-white border-gray-800')
-                            : 'bg-white text-gray-500 border-gray-200 hover:bg-gray-50'}`}
-                      >
-                        {type === 'all' ? '전체' : type === 'deposit' ? '입금' : '출금'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <p className="text-[10px] text-gray-400 mb-1.5 font-bold uppercase tracking-wider">연도</p>
-                  <div className="flex flex-wrap gap-2">
-                    <button onClick={() => setFilterYear('all')} className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-all ${filterYear === 'all' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-500 border-gray-200'}`}>전체</button>
-                    {years.map(year => (
-                      <button key={year} onClick={() => setFilterYear(year)} className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-all ${filterYear === year ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-500 border-gray-200'}`}>{year}</button>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <p className="text-[10px] text-gray-400 mb-1.5 font-bold uppercase tracking-wider">월</p>
-                  <div className="grid grid-cols-6 gap-1.5">
-                    <button onClick={() => setFilterMonth('all')} className={`col-span-6 py-2 rounded-lg text-[11px] font-bold border transition-all mb-1 ${filterMonth === 'all' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-500 border-gray-200'}`}>전체 월</button>
-                    {Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0')).map(month => (
-                      <button key={month} onClick={() => setFilterMonth(month)} className={`py-2 rounded-lg text-[11px] font-bold border transition-all text-center ${filterMonth === month ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-500 border-gray-200'}`}>{month}월</button>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <p className="text-[10px] text-gray-400 mb-1.5 font-bold uppercase tracking-wider">내용 / 멤버</p>
-                  <div className="grid grid-cols-3 gap-2 max-h-32 overflow-y-auto pr-1 custom-scrollbar">
-                    <button onClick={() => setFilterContent('all')} className={`py-2 rounded-lg text-[11px] font-bold border transition-all ${filterContent === 'all' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-500 border-gray-200'}`}>전체</button>
-                    {contents.map(content => (
-                      <button key={content} onClick={() => setFilterContent(content)} className={`py-2 px-1 rounded-lg text-[10px] font-bold border transition-all truncate ${filterContent === content ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-500 border-gray-200'}`}>{content}</button>
-                    ))}
-                  </div>
-                </div>
-                <button onClick={() => setIsFilterOpen(false)} className="w-full py-3 bg-gray-100 hover:bg-gray-200 rounded-xl text-xs font-bold text-gray-600 transition-colors">필터 닫기</button>
-              </div>
-            )}
           </div>
 
           <div className="flex-1 overflow-visible p-0 pb-24 bg-[#f5f7fa]">
