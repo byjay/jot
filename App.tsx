@@ -397,20 +397,11 @@ export default function App() {
 
     // Get Recent Notices & Events
     const recentNotices = notices.slice(0, 3);
-    const upcomingEvents = events
-      .filter(e => {
-        const [y, m, d] = e.date.split('.').map(Number);
-        const eventDate = new Date(y, m - 1, d);
-        return eventDate >= new Date();
-      })
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(0, 3);
-
-    if ((myUnpaid && myUnpaid.shortage > 0) || recentNotices.length > 0 || upcomingEvents.length > 0) {
+    if ((myUnpaid && myUnpaid.shortage > 0) || recentNotices.length > 0) {
       setNotificationData({
         unpaid: myUnpaid,
         notices: recentNotices,
-        events: upcomingEvents
+        events: []
       });
       setShowNotification(true);
     }
@@ -838,29 +829,9 @@ export default function App() {
                   </div>
                 )}
 
-                {/* Events Section */}
-                {notificationData.events && notificationData.events.length > 0 && (
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2 px-1">
-                      <span className="material-icons-round text-pink-500 text-sm">celebration</span>
-                      <span className="text-[10px] font-black text-pink-500 uppercase tracking-wider">다가오는 일정</span>
-                    </div>
-                    {notificationData.events.map(event => (
-                      <div key={event.id} className="bg-white border border-gray-100 rounded-2xl p-4 shadow-sm flex items-center gap-4">
-                        <div className="w-12 h-12 bg-pink-50 text-pink-500 rounded-xl flex flex-col items-center justify-center shrink-0 border border-pink-100">
-                          <span className="text-[10px] font-black uppercase">{event.date.split('.')[1]}월</span>
-                          <span className="text-lg font-black leading-none">{event.date.split('.')[2]}</span>
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-bold text-gray-800 truncate">{event.title}</p>
-                          <p className="text-[10px] text-gray-400 mt-0.5">{event.user} 등록</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                {/* Events Section removed from login notification - view in Calendar */}
 
-                {(!notificationData.unpaid && !notificationData.notices?.length && !notificationData.events?.length) && (
+                {(!notificationData.unpaid && !notificationData.notices?.length) && (
                   <div className="py-20 text-center text-gray-300">
                     <span className="material-icons-round text-5xl mb-2">notifications_off</span>
                     <p className="text-sm font-bold">새로운 알림이 없습니다.</p>
