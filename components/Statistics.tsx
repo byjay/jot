@@ -159,32 +159,34 @@ export default function Statistics({ transactions }: Props) {
         <h2 className="text-xl font-extrabold text-gray-800 tracking-tight">자산 분석</h2>
       </div>
 
-      {/* Year Filter - Prominent Button Group */}
+      {/* Year Filter - Two Row Grid */}
       <div className="mb-6">
-        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+        <div className="grid grid-cols-4 gap-2">
+          {/* 전체 버튼 - 맨 앞 */}
+          <button
+            onClick={() => setFilterYear('all')}
+            className={`py-2 rounded-lg text-xs font-bold transition-all ${
+              filterYear === 'all'
+                ? 'bg-blue-600 text-white'
+                : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+            }`}
+          >
+            전체
+          </button>
+          {/* 년도 버튼들 */}
           {years.map(y => (
             <button
               key={y}
               onClick={() => setFilterYear(y)}
-              className={`px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap flex-shrink-0 ${
+              className={`py-2 rounded-lg text-xs font-bold transition-all ${
                 filterYear === y
-                  ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
+                  ? 'bg-blue-600 text-white'
                   : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
               }`}
             >
               {y}년
             </button>
           ))}
-          <button
-            onClick={() => setFilterYear('all')}
-            className={`px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap flex-shrink-0 ${
-              filterYear === 'all'
-                ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
-                : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-            }`}
-          >
-            전체
-          </button>
         </div>
       </div>
 
