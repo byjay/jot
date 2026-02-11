@@ -1,4 +1,4 @@
-export async function* streamChatResponse(history: any[], text: string, provider: 'gemini' | 'perplexity' = 'gemini') {
+export async function* streamChatResponse(history: any[], text: string, provider: 'gemini' | 'perplexity' = 'perplexity') {
     const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

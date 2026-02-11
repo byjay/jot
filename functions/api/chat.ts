@@ -8,9 +8,6 @@ interface Env {
 export const onRequestPost = async (context: any) => {
     const { request, env } = context;
 
-    const apiKeyGemini = env.VITE_API_KEY || env.VITE_GEMINI_API_KEY || env.GOOGLE_API_KEY;
-    const apiKeyPplx = env.VITE_PERPLEXITY_API_KEY;
-
     let body;
     try {
         body = await request.json() as any;
@@ -18,7 +15,8 @@ export const onRequestPost = async (context: any) => {
         return new Response(JSON.stringify({ error: "Invalid JSON body" }), { status: 400 });
     }
 
-    const { prompt, systemPrompt, history = [], provider = 'gemini', stream = true } = body;
+    const { prompt, systemPrompt, history = [], provider = 'perplexity', stream = true } = body;
+    const apiKeyPplx = env.VITE_PERPLEXITY_API_KEY || env.PERPLEXITY_API_KEY;
 
     if (!prompt) {
         return new Response(JSON.stringify({ error: "Prompt is required" }), { status: 400 });
@@ -90,10 +88,13 @@ export const onRequestPost = async (context: any) => {
     }
 
     // --- Provider: Gemini (Default) ---
+    const apiKeyGemini = env.VITE_API_KEY || env.VITE_GEMINI_API_KEY || env.GOOGLE_API_KEY || env.GEMINI_API_KEY;
+
     if (!apiKeyGemini) {
-        return new Response(JSON.stringify({ error: "Gemini API Key Missing" }), { status: 500 });
+        return new Response(JSON.stringify({ error: "Gemini API Key Missing (VITE_GEMINI_API_KEY / GEMINI_API_KEY)" }), { status: 500 });
     }
 
+    // Use v1 for stability if v1beta has issues, or stick to v1beta for features
     const baseUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash";
     const method = stream ? "streamGenerateContent" : "generateContent";
     const API_URL = `${baseUrl}:${method}?key=${apiKeyGemini}`;
@@ -105,15 +106,23 @@ export const onRequestPost = async (context: any) => {
         })),
         {
             role: "user",
-            parts: [{ text: (systemPrompt ? systemPrompt + "\n\n" : "") + prompt }]
+            parts: [{ text: prompt }]
         }
     ];
+
+    const systemInstruction = systemPrompt ? {
+        parts: [{ text: systemPrompt }]
+    } : undefined;
 
     try {
         const response = await fetch(API_URL, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ contents, generationConfig: { temperature: 0.7, maxOutputTokens: 1000 } }),
+            body: JSON.stringify({
+                contents,
+                system_instruction: systemInstruction,
+                generationConfig: { temperature: 0.7, maxOutputTokens: 1024 }
+            }),
         });
 
         if (!response.ok) {
