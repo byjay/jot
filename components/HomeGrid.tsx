@@ -1,38 +1,43 @@
 import React, { useState } from 'react';
 import CalendarView from './CalendarView';
-import { Transaction, Notice } from '../types';
-import { getNotices } from '../services/storage';
+import UsageGuide from './UsageGuide';
+import { Transaction, Notice, Event } from '../types';
+import AdComponent from './AdComponent';
 
 interface HomeGridProps {
     onNavigate: (tab: 'ledger' | 'stats' | 'community' | 'admin') => void;
+    onShowClaims: () => void;
     isAdmin: boolean;
     transactions: Transaction[];
     loginName: string;
+    onStartAI: (message: string) => void;
+    events: Event[];
+    showCalendar: boolean;
+    setShowCalendar: (show: boolean) => void;
+    showSettlement: boolean;
+    setShowSettlement: (show: boolean) => void;
+    showUsage: boolean;
+    setShowUsage: (show: boolean) => void;
+    notices: Notice[];
 }
 
-export default function HomeGrid({ onNavigate, isAdmin, transactions, loginName }: HomeGridProps) {
-    const [showCalendar, setShowCalendar] = useState(false);
-    const [showSettlement, setShowSettlement] = useState(false);
+export default function HomeGrid({
+    onNavigate,
+    onShowClaims,
+    isAdmin,
+    transactions,
+    loginName,
+    onStartAI,
+    events,
+    showCalendar,
+    setShowCalendar,
+    showSettlement,
+    setShowSettlement,
+    showUsage,
+    setShowUsage,
+    notices
+}: HomeGridProps) {
 
-    // Settlement Logic: Group expenses by month
-    const settlementData = React.useMemo(() => {
-        const grouped: Record<string, { total: number, items: Transaction[] }> = {};
-
-        transactions.forEach(tx => {
-            if (tx.withdrawal > 0) {
-                // date format: YY.MM.DD
-                const monthKey = tx.date.substring(0, 5); // YY.MM
-                if (!grouped[monthKey]) {
-                    grouped[monthKey] = { total: 0, items: [] };
-                }
-                grouped[monthKey].total += tx.withdrawal;
-                grouped[monthKey].items.push(tx);
-            }
-        });
-
-        // Sort by latest month
-        return Object.entries(grouped).sort((a, b) => b[0].localeCompare(a[0]));
-    }, [transactions]);
 
     const mainItems = [
         { id: 'ledger', label: '장부 보기', icon: 'account_balance_wallet', color: 'bg-gradient-to-br from-orange-400 to-rose-500', sub: '사이좋계' },
@@ -45,10 +50,11 @@ export default function HomeGrid({ onNavigate, isAdmin, transactions, loginName 
     }
 
     const subApps = [
-        { id: 'event', label: '이벤트', icon: 'celebration', color: 'text-pink-500', bg: 'bg-pink-50', action: () => window.open(`https://jap-bong.pages.dev?user=${loginName}`, '_blank') },
+        { id: 'event', label: '이벤트', icon: 'celebration', color: 'text-pink-500', bg: 'bg-pink-50', action: () => setShowCalendar(true) },
         { id: 'tax', label: '정산', icon: 'calculate', color: 'text-green-500', bg: 'bg-green-50', action: () => setShowSettlement(true) },
+        { id: 'claim', label: '청구', icon: 'receipt_long', color: 'text-blue-500', bg: 'bg-blue-50', action: () => onShowClaims() },
         { id: 'schedule', label: '일정', icon: 'calendar_today', color: 'text-purple-500', bg: 'bg-purple-50', action: () => setShowCalendar(true) },
-        // Removed 'More' button as requested
+        { id: 'guide', label: '가이드', icon: 'menu_book', color: 'text-blue-600', bg: 'bg-blue-50', action: () => setShowUsage(true) },
     ];
 
     return (
@@ -91,6 +97,12 @@ export default function HomeGrid({ onNavigate, isAdmin, transactions, loginName 
                         </button>
                     ))}
                 </div>
+                {/* 2-Column Wide 'Mini Ad' Button */}
+                <div className="mt-4 flex justify-center">
+                    <div className="w-[180px] h-[64px] transition-transform active:scale-95">
+                        <AdComponent slot="4436501938" format="horizontal" />
+                    </div>
+                </div>
             </div>
 
             {/* Banner */}
@@ -102,62 +114,6 @@ export default function HomeGrid({ onNavigate, isAdmin, transactions, loginName 
                 <span className="material-icons-round">arrow_forward</span>
             </div>
 
-            {/* Calendar View Modal */}
-            {showCalendar && (
-                <CalendarView
-                    transactions={transactions}
-                    notices={getNotices()}
-                    onClose={() => setShowCalendar(false)}
-                />
-            )}
-
-            {/* Settlement Modal */}
-            {showSettlement && (
-                <div className="absolute inset-0 z-[80] bg-white flex flex-col animate-fade-in-up">
-                    <header className="h-14 bg-gradient-to-r from-green-500 to-teal-600 flex items-center justify-between px-4 shrink-0 text-white shadow-md">
-                        <div className="flex items-center gap-2">
-                            <span className="material-icons-round">calculate</span>
-                            <span className="font-bold">월별 정산 내역</span>
-                        </div>
-                        <button onClick={() => setShowSettlement(false)} className="w-11 h-11 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 active:bg-white/40 transition-all">
-                            <span className="material-icons-round text-2xl">close</span>
-                        </button>
-                    </header>
-
-                    <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50 no-scrollbar">
-                        {settlementData.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center h-64 text-gray-400">
-                                <span className="material-icons-round text-5xl mb-2">receipt_long</span>
-                                <p className="text-sm">정산할 지출 내역이 없습니다.</p>
-                            </div>
-                        ) : (
-                            settlementData.map(([month, data]) => (
-                                <div key={month} className="bg-white rounded-3xl p-5 shadow-sm border border-gray-100">
-                                    <div className="flex justify-between items-center mb-4 border-b border-gray-50 pb-3">
-                                        <h3 className="text-lg font-extrabold text-gray-800">20{month} 지출</h3>
-                                        <span className="text-xl font-bold text-red-500">
-                                            -₩{data.total.toLocaleString()}
-                                        </span>
-                                    </div>
-                                    <div className="space-y-3">
-                                        {data.items.map(tx => (
-                                            <div key={tx.id} className="flex justify-between items-center text-sm">
-                                                <div className="flex flex-col gap-0.5">
-                                                    <span className="font-bold text-gray-700">{tx.content}</span>
-                                                    <span className="text-[10px] text-gray-400">{tx.date}</span>
-                                                </div>
-                                                <span className="text-gray-600 font-medium whitespace-nowrap">
-                                                    ₩{tx.withdrawal.toLocaleString()}
-                                                </span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            ))
-                        )}
-                    </div>
-                </div>
-            )}
         </div>
     );
 }

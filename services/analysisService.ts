@@ -157,15 +157,21 @@ export const getMemberMonthlyHistory = (transactions: Transaction[], memberName:
   return history.reverse();
 };
 
-// Logic for Yearly Chart
+// Logic for Yearly Chart (single year, 12 months)
 export const getYearlyData = (transactions: Transaction[], year: string) => {
   const filtered = year === 'all'
     ? transactions
     : transactions.filter(t => t.date.startsWith(year.slice(2)));
 
-  const monthlyData = Array(12).fill(0).map(() => ({ deposit: 0, withdrawal: 0 }));
+  const monthlyData = Array(12).fill(0).map(() => ({
+    deposit: 0,
+    withdrawal: 0,
+    balance: 0
+  }));
 
-  filtered.forEach(t => {
+  const reversed = [...filtered].reverse();
+
+  reversed.forEach(t => {
     try {
       const parsedDate = parseTransactionDate(t.date);
       if (!parsedDate) return;
@@ -174,6 +180,7 @@ export const getYearlyData = (transactions: Transaction[], year: string) => {
       if (monthIdx >= 0 && monthIdx < 12) {
         monthlyData[monthIdx].deposit += t.deposit;
         monthlyData[monthIdx].withdrawal += t.withdrawal;
+        monthlyData[monthIdx].balance = t.balance;
       }
     } catch (e) {
       console.warn('[getYearlyData] Date parsing failed:', t.date, e);
@@ -183,6 +190,107 @@ export const getYearlyData = (transactions: Transaction[], year: string) => {
   return monthlyData;
 };
 
+/**
+ * 전체 기간 타임라인 데이터 생성
+ * year === 'all' 이면 전체 기간 (모든 년/월)
+ * year === '2025' 등이면 해당 년도 12개월
+ */
+export const getTimelineData = (transactions: Transaction[], year: string) => {
+  if (year !== 'all') {
+    // 특정 연도: 기존 12개월 방식
+    const data = getYearlyData(transactions, year);
+    return {
+      labels: Array.from({ length: 12 }, (_, i) => `${String(i + 1).padStart(2, '0')}월`),
+      data
+    };
+  }
+
+  // 전체 기간: 모든 년/월 타임라인 생성
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+
+  // 가장 오래된 거래 찾기
+  let minYear = currentYear, minMonth = currentMonth;
+  transactions.forEach(t => {
+    const parsed = parseTransactionDate(t.date);
+    if (parsed) {
+      if (parsed.year < minYear || (parsed.year === minYear && parsed.month < minMonth)) {
+        minYear = parsed.year;
+        minMonth = parsed.month;
+      }
+    }
+  });
+
+  const labels: string[] = [];
+  const data: { deposit: number; withdrawal: number; balance: number }[] = [];
+
+  let y = minYear, m = minMonth;
+  while (y < currentYear || (y === currentYear && m <= currentMonth)) {
+    const yy = String(y).slice(2);
+    const mm = String(m).padStart(2, '0');
+    labels.push(`${yy}.${mm}`);
+    data.push({ deposit: 0, withdrawal: 0, balance: 0 });
+    m++;
+    if (m > 12) { m = 1; y++; }
+  }
+
+  // 오름차순 순회로 월별 데이터 채우기
+  const reversed = [...transactions].reverse();
+  reversed.forEach(t => {
+    const parsed = parseTransactionDate(t.date);
+    if (!parsed) return;
+    const yy = String(parsed.year).slice(2);
+    const mm = String(parsed.month).padStart(2, '0');
+    const key = `${yy}.${mm}`;
+    const idx = labels.indexOf(key);
+    if (idx >= 0) {
+      data[idx].deposit += t.deposit;
+      data[idx].withdrawal += t.withdrawal;
+      data[idx].balance = t.balance; // 마지막 값이 기말 잔고
+    }
+  });
+
+  return { labels, data };
+};
+
+/**
+ * 월별 모임비 지출 타임라인 (년.월 기준)
+ */
+export const getMonthlyExpenseTimeline = (transactions: Transaction[], year: string) => {
+  const timeline = getTimelineData(transactions, year);
+
+  // 모임비(정규모임) 관련 지출만 따로 집계
+  const meetingData = timeline.labels.map(() => 0);
+
+  const filtered = year === 'all'
+    ? transactions
+    : transactions.filter(t => t.date.startsWith(year.slice(2)));
+
+  filtered.forEach(t => {
+    if (t.withdrawal <= 0) return;
+    const parsed = parseTransactionDate(t.date);
+    if (!parsed) return;
+    const yy = String(parsed.year).slice(2);
+    const mm = String(parsed.month).padStart(2, '0');
+    const key = year === 'all' ? `${yy}.${mm}` : `${mm}월`;
+    const idx = timeline.labels.indexOf(key);
+    if (idx >= 0) {
+      // 모임비 관련 키워드가 있는 경우만
+      const content = t.content;
+      if (content.includes('정규모임') || content.includes('모임') || content.includes('회비') || content.includes('식비')) {
+        meetingData[idx] += t.withdrawal;
+      }
+    }
+  });
+
+  return {
+    labels: timeline.labels,
+    meetingExpenses: meetingData,
+    totalExpenses: timeline.data.map(d => d.withdrawal)
+  };
+};
+
 // Helper to determine category
 const getCategory = (t: Transaction) => {
   const content = t.content;
@@ -190,9 +298,9 @@ const getCategory = (t: Transaction) => {
 
   if (content.includes('!정규모임') || content.includes('모임') || content.includes('회비') || content.includes('식비')) return '정규모임';
 
-  // 경조사/부의/축의 등 경조사성 지출인 경우 메모가 있으면 메모를 세부 항목으로 사용
+  // 경조사/부의/축의 등 경조사성 지출인 경우 '경조사'로 묶음
   if (content.includes('경조사') || content.includes('부의') || content.includes('축의') || content.includes('화환') || content.includes('조의')) {
-    return memo || '경조사(기타)';
+    return '경조사';
   }
 
   if (content.includes('숙소') || content.includes('호텔') || content.includes('펜션')) return '숙소비';
@@ -226,24 +334,74 @@ export const getExpenseDetails = (transactions: Transaction[], year: string, cat
   });
 };
 
+// Get meeting-wise expense breakdown (Horizontal Bar Chart)
+export const getMeetingWiseExpenses = (transactions: Transaction[], year: string) => {
+  const filtered = transactions.filter(t => {
+    if (t.withdrawal <= 0) return false;
+    if (year !== 'all' && !t.date.startsWith(year.slice(2))) return false;
+    return true;
+  });
+
+  const breakdown: Record<string, { amount: number, date: string }> = {};
+
+  filtered.forEach(t => {
+    const label = t.memo || t.content.replace('!', '');
+    const parsed = parseTransactionDate(t.date);
+    const datePrefix = parsed ? `${parsed.year}년 ${parsed.month}월` : '';
+    const key = year === 'all' ? `${datePrefix} ${label}` : label;
+    if (!breakdown[key]) {
+      breakdown[key] = { amount: 0, date: t.date };
+    }
+    breakdown[key].amount += t.withdrawal;
+  });
+
+  // Sort by amount descending and take top 10
+  return Object.entries(breakdown)
+    .sort((a, b) => b[1].amount - a[1].amount)
+    .slice(0, 10)
+    .map(([label, info]) => [label, info.amount] as [string, number]);
+};
+
 /**
  * AI용 납부 현황 요약 텍스트 생성
  */
-export const getPaymentSummaryForAI = (transactions: Transaction[], memberName: string) => {
-  const history = getMemberMonthlyHistory(transactions, memberName);
-  const unpaid = history.filter(h => h.status === 'missed' || h.status === 'partial');
+export const getPaymentSummaryForAI = (transactions: Transaction[], currentMember: string) => {
+  const unpaidList = calculateUnpaidStatus(transactions);
+  const latestTx = transactions.length > 0 ? transactions[0] : null;
 
-  let summary = `회원명: ${memberName}\n`;
-  summary += `최근 잔액: ₩${transactions.length > 0 ? transactions[0].balance.toLocaleString() : 0}\n\n`;
+  let summary = `[장부 요약 정보]\n`;
+  summary += `오늘 날짜: ${new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\. /g, '.').replace('.', '')}\n`;
+  summary += `현재 접속 회원: ${currentMember}\n`;
+  summary += `현재 모임 총 잔액: ₩${latestTx ? latestTx.balance.toLocaleString() : 0}\n`;
+  summary += `전체 공식 회원 명단: ${MEMBERS_LIST.join(', ')}\n\n`;
 
-  if (unpaid.length === 0) {
-    summary += `모든 회비를 정상적으로 납부하셨습니다.`;
+  summary += `[현재 접속자 (${currentMember}) 미납 정보]\n`;
+  const myUnpaid = unpaidList.find(u => u.name === currentMember);
+  if (myUnpaid) {
+    summary += `미납액: ₩${myUnpaid.shortage.toLocaleString()} (${myUnpaid.labels})\n`;
   } else {
-    summary += `[미납/부분납 내역]\n`;
-    unpaid.forEach(u => {
-      summary += `- ${u.year}년 ${u.month}월: ${u.status === 'missed' ? '미납' : '부분납 (₩' + u.amount.toLocaleString() + ')'}\n`;
+    summary += `미납액 없음 (완납)\n`;
+  }
+  summary += `\n`;
+
+  summary += `[회원별 미납 현황]\n`;
+  if (unpaidList.length === 0) {
+    summary += `모든 회원이 완납 상태입니다.\n`;
+  } else {
+    unpaidList.forEach(u => {
+      summary += `- ${u.name}: ₩${u.shortage.toLocaleString()} 미납 (${u.labels})\n`;
     });
   }
+
+  summary += `\n[최근 지출 내역 (Top 5)]\n`;
+  const expenseSummary = getMeetingWiseExpenses(transactions, 'all').slice(0, 5);
+  expenseSummary.forEach(([name, amount]) => {
+    summary += `- ${name}: ₩${amount.toLocaleString()}\n`;
+  });
+
+  summary += `\n[AI 지침]\n`;
+  summary += `1. 명단에 없는 이름은 절대 지어내지 마세요.\n`;
+  summary += `2. 정보가 없으면 모르겠다고 답변하세요.`;
 
   return summary;
 };

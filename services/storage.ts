@@ -1,4 +1,4 @@
-import { Transaction, Notice, Receipt } from '../types';
+import { Transaction, Notice, Receipt, Event } from '../types';
 import { INITIAL_DATA } from '../constants';
 
 // Cloudflare 배포 시, 실제 데이터 공유를 위해서는 
@@ -8,7 +8,8 @@ import { INITIAL_DATA } from '../constants';
 const STORAGE_KEYS = {
   LEDGER: 'jot_ledger',
   NOTICES: 'jot_notices',
-  RECEIPTS: 'jot_receipts'
+  RECEIPTS: 'jot_receipts',
+  EVENTS: 'jot_events'
 };
 
 // === LEDGER ===
@@ -69,4 +70,18 @@ export const uploadReceiptImage = async (file: File): Promise<string> => {
     reader.onerror = reject;
     reader.readAsDataURL(file);
   });
+};
+
+// === EVENTS ===
+export const getEvents = (): Event[] => {
+  try {
+    const data = localStorage.getItem(STORAGE_KEYS.EVENTS);
+    return data ? JSON.parse(data) : [];
+  } catch {
+    return [];
+  }
+};
+
+export const saveEvents = async (events: Event[]) => {
+  localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(events));
 };

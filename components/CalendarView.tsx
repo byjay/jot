@@ -1,13 +1,14 @@
 import React, { useState, useMemo } from 'react';
-import { Transaction, Notice } from '../types';
+import { Transaction, Notice, Event } from '../types';
 
 interface CalendarViewProps {
     transactions: Transaction[];
     notices: Notice[];
+    events: Event[];
     onClose: () => void;
 }
 
-export default function CalendarView({ transactions, notices, onClose }: CalendarViewProps) {
+export default function CalendarView({ transactions, notices, events, onClose }: CalendarViewProps) {
     const [currentDate, setCurrentDate] = useState(new Date());
     const [selectedDay, setSelectedDay] = useState<number | null>(new Date().getDate());
 
@@ -22,7 +23,7 @@ export default function CalendarView({ transactions, notices, onClose }: Calenda
 
     // Map events to dates
     const eventsByDate = useMemo(() => {
-        const map: Record<number, { transactions: Transaction[], notices: Notice[] }> = {};
+        const map: Record<number, { transactions: Transaction[], notices: Notice[], events: Event[] }> = {};
         const yearShort = String(year).slice(2);
         const monthStr = String(month + 1).padStart(2, '0');
         const datePrefix = `${yearShort}.${monthStr}`;
@@ -31,7 +32,7 @@ export default function CalendarView({ transactions, notices, onClose }: Calenda
         transactions.forEach(tx => {
             if (tx.date.startsWith(datePrefix)) {
                 const day = parseInt(tx.date.split('.')[2], 10);
-                if (!map[day]) map[day] = { transactions: [], notices: [] };
+                if (!map[day]) map[day] = { transactions: [], notices: [], events: [] };
                 map[day].transactions.push(tx);
             }
         });
@@ -40,13 +41,25 @@ export default function CalendarView({ transactions, notices, onClose }: Calenda
         notices.forEach(notice => {
             if (notice.date.startsWith(datePrefix)) {
                 const day = parseInt(notice.date.split('.')[2], 10);
-                if (!map[day]) map[day] = { transactions: [], notices: [] };
+                if (!map[day]) map[day] = { transactions: [], notices: [], events: [] };
                 map[day].notices.push(notice);
             }
         });
 
+        // Events
+        events.forEach(evt => {
+            // Event date format: YYYY.MM.DD
+            // Convert to YY.MM.DD check
+            const evtYYMM = evt.date.slice(2, 7); // 2026.02.06 -> 26.02
+            if (evtYYMM === datePrefix) {
+                const day = parseInt(evt.date.split('.')[2], 10);
+                if (!map[day]) map[day] = { transactions: [], notices: [], events: [] };
+                map[day].events.push(evt);
+            }
+        });
+
         return map;
-    }, [transactions, notices, year, month]);
+    }, [transactions, notices, events, year, month]);
 
     const selectedEvents = selectedDay ? eventsByDate[selectedDay] : null;
 
@@ -89,6 +102,7 @@ export default function CalendarView({ transactions, notices, onClose }: Calenda
                             const hasDeposit = events?.transactions.some(tx => tx.deposit > 0);
                             const hasWithdrawal = events?.transactions.some(tx => tx.withdrawal > 0);
                             const hasNotice = events?.notices.length > 0;
+                            const hasEvent = events?.events.length > 0;
 
                             return (
                                 <button
@@ -103,6 +117,7 @@ export default function CalendarView({ transactions, notices, onClose }: Calenda
                                         {hasDeposit && <div className={`w-1 h-1 rounded-full ${isSelected ? 'bg-white' : 'bg-blue-500'}`} />}
                                         {hasWithdrawal && <div className={`w-1 h-1 rounded-full ${isSelected ? 'bg-white' : 'bg-red-500'}`} />}
                                         {hasNotice && <div className={`w-1 h-1 rounded-full ${isSelected ? 'bg-white' : 'bg-purple-500'}`} />}
+                                        {hasEvent && <div className={`w-1 h-1 rounded-full ${isSelected ? 'bg-white' : 'bg-pink-500'}`} />}
                                     </div>
                                 </button>
                             );
@@ -117,7 +132,7 @@ export default function CalendarView({ transactions, notices, onClose }: Calenda
                         {selectedDay}일 활동 내역
                     </h3>
 
-                    {!selectedEvents || (selectedEvents.transactions.length === 0 && selectedEvents.notices.length === 0) ? (
+                    {!selectedEvents || (selectedEvents.transactions.length === 0 && selectedEvents.notices.length === 0 && selectedEvents.events.length === 0) ? (
                         <div className="bg-white rounded-2xl p-8 text-center border border-dashed border-gray-200">
                             <p className="text-gray-400 text-xs">일정이 없습니다.</p>
                         </div>
@@ -131,6 +146,18 @@ export default function CalendarView({ transactions, notices, onClose }: Calenda
                                         <span className="text-[10px] font-bold uppercase tracking-wider">공지사항</span>
                                     </div>
                                     <p className="text-xs text-gray-700 font-medium leading-relaxed">{notice.content}</p>
+                                </div>
+                            ))}
+
+                            {/* Events */}
+                            {selectedEvents.events.map(evt => (
+                                <div key={evt.id} className="bg-pink-50 border border-pink-100 rounded-2xl p-4">
+                                    <div className="flex items-center gap-2 mb-1 text-pink-600">
+                                        <span className="material-icons-round text-sm">celebration</span>
+                                        <span className="text-[10px] font-bold uppercase tracking-wider">이벤트</span>
+                                    </div>
+                                    <p className="text-xs text-gray-700 font-medium leading-relaxed">{evt.title}</p>
+                                    <p className="text-[10px] text-gray-400 mt-1">등록: {evt.user}</p>
                                 </div>
                             ))}
 

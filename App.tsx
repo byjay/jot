@@ -1,16 +1,18 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { INITIAL_DATA } from './constants';
-import { Transaction, Notice, Receipt, ChatMessage } from './types';
+import { Transaction, Notice, Receipt, ChatMessage, Event } from './types';
 import { processExcelData, mapContent } from './services/dataService';
 import { MEMBERS_LIST, calculateUnpaidStatus, getPaymentSummaryForAI } from './services/analysisService';
 import { streamChatResponse } from './services/geminiService';
-import { getLedger, saveLedger, getNotices } from './services/storage';
+import { getLedger, saveLedger, getNotices, getEvents, saveEvents } from './services/storage';
 import Dashboard from './components/Dashboard';
 import Statistics from './components/Statistics';
 import Community from './components/Community';
 import AdminPanel from './components/AdminPanel';
 import HomeGrid from './components/HomeGrid';
-import { askGeminiAboutPayments } from './services/aiService';
+import ClaimModal from './components/ClaimModal';
+import UsageGuide from './components/UsageGuide';
+import CalendarView from './components/CalendarView';
 
 export default function App() {
   // Navigation State
@@ -48,7 +50,8 @@ export default function App() {
   const [showNotification, setShowNotification] = useState(false);
   const [notificationData, setNotificationData] = useState<{
     unpaid?: { shortage: number, labels: string },
-    notice?: Notice
+    notices?: Notice[],
+    events?: Event[]
   }>({});
 
   // Admin State
@@ -62,8 +65,258 @@ export default function App() {
   const [copiedMessageId, setCopiedMessageId] = useState<number | null>(null);
   const [aiProvider, setAiProvider] = useState<'gemini' | 'perplexity'>('perplexity');
 
+  // Claim State
+  const [showClaimModal, setShowClaimModal] = useState(false);
+
+  // Admin Auth State for ledger edits
+  const [showAdminAuth, setShowAdminAuth] = useState(false);
+  const [adminPassword, setAdminPassword] = useState('');
+  const [adminAuthError, setAdminAuthError] = useState('');
+
+  // Auto-scroll ref
+  const chatEndRef = useRef<HTMLDivElement>(null);
+
   // AI Transaction Suggestion State
   const [suggestedTx, setSuggestedTx] = useState<any | null>(null);
+
+  // HomeGrid Modal State (Lifted for Back Button Handling)
+  const [showCalendar, setShowCalendar] = useState(false);
+  const [showSettlement, setShowSettlement] = useState(false);
+  const [showUsage, setShowUsage] = useState(false);
+
+  // Back Button Handling State
+  const [showExitToast, setShowExitToast] = useState(false);
+  const lastBackPress = useRef(0);
+
+  // Back Button Logic
+  useEffect(() => {
+    // Push initial state to trap back button
+    window.history.pushState(null, '', window.location.href);
+
+    const handlePopState = (e: PopStateEvent) => {
+      // Priority 1: Close Modals
+      if (showChat) { setShowChat(false); window.history.pushState(null, '', window.location.href); return; }
+      if (showNotification) { setShowNotification(false); window.history.pushState(null, '', window.location.href); return; }
+      if (showClaimModal) { setShowClaimModal(false); window.history.pushState(null, '', window.location.href); return; }
+      if (showAdminAuth) { setShowAdminAuth(false); window.history.pushState(null, '', window.location.href); return; }
+      if (showYearDropdown) { setShowYearDropdown(false); window.history.pushState(null, '', window.location.href); return; }
+
+      // HomeGrid Modals
+      if (showCalendar) { setShowCalendar(false); window.history.pushState(null, '', window.location.href); return; }
+      if (showSettlement) { setShowSettlement(false); window.history.pushState(null, '', window.location.href); return; }
+
+      // Priority 2: Navigation to Home
+      if (activeTab !== 'home') {
+        setActiveTab('home');
+        window.history.pushState(null, '', window.location.href);
+        return;
+      }
+
+      // Priority 3: Exit App (Double Press)
+      const now = Date.now();
+      if (now - lastBackPress.current < 2000) {
+        // Allow exit (browser back)
+      } else {
+        lastBackPress.current = now;
+        setShowExitToast(true);
+        setTimeout(() => setShowExitToast(false), 2000);
+        window.history.pushState(null, '', window.location.href);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [
+    showChat, showNotification, showClaimModal, showAdminAuth, showYearDropdown,
+    showCalendar, showSettlement, activeTab
+  ]);
+
+  // Event State
+  const [events, setEvents] = useState<Event[]>([]);
+
+  const fetchEvents = async () => {
+    try {
+      const res = await fetch('/api/events');
+      if (res.ok) {
+        const data = await res.json();
+        setEvents(data);
+      }
+    } catch (e) { console.error(e); }
+  };
+
+  useEffect(() => {
+    fetchEvents();
+  }, []);
+
+  const handleRegisterEvent = async (date: string, title: string) => {
+    try {
+      const res = await fetch('/api/events', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user: loginName || '익명',
+          date,
+          title
+        })
+      });
+
+      if (res.ok) {
+        alert(`${date} ${title} 일정이 등록되었습니다.`);
+        fetchEvents();
+        setShowChat(false);
+      } else {
+        alert("일정 등록에 실패했습니다.");
+      }
+    } catch (e) {
+      alert("일정 등록 오류가 발생했습니다.");
+    }
+  };
+
+  // Notice State (API Backed)
+  const [notices, setNotices] = useState<Notice[]>([]);
+
+  const fetchNotices = async () => {
+    try {
+      const res = await fetch('/api/notices');
+      if (res.ok) {
+        const data = await res.json();
+        setNotices(data);
+      }
+    } catch (e) {
+      console.error("Failed to fetch notices", e);
+    }
+  };
+
+  useEffect(() => {
+    fetchNotices();
+  }, []);
+
+  // Simple Markdown Renderer
+  const renderMarkdown = (text: string) => {
+    // Remove [ADMIN_AUTH_REQUIRED] tag from display
+    let clean = text.replace(/\[ADMIN_AUTH_REQUIRED\]/g, '').trim();
+
+    // Split by lines
+    const lines = clean.split('\n');
+    const elements: React.ReactNode[] = [];
+    let i = 0;
+
+    while (i < lines.length) {
+      const line = lines[i];
+
+      // Detect markdown table
+      if (line.includes('|') && i + 1 < lines.length && lines[i + 1]?.match(/^[\|\s\-:]+$/)) {
+        // Parse table
+        const tableLines: string[] = [];
+        while (i < lines.length && lines[i].includes('|')) {
+          tableLines.push(lines[i]);
+          i++;
+        }
+        const parseRow = (row: string) => row.split('|').map(c => c.trim()).filter(c => c.length > 0);
+        const headers = parseRow(tableLines[0]);
+        const dataRows = tableLines.slice(2).map(parseRow);
+
+        elements.push(
+          <div key={`table-${i}`} className="overflow-x-auto my-2">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="bg-blue-50">
+                  {headers.map((h, hi) => (
+                    <th key={hi} className="border border-gray-200 px-2 py-1.5 font-bold text-gray-700 text-left">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {dataRows.map((row, ri) => (
+                  <tr key={ri} className={ri % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                    {row.map((cell, ci) => (
+                      <td key={ci} className="border border-gray-200 px-2 py-1 text-gray-600">{cell}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+        continue;
+      }
+
+      // Bold text: **text**
+      const formatLine = (l: string) => {
+        const parts = l.split(/(\*\*[^*]+\*\*)/g);
+        return parts.map((part, pi) => {
+          if (part.startsWith('**') && part.endsWith('**')) {
+            return <strong key={pi} className="font-bold">{part.slice(2, -2)}</strong>;
+          }
+          return part;
+        });
+      };
+
+      // Confirm Event Button: [[CONFIRM_EVENT|YYYY.MM.DD|Title]]
+      if (line.includes('[[CONFIRM_EVENT')) {
+        const parts = line.split('|');
+        if (parts.length >= 3) {
+          const date = parts[1].trim();
+          const title = parts[2].replace(']]', '').trim();
+          elements.push(
+            <div key={`event-btn-${i}`} className="my-2">
+              <p className="text-sm font-bold text-gray-800 mb-1">📅 일정 등록: {date}</p>
+              <p className="text-xs text-gray-600 mb-2">{title}</p>
+              <button
+                onClick={() => handleRegisterEvent(date, title)}
+                className="w-full bg-pink-500 hover:bg-pink-600 text-white font-bold py-2 px-4 rounded-xl transition-colors shadow-md active:scale-95"
+              >
+                일정 추가하기
+              </button>
+            </div>
+          );
+        }
+        i++;
+        continue;
+      }
+
+      // Ledger Link Button
+      if (line.includes('[[GO_TO_LEDGER]]')) {
+        const parts = line.split('[[GO_TO_LEDGER]]');
+        elements.push(
+          <div key={`ledger-link-${i}`}>
+            {parts[0] && formatLine(parts[0])}
+            <button
+              onClick={() => { setShowChat(false); setActiveTab('ledger'); }}
+              className="inline-flex items-center gap-1 bg-blue-50 text-blue-600 px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-blue-100 transition-colors my-1 border border-blue-100"
+            >
+              <span className="material-icons-round text-sm">list_alt</span>
+              전체 미납금 장부 보기
+            </button>
+            {parts[1] && formatLine(parts[1])}
+          </div>
+        );
+        i++;
+        continue;
+      }
+
+      // List items
+      if (line.match(/^\s*[-•]\s/)) {
+        elements.push(<div key={`li-${i}`} className="flex gap-1 ml-1"><span className="text-gray-400">•</span><span>{formatLine(line.replace(/^\s*[-•]\s/, ''))}</span></div>);
+      } else if (line.match(/^\d+\.\s/)) {
+        const num = line.match(/^(\d+)\.\s/);
+        elements.push(<div key={`ol-${i}`} className="flex gap-1 ml-1"><span className="text-gray-400 font-bold">{num?.[1]}.</span><span>{formatLine(line.replace(/^\d+\.\s/, ''))}</span></div>);
+      } else if (line.trim() === '') {
+        elements.push(<div key={`br-${i}`} className="h-1" />);
+      } else {
+        elements.push(<div key={`p-${i}`}>{formatLine(line)}</div>);
+      }
+      i++;
+    }
+    return <>{elements}</>;
+  };
+
+  // Auto-scroll logic
+  useEffect(() => {
+    if (showChat) {
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [chatMessages, isTyping, showChat]);
 
   const handleConfirmTransaction = async () => {
     if (!suggestedTx) return;
@@ -92,10 +345,10 @@ export default function App() {
 
   // Quick Prompts (추천 질문)
   const quickPrompts = [
-    "내가 미납한 달은 언제야?",
-    "이번 달 총 지출액是多少?",
-    "누가 가장 많이 냈어?",
-    "내 총 납부액是多少?",
+    "미납 현황",
+    "잔액 조회",
+    "지출 내역",
+    "회비 납부 현황",
   ];
 
   // Initialize Data
@@ -121,30 +374,39 @@ export default function App() {
     }
   }, [transactions]);
 
-  // Load chat history on mount
+  // Reset chat when opening (User Request: Reset every time)
   useEffect(() => {
-    const saved = localStorage.getItem('chatHistory');
-    if (saved) {
-      try {
-        setChatMessages(JSON.parse(saved));
-      } catch (e) {
-        console.error('Failed to load chat history:', e);
-      }
+    if (showChat) {
+      setChatMessages([{
+        id: Date.now(),
+        role: 'assistant',
+        content: `반갑다 ${loginName || '친구'}야! \n니 자산관리 담당 봉구다. \n뭐가 궁금하나?`,
+        timestamp: new Date().toLocaleTimeString()
+      }]);
+      localStorage.removeItem('chatHistory');
     }
-  }, []);
+  }, [showChat, loginName]);
 
   const checkLoginNotifications = (name: string) => {
     const unpaidList = calculateUnpaidStatus(transactions);
     const myUnpaid = unpaidList.find(u => u.name === name);
 
-    // Get Latest Notice
-    const notices = getNotices();
-    const latestNotice = notices.length > 0 ? notices[0] : undefined;
+    // Get Recent Notices & Events
+    const recentNotices = notices.slice(0, 3);
+    const upcomingEvents = events
+      .filter(e => {
+        const [y, m, d] = e.date.split('.').map(Number);
+        const eventDate = new Date(y, m - 1, d);
+        return eventDate >= new Date();
+      })
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(0, 3);
 
-    if ((myUnpaid && myUnpaid.shortage > 0) || latestNotice) {
+    if ((myUnpaid && myUnpaid.shortage > 0) || recentNotices.length > 0 || upcomingEvents.length > 0) {
       setNotificationData({
         unpaid: myUnpaid,
-        notice: latestNotice
+        notices: recentNotices,
+        events: upcomingEvents
       });
       setShowNotification(true);
     }
@@ -247,13 +509,14 @@ export default function App() {
     { id: 'all', icon: 'menu', label: '전체' },
   ];
 
-  const handleSendMessage = async () => {
-    if (!chatInput.trim() || isTyping) return;
+  const handleSendMessage = async (directText?: string) => {
+    const text = directText || chatInput;
+    if (!text.trim() || isTyping) return;
 
     const userMsg: ChatMessage = {
       id: Date.now(),
       role: 'user',
-      content: chatInput,
+      content: text.trim(),
       timestamp: new Date().toLocaleTimeString()
     };
 
@@ -265,7 +528,6 @@ export default function App() {
     try {
       const summaryContext = getPaymentSummaryForAI(transactions, loginName);
 
-      // AI Placeholder for streaming
       const aiMsgId = Date.now() + 1;
       const initialAiMsg: ChatMessage = {
         id: aiMsgId,
@@ -276,9 +538,9 @@ export default function App() {
       setChatMessages(prev => [...prev, initialAiMsg]);
 
       let fullAnswer = "";
-      // Pass full history (excluding the current prompt as it's passed separately in text)
-      // Actually, my new streamChatResponse takes history and text.
-      const stream = streamChatResponse(chatMessages, chatInput, aiProvider);
+      // Filter out initial greeting (Assistant) if it's the first message, to ensure History starts with User
+      const validHistory = chatMessages.filter((msg, index) => !(index === 0 && msg.role === 'assistant'));
+      const stream = streamChatResponse(validHistory, text.trim(), aiProvider, summaryContext);
 
       for await (const chunk of stream) {
         fullAnswer += chunk;
@@ -287,7 +549,6 @@ export default function App() {
         ));
       }
 
-      // After streaming, check for JSON (Transaction Parsing)
       try {
         const potentialJson = fullAnswer.match(/\{[\s\S]*\}/)?.[0];
         if (potentialJson) {
@@ -305,6 +566,11 @@ export default function App() {
         timestamp: new Date().toLocaleTimeString()
       }]));
 
+      // Detect admin auth required
+      if (fullAnswer.includes('[ADMIN_AUTH_REQUIRED]')) {
+        setShowAdminAuth(true);
+      }
+
     } catch (err: any) {
       console.error(err);
       alert(`에러: ${err.message}`);
@@ -314,10 +580,7 @@ export default function App() {
   };
 
   const handleQuickPrompt = (prompt: string) => {
-    setChatInput(prompt);
-    setTimeout(() => {
-      handleSendMessage();
-    }, 100);
+    handleSendMessage(prompt);
   };
 
   const handleClearChat = () => {
@@ -349,7 +612,7 @@ export default function App() {
           </div>
 
           <h1 className="text-md font-extrabold text-gray-900 tracking-tight">
-            {activeTab === 'home' ? '사이좋계' :
+            {activeTab === 'home' ? '사이좋계장부' :
               activeTab === 'ledger' ? '장부 내역' :
                 activeTab === 'stats' ? '자산 분석' :
                   activeTab === 'community' ? '공지/영수증 등록' :
@@ -357,6 +620,16 @@ export default function App() {
           </h1>
 
           <div className="absolute right-4 flex items-center gap-1">
+            <button
+              onClick={() => setShowChat(true)}
+              className="p-1.5 rounded-xl hover:bg-gray-100 transition-all active:scale-95 group flex items-center gap-1.5 border border-transparent hover:border-gray-200"
+              title="봉구와 대화하기"
+            >
+              <div className="w-7 h-7 rounded-full bg-indigo-50 flex items-center justify-center overflow-hidden border border-indigo-100">
+                <img src="/dad_dancing.png" alt="봉구" className="w-full h-full object-cover" />
+              </div>
+              <span className="text-[10px] font-bold text-indigo-600 pr-1 group-hover:block hidden animate-fade-in">봉구야</span>
+            </button>
             <button onClick={() => setShowNotification(true)} className="p-2 relative rounded-full hover:bg-gray-100 transition-colors">
               <span className="material-icons-round text-gray-700 text-xl">notifications</span>
               {notificationData.unpaid && <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white"></span>}
@@ -432,9 +705,22 @@ export default function App() {
           {activeTab === 'home' && (
             <HomeGrid
               onNavigate={(tab) => setActiveTab(tab)}
+              onShowClaims={() => setShowClaimModal(true)}
               isAdmin={isAdmin}
               transactions={transactions}
               loginName={loginName}
+              onStartAI={(msg) => {
+                setShowChat(true);
+                handleSendMessage(msg);
+              }}
+              events={events}
+              showCalendar={showCalendar}
+              setShowCalendar={setShowCalendar}
+              showSettlement={showSettlement}
+              setShowSettlement={setShowSettlement}
+              showUsage={showUsage}
+              setShowUsage={setShowUsage}
+              notices={notices}
             />
           )}
           {activeTab === 'ledger' && (
@@ -454,7 +740,7 @@ export default function App() {
             />
           )}
           {activeTab === 'stats' && <Statistics transactions={transactions} />}
-          {activeTab === 'community' && <Community />}
+          {activeTab === 'community' && <Community notices={notices} onRefreshNotices={fetchNotices} />}
           {activeTab === 'admin' && isAdmin && <AdminPanel onUpdateData={handleUpdateData} />}
           {activeTab === 'all' && (
             <div className="p-6">
@@ -463,6 +749,10 @@ export default function App() {
                 <button onClick={() => setActiveTab('stats')} className="w-full text-left p-3 hover:bg-gray-50 rounded-xl flex items-center gap-3">
                   <span className="material-icons-round text-blue-500">pie_chart</span>
                   <span className="font-bold">통계 분석</span>
+                </button>
+                <button onClick={() => { setActiveTab('home'); setShowClaimModal(true); }} className="w-full text-left p-3 hover:bg-gray-50 rounded-xl flex items-center gap-3">
+                  <span className="material-icons-round text-blue-500">receipt_long</span>
+                  <span className="font-bold">영수증 청구</span>
                 </button>
                 {isAdmin && (
                   <button onClick={() => setActiveTab('admin')} className="w-full text-left p-3 hover:bg-gray-50 rounded-xl flex items-center gap-3">
@@ -479,55 +769,105 @@ export default function App() {
           )}
         </div>
 
-        {/* Notification Modal */}
+        {showClaimModal && (
+          <ClaimModal onClose={() => setShowClaimModal(false)} />
+        )}
+
+        {/* Exit Toast */}
+        {showExitToast && (
+          <div className="fixed bottom-24 left-1/2 transform -translate-x-1/2 bg-gray-800/90 text-white px-6 py-3 rounded-full text-sm font-bold shadow-lg z-[100] animate-fade-in-up backdrop-blur-sm">
+            한 번 더 누르면 종료됩니다
+          </div>
+        )}
+
         {showNotification && (
-          <div className="absolute inset-0 z-[60] flex items-center justify-center p-6 bg-black/40 backdrop-blur-sm animate-fade-in">
-            <div className="w-full bg-white rounded-3xl shadow-2xl overflow-hidden animate-scale-in">
-              <div className="bg-gray-50 p-4 flex items-center gap-2 border-b border-gray-100">
-                <h2 className="font-bold text-gray-800 ml-1">알림센터</h2>
-                <button onClick={() => setShowNotification(false)} className="ml-auto w-11 h-11 flex items-center justify-center rounded-xl bg-gray-200 hover:bg-gray-300 active:bg-gray-400 transition-all">
-                  <span className="material-icons-round text-gray-700 text-2xl">close</span>
+          <div className="absolute inset-0 z-[110] flex items-center justify-center p-6 bg-black/40 backdrop-blur-sm animate-fade-in">
+            <div className="w-full max-w-sm bg-white rounded-3xl shadow-2xl overflow-hidden animate-scale-in flex flex-col max-h-[85vh]">
+              <div className="bg-white p-5 flex items-center gap-3 border-b border-gray-100 shrink-0">
+                <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-200">
+                  <span className="material-icons-round text-2xl">notifications_active</span>
+                </div>
+                <div>
+                  <h2 className="font-extrabold text-gray-800">알림센터</h2>
+                  <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Notification Center</p>
+                </div>
+                <button onClick={() => setShowNotification(false)} className="ml-auto w-10 h-10 flex items-center justify-center rounded-xl bg-gray-100 hover:bg-gray-200 active:bg-gray-300 transition-all">
+                  <span className="material-icons-round text-gray-400 text-xl">close</span>
                 </button>
               </div>
 
-              <div className="p-5 space-y-5">
+              <div className="flex-1 overflow-y-auto p-5 space-y-4 no-scrollbar bg-gray-50/50">
                 {/* Unpaid Section */}
                 {notificationData.unpaid && (
-                  <div className="bg-red-50 border border-red-100 rounded-2xl p-4">
+                  <div className="bg-red-50 border border-red-100 rounded-2xl p-4 shadow-sm">
                     <div className="flex items-center gap-2 mb-2 text-red-600">
                       <span className="material-icons-round text-lg">error_outline</span>
-                      <span className="text-xs font-bold uppercase tracking-wider">납부 필요</span>
+                      <span className="text-[10px] font-black uppercase tracking-wider">납부 필요</span>
                     </div>
-                    <p className="text-gray-700 text-sm leading-relaxed mb-2">
-                      <span className="font-bold">{notificationData.unpaid.labels}</span> 회비가 미납되었습니다.
+                    <p className="text-gray-700 text-sm leading-relaxed mb-2 font-bold">
+                      <span className="text-red-600 underline decoration-2">{notificationData.unpaid.labels}</span> 회비 미납
                     </p>
-                    <p className="text-right text-xl font-extrabold text-red-600">
+                    <p className="text-right text-2xl font-black text-red-600 tracking-tighter">
                       ₩{new Intl.NumberFormat('ko-KR').format(notificationData.unpaid.shortage)}
                     </p>
                   </div>
                 )}
 
-                {/* Notice Section */}
-                {notificationData.notice && (
-                  <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4">
-                    <div className="flex items-center gap-2 mb-2 text-blue-600">
-                      <span className="material-icons-round text-lg">campaign</span>
-                      <span className="text-xs font-bold uppercase tracking-wider">공지사항</span>
+                {/* Notices Section */}
+                {notificationData.notices && notificationData.notices.length > 0 && (
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2 px-1">
+                      <span className="material-icons-round text-blue-600 text-sm">campaign</span>
+                      <span className="text-[10px] font-black text-blue-600 uppercase tracking-wider">최근 공지사항</span>
                     </div>
-                    <p className="text-gray-700 text-sm leading-relaxed whitespace-pre-wrap">
-                      {notificationData.notice.content}
-                    </p>
-                    <p className="text-right text-[10px] text-gray-400 mt-2">
-                      {notificationData.notice.date} · {notificationData.notice.user}
-                    </p>
+                    {notificationData.notices.map(notice => (
+                      <div key={notice.id} className="bg-white border border-gray-100 rounded-2xl p-4 shadow-sm">
+                        <p className="text-gray-800 text-sm leading-relaxed whitespace-pre-wrap font-medium">
+                          {notice.content}
+                        </p>
+                        <div className="flex justify-between items-center mt-3 pt-2 border-t border-gray-50">
+                          <span className="text-[10px] font-bold text-gray-400">{notice.user}</span>
+                          <span className="text-[10px] text-gray-400">{notice.date}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Events Section */}
+                {notificationData.events && notificationData.events.length > 0 && (
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2 px-1">
+                      <span className="material-icons-round text-pink-500 text-sm">celebration</span>
+                      <span className="text-[10px] font-black text-pink-500 uppercase tracking-wider">다가오는 일정</span>
+                    </div>
+                    {notificationData.events.map(event => (
+                      <div key={event.id} className="bg-white border border-gray-100 rounded-2xl p-4 shadow-sm flex items-center gap-4">
+                        <div className="w-12 h-12 bg-pink-50 text-pink-500 rounded-xl flex flex-col items-center justify-center shrink-0 border border-pink-100">
+                          <span className="text-[10px] font-black uppercase">{event.date.split('.')[1]}월</span>
+                          <span className="text-lg font-black leading-none">{event.date.split('.')[2]}</span>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold text-gray-800 truncate">{event.title}</p>
+                          <p className="text-[10px] text-gray-400 mt-0.5">{event.user} 등록</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {(!notificationData.unpaid && !notificationData.notices?.length && !notificationData.events?.length) && (
+                  <div className="py-20 text-center text-gray-300">
+                    <span className="material-icons-round text-5xl mb-2">notifications_off</span>
+                    <p className="text-sm font-bold">새로운 알림이 없습니다.</p>
                   </div>
                 )}
               </div>
 
-              <div className="p-4 bg-gray-50 border-t border-gray-100">
+              <div className="p-4 bg-white border-t border-gray-100 shrink-0">
                 <button
                   onClick={() => setShowNotification(false)}
-                  className="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl active:scale-95 transition-transform shadow-lg shadow-blue-500/20"
+                  className="w-full py-4 bg-gray-900 text-white font-black rounded-2xl active:scale-95 transition-all shadow-xl shadow-gray-200"
                 >
                   확인했습니다
                 </button>
@@ -543,9 +883,9 @@ export default function App() {
               <header className="h-14 bg-gemini-gradient flex items-center justify-between px-4 shrink-0 text-white">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center overflow-hidden border border-white/30">
-                    <img src="/dad_dancing.png" alt="AI" className="w-full h-full object-cover" />
+                    <img src="/dad_dancing.png" alt="봉구" className="w-full h-full object-cover" />
                   </div>
-                  <span className="font-bold">사이좋계 AI 비서</span>
+                  <span className="font-bold">봉구</span>
                   <div className="flex bg-white/20 p-0.5 rounded-lg ml-2">
                     <button
                       onClick={() => setAiProvider('gemini')}
@@ -557,23 +897,42 @@ export default function App() {
                       onClick={() => setAiProvider('perplexity')}
                       className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all ${aiProvider === 'perplexity' ? 'bg-white text-purple-600 shadow-sm' : 'text-white/70 hover:text-white'}`}
                     >
-                      PPLX
+                      Bong-Ai
                     </button>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={handleClearChat}
-                    className="w-11 h-11 flex items-center justify-center rounded-xl hover:bg-white/20 transition-colors"
+                    onClick={() => {
+                      if (window.confirm("대화 내용을 모두 삭제할까요?")) {
+                        handleClearChat();
+                      }
+                    }}
+                    className="h-10 px-3 flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 active:bg-white/30 transition-all text-[11px] font-bold border border-white/20"
                     title="대화 지우기"
                   >
-                    <span className="material-icons-round text-xl">delete_outline</span>
+                    <span className="material-icons-round text-sm">delete_sweep</span>
+                    기록 삭제
                   </button>
-                  <button onClick={() => setShowChat(false)} className="w-14 h-11 flex items-center justify-center rounded-xl bg-red-500 hover:bg-red-600 active:bg-red-700 transition-all shadow-lg">
+                  <button onClick={() => setShowChat(false)} className="w-14 h-11 flex items-center justify-center rounded-xl bg-red-500 hover:bg-red-600 active:bg-red-700 transition-all shadow-lg ml-1">
                     <span className="material-icons-round text-2xl">close</span>
                   </button>
                 </div>
               </header>
+
+              {/* Fixed Quick Action Buttons */}
+              <div className="shrink-0 px-4 py-2 bg-white border-b border-gray-100 flex gap-2 overflow-x-auto no-scrollbar">
+                {quickPrompts.map((prompt, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => handleSendMessage(prompt)}
+                    disabled={isTyping}
+                    className="shrink-0 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 text-blue-700 rounded-full text-xs font-bold transition-all border border-blue-100 disabled:opacity-50"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
 
               <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50 flex flex-col no-scrollbar">
                 {chatMessages.length === 0 && (
@@ -581,25 +940,11 @@ export default function App() {
                     <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center mx-auto mb-4">
                       <span className="material-icons-round text-white text-2xl">psychology</span>
                     </div>
-                    <p className="text-sm text-gray-700 leading-relaxed mb-4">
-                      안녕하세요, <span className="font-bold text-blue-600">{loginName}</span>님!<br />
-                      계무 업무를 도와드리는 AI 비서입니다.
+                    <p className="text-sm text-gray-700 leading-relaxed">
+                      <span className="font-bold text-blue-600">{loginName}</span> 안녕~ 난 <span className="font-bold text-purple-600">봉구</span>야! 👋<br />
+                      총무형 김봉정의 아바타라고 보면 돼.<br />
+                      위 버튼 누르면 바로 알려줄게!
                     </p>
-
-                    {/* Quick Prompts */}
-                    <div className="mt-4 space-y-2">
-                      <p className="text-xs text-gray-500 font-medium mb-2">빠른 질문</p>
-                      {quickPrompts.map((prompt, idx) => (
-                        <button
-                          key={idx}
-                          onClick={() => handleQuickPrompt(prompt)}
-                          className="w-full text-left px-3 py-2 bg-gray-50 hover:bg-blue-50 rounded-xl text-sm text-gray-700 hover:text-blue-700 transition-colors flex items-center gap-2"
-                        >
-                          <span className="material-icons-round text-base text-gray-400">flash_on</span>
-                          <span>{prompt}</span>
-                        </button>
-                      ))}
-                    </div>
                   </div>
                 )}
                 {chatMessages.map(msg => (
@@ -608,7 +953,7 @@ export default function App() {
                       <div className={`px-4 py-3 rounded-2xl text-sm shadow-sm ${msg.role === 'user'
                         ? 'bg-blue-600 text-white rounded-tr-none'
                         : 'bg-white text-gray-800 rounded-tl-none border border-gray-100'}`}>
-                        {msg.content}
+                        {msg.role === 'assistant' ? renderMarkdown(msg.content) : msg.content}
                       </div>
                       <div className={`flex items-center gap-1 mt-1 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                         <span className="text-[10px] text-gray-400">{msg.timestamp}</span>
@@ -635,6 +980,7 @@ export default function App() {
                     </div>
                   </div>
                 )}
+                <div ref={chatEndRef} />
               </div>
 
               <div className="p-4 bg-white border-t border-gray-100 flex gap-2 items-center shrink-0">
@@ -648,7 +994,7 @@ export default function App() {
                   disabled={isTyping}
                 />
                 <button
-                  onClick={handleSendMessage}
+                  onClick={() => handleSendMessage()}
                   disabled={isTyping || !chatInput.trim()}
                   className="w-12 h-12 bg-blue-600 text-white rounded-xl flex items-center justify-center shadow-lg shadow-blue-200 disabled:opacity-50 transition-all active:scale-95"
                 >
@@ -746,15 +1092,90 @@ export default function App() {
           </div>
         )}
 
-        {/* Floating AI Assistant Button */}
-        {!showChat && (
-          <button
-            onClick={() => setShowChat(true)}
-            className="absolute bottom-28 right-6 z-40 w-16 h-16 rounded-full shadow-xl shadow-purple-500/40 flex items-center justify-center animate-bounce transition-all active:scale-90 overflow-hidden border-2 border-white/20 bg-white"
-          >
-            <img src="/dad_dancing.png" alt="AI 비서" className="w-full h-full object-cover" />
-          </button>
+        {/* Admin Auth Modal for Ledger Edits */}
+        {showAdminAuth && (
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-6 bg-black/50 backdrop-blur-sm animate-fade-in">
+            <div className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl animate-scale-in">
+              <div className="text-center mb-6">
+                <div className="w-14 h-14 bg-orange-50 rounded-full flex items-center justify-center mx-auto mb-3">
+                  <span className="material-icons-round text-3xl text-orange-500">admin_panel_settings</span>
+                </div>
+                <h3 className="text-xl font-bold text-gray-800">관리자 인증</h3>
+                <p className="text-sm text-gray-500 mt-1">장부 수정은 총무님만 가능합니다.</p>
+              </div>
+
+              <div className="mb-6">
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={adminPassword}
+                  onChange={(e) => { setAdminPassword(e.target.value); setAdminAuthError(''); }}
+                  placeholder="관리자 비밀번호"
+                  className="w-full bg-gray-100 border border-gray-200 rounded-xl px-4 py-3 text-center text-lg font-bold outline-none focus:bg-white focus:border-blue-500 transition-all tracking-widest"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      // Verify password
+                      fetch('/api/auth', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ password: adminPassword })
+                      }).then(r => r.json()).then(result => {
+                        if (result.success) {
+                          setShowAdminAuth(false);
+                          setAdminPassword('');
+                          setAdminAuthError('');
+                          setActiveTab('admin');
+                        } else {
+                          setAdminAuthError('비밀번호가 틀렸습니다.');
+                          setAdminPassword('');
+                        }
+                      });
+                    }
+                  }}
+                />
+                {adminAuthError && <p className="text-red-500 text-xs mt-2 text-center font-medium">{adminAuthError}</p>}
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => { setShowAdminAuth(false); setAdminPassword(''); setAdminAuthError(''); }}
+                  className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold rounded-xl transition-colors"
+                >
+                  취소
+                </button>
+                <button
+                  onClick={async () => {
+                    try {
+                      const res = await fetch('/api/auth', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ password: adminPassword })
+                      });
+                      const result = await res.json();
+                      if (result.success) {
+                        setShowAdminAuth(false);
+                        setAdminPassword('');
+                        setAdminAuthError('');
+                        setActiveTab('admin');
+                      } else {
+                        setAdminAuthError('비밀번호가 틀렸습니다.');
+                        setAdminPassword('');
+                      }
+                    } catch (e) {
+                      setAdminAuthError('인증 오류가 발생했습니다.');
+                    }
+                  }}
+                  className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-500/30 transition-all active:scale-95"
+                >
+                  인증
+                </button>
+              </div>
+            </div>
+          </div>
         )}
+
+        {/* Notification Modal rendered elsewhere */}
 
         {/* Fixed Bottom Navigation (iOS Style) */}
         <div className="fixed bottom-0 left-0 right-0 z-50 safe-area-inset-bottom">
@@ -777,6 +1198,76 @@ export default function App() {
           </div>
         </div>
 
+
+        {/* Global Modals Moved from HomeGrid for perfect stacking */}
+        {showCalendar && (
+          <CalendarView
+            transactions={transactions}
+            notices={notices}
+            events={events}
+            onClose={() => setShowCalendar(false)}
+          />
+        )}
+
+        {showUsage && (
+          <UsageGuide onClose={() => setShowUsage(false)} />
+        )}
+
+        {showSettlement && (
+          <div className="absolute inset-0 z-[120] bg-white flex flex-col animate-fade-in-up">
+            <header className="h-14 bg-gradient-to-r from-green-500 to-teal-600 flex items-center justify-between px-4 shrink-0 text-white shadow-md">
+              <div className="flex items-center gap-2">
+                <span className="material-icons-round">calculate</span>
+                <span className="font-bold">월별 정산 내역</span>
+              </div>
+              <button onClick={() => setShowSettlement(false)} className="w-11 h-11 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 active:bg-white/40 transition-all">
+                <span className="material-icons-round text-2xl">close</span>
+              </button>
+            </header>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-gray-50 no-scrollbar">
+              {(() => {
+                const grouped: Record<string, { total: number, items: Transaction[] }> = {};
+                transactions.forEach(tx => {
+                  if (tx.withdrawal > 0) {
+                    const monthKey = tx.date.substring(0, 5); // YY.MM
+                    if (!grouped[monthKey]) grouped[monthKey] = { total: 0, items: [] };
+                    grouped[monthKey].total += tx.withdrawal;
+                    grouped[monthKey].items.push(tx);
+                  }
+                });
+                const sorted = Object.entries(grouped).sort((a, b) => b[0].localeCompare(a[0]));
+
+                if (sorted.length === 0) return (
+                  <div className="flex flex-col items-center justify-center h-64 text-gray-400">
+                    <span className="material-icons-round text-5xl mb-2">receipt_long</span>
+                    <p className="text-sm">정산할 지출 내역이 없습니다.</p>
+                  </div>
+                );
+
+                return sorted.map(([month, data]) => (
+                  <div key={month} className="bg-white rounded-3xl p-5 shadow-sm border border-gray-100">
+                    <div className="flex justify-between items-center mb-4 border-b border-gray-50 pb-3">
+                      <h3 className="text-lg font-extrabold text-gray-800">20{month} 지출</h3>
+                      <span className="text-xl font-bold text-red-500">-₩{data.total.toLocaleString()}</span>
+                    </div>
+                    <div className="space-y-3">
+                      {data.items.map(tx => (
+                        <div key={tx.id} className="flex justify-between items-center text-sm">
+                          <div className="flex flex-col gap-0.5">
+                            <span className="font-bold text-gray-700">{tx.content}</span>
+                            <span className="text-[10px] text-gray-400">{tx.date}</span>
+                          </div>
+                          <span className="text-gray-600 font-medium whitespace-nowrap">₩{tx.withdrawal.toLocaleString()}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ));
+              })()}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

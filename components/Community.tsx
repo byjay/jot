@@ -1,9 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { getNotices, saveNotices, getReceipts, saveReceipts } from '../services/storage';
-import { Notice, Receipt } from '../types';
+import { getReceipts, saveReceipts } from '../services/storage';
+import { Notice, Receipt, Vote, VoteOption } from '../types';
 import { analyzeReceiptWithGemini } from '../services/aiService';
+import VoteComponent from './VoteComponent';
 
-export default function Community() {
+interface CommunityProps {
+  notices: Notice[];
+  onRefreshNotices: () => void;
+}
+
+export default function Community({ notices, onRefreshNotices }: CommunityProps) {
   const [activeTab, setActiveTab] = useState<'notice' | 'receipt'>('notice');
   const [isAdmin, setIsAdmin] = useState(false);
   const [currentUser, setCurrentUser] = useState('익명');
@@ -15,8 +21,40 @@ export default function Community() {
   }, []);
 
   // Notice State
-  const [notices, setNotices] = useState<Notice[]>([]);
   const [newNotice, setNewNotice] = useState('');
+  const [noticeType, setNoticeType] = useState<'general' | 'meeting'>('general');
+  const [meetingDate, setMeetingDate] = useState('');
+  const [meetingTime, setMeetingTime] = useState('');
+  const [meetingLocation, setMeetingLocation] = useState('');
+
+  // Vote State
+  const [showVote, setShowVote] = useState(false);
+  const [activeVotes, setActiveVotes] = useState<Vote[]>([]);
+  const [selectedVote, setSelectedVote] = useState<Vote | null>(null);
+  const [showCreateVote, setShowCreateVote] = useState(false);
+
+  // New Vote State
+  const [newVoteTitle, setNewVoteTitle] = useState('');
+  const [newVoteOptions, setNewVoteOptions] = useState(['', '']);
+  const [newVoteIsMeeting, setNewVoteIsMeeting] = useState(false);
+  const [newVoteLocation, setNewVoteLocation] = useState('');
+
+  // Load Active Votes from API
+  const fetchVotes = async () => {
+    try {
+      const res = await fetch('/api/votes');
+      if (res.ok) {
+        const data = await res.json();
+        setActiveVotes(data.filter((v: Vote) => v.active));
+      }
+    } catch (e) {
+      console.error("Failed to fetch votes", e);
+    }
+  };
+
+  useEffect(() => {
+    fetchVotes();
+  }, []);
 
   // Receipt State
   const [receipts, setReceipts] = useState<Receipt[]>([]);
@@ -31,11 +69,8 @@ export default function Community() {
   const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null);
   const [detailViewMode, setDetailViewMode] = useState<'image' | 'items'>('image');
 
-  // Load Data
+  // Load Receipts
   useEffect(() => {
-    const loadedNotices = getNotices();
-    setNotices(loadedNotices);
-
     const loadedReceipts = getReceipts();
     setReceipts(loadedReceipts);
   }, []);
@@ -50,33 +85,47 @@ export default function Community() {
       user: currentUser,
       content: newNotice,
       date: new Date().toLocaleDateString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit' }),
+      type: noticeType,
+      meetingDate: noticeType === 'meeting' ? meetingDate : undefined,
+      meetingTime: noticeType === 'meeting' ? meetingTime : undefined,
+      meetingLocation: noticeType === 'meeting' ? meetingLocation : undefined,
     };
 
-    setNotices([notice, ...notices]);
+    // Optimistic UI handled by parent refresh or API
+    // setNotices([notice, ...notices]); // Removed local state set
     setNewNotice('');
+    setMeetingDate('');
+    setMeetingTime('');
+    setMeetingLocation('');
+    setNoticeType('general');
 
     try {
-      await fetch('/api/notices', {
+      const res = await fetch('/api/notices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(notice)
       });
-      fetchNotices(); // Refresh to get real ID
-    } catch (err) {
-      alert("전송 실패");
+
+      if (!res.ok) {
+        const errData = await res.json();
+        throw new Error(errData.error || "Server Error");
+      }
+
+      onRefreshNotices(); // Refresh Parent
+    } catch (err: any) {
+      alert(`전송 실패: ${err.message}`);
+      console.error("Notice Post Error:", err);
     }
   };
 
   const handleDeleteNotice = async (id: number) => {
     if (window.confirm('공지사항을 삭제하시겠습니까?')) {
-      // Optimistic
-      setNotices(notices.filter(n => n.id !== id));
-
       try {
         await fetch(`/api/notices?id=${id}`, { method: 'DELETE' });
+        onRefreshNotices();
       } catch (err) {
         alert("삭제 실패");
-        fetchNotices();
+        onRefreshNotices();
       }
     }
   };
@@ -185,24 +234,267 @@ export default function Community() {
         {/* NOTICE TAB: All users can post */}
         {activeTab === 'notice' && (
           <>
-            <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 mb-4 focus-within:ring-2 focus-within:ring-blue-100 transition-all">
+            <div className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100 mb-6 group transition-all">
+              <div className="flex gap-2 mb-4">
+                <button
+                  onClick={() => setNoticeType('general')}
+                  className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all ${noticeType === 'general' ? 'bg-gray-100 text-gray-800' : 'bg-transparent text-gray-400 hover:bg-gray-50'}`}
+                >
+                  일반 공지
+                </button>
+                <button
+                  onClick={() => setNoticeType('meeting')}
+                  className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all ${noticeType === 'meeting' ? 'bg-pink-50 text-pink-600' : 'bg-transparent text-gray-400 hover:bg-gray-50'}`}
+                >
+                  모임 공지 📅
+                </button>
+              </div>
+
+              {noticeType === 'meeting' && (
+                <div className="grid grid-cols-2 gap-3 mb-4 animate-fade-in">
+                  <div className="col-span-2 space-y-1">
+                    <label className="text-[10px] font-black text-pink-600 ml-1 uppercase">Meeting Date & Time</label>
+                    <div className="flex gap-2">
+                      <input
+                        type="date"
+                        value={meetingDate}
+                        aria-label="모임 날짜"
+                        onChange={(e) => setMeetingDate(e.target.value)}
+                        className="flex-1 bg-pink-50/50 border-none rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-1 focus:ring-pink-200"
+                      />
+                      <input
+                        type="time"
+                        value={meetingTime}
+                        aria-label="모임 시간"
+                        onChange={(e) => setMeetingTime(e.target.value)}
+                        className="flex-1 bg-pink-50/50 border-none rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-1 focus:ring-pink-200"
+                      />
+                    </div>
+                  </div>
+                  <div className="col-span-2 space-y-1">
+                    <label className="text-[10px] font-black text-pink-600 ml-1 uppercase">Location</label>
+                    <input
+                      type="text"
+                      value={meetingLocation}
+                      onChange={(e) => setMeetingLocation(e.target.value)}
+                      placeholder="모임 장소를 입력하세요"
+                      className="w-full bg-pink-50/50 border-none rounded-xl px-4 py-2 text-xs font-bold outline-none focus:ring-1 focus:ring-pink-200"
+                    />
+                  </div>
+                </div>
+              )}
+
               <textarea
                 value={newNotice}
                 onChange={(e) => setNewNotice(e.target.value)}
-                placeholder="모두에게 알릴 소식을 적어주세요!"
-                className="w-full bg-gray-50 rounded-xl p-3 text-sm outline-none resize-none min-h-[60px] font-medium"
+                placeholder={noticeType === 'meeting' ? "모임 추가 안내 사항을 적어주세요." : "모두에게 알릴 소식을 적어주세요!"}
+                className={`w-full ${noticeType === 'meeting' ? 'bg-pink-50/30' : 'bg-gray-50'} rounded-2xl p-4 text-sm outline-none resize-none min-h-[80px] font-medium transition-colors`}
               />
-              <div className="flex justify-end mt-2">
+              <div className="flex justify-between items-center mt-3">
+                <span className="text-[10px] text-gray-300 font-bold ml-1">{currentUser} 작성 중</span>
                 <button
                   onClick={handlePostNotice}
-                  disabled={!newNotice.trim()}
-                  className="bg-blue-600 text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-blue-700 transition-all disabled:opacity-30 flex items-center gap-1 shadow-md shadow-blue-500/20"
+                  disabled={!newNotice.trim() && (noticeType === 'general' || !meetingDate)}
+                  className={`${noticeType === 'meeting' ? 'bg-pink-500 hover:bg-pink-600 shadow-pink-200' : 'bg-blue-600 hover:bg-blue-700 shadow-blue-200'} text-white px-6 py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-30 flex items-center gap-1 shadow-lg active:scale-95`}
                 >
                   <span className="material-icons-round text-sm">send</span>
-                  등록
+                  {noticeType === 'meeting' ? '모임 등록' : '등록'}
                 </button>
               </div>
             </div>
+
+            {/* Voting Section */}
+            {activeVotes.length > 0 && (
+              <div className="space-y-4 mb-6">
+                {activeVotes.map((vote) => {
+                  const totalVoters = new Set(vote.options.flatMap(o => o.voters)).size;
+                  return (
+                    <div
+                      key={vote.id}
+                      className="bg-gradient-to-br from-indigo-500 to-purple-600 p-5 rounded-3xl shadow-xl shadow-indigo-200 text-white relative overflow-hidden group"
+                    >
+                      <div className="absolute top-0 right-0 p-4 opacity-20 scale-150 group-hover:rotate-12 transition-transform">
+                        <span className="material-icons-round text-6xl">how_to_vote</span>
+                      </div>
+                      <div className="relative z-10">
+                        <div className="flex items-center gap-2 mb-3">
+                          <span className="text-[9px] font-black bg-white/20 px-2 py-0.5 rounded-full uppercase tracking-widest">
+                            {vote.isMeetingVote ? '모임 투표' : '일반 투표'}
+                          </span>
+                          <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></span>
+                          <span className="text-[10px] text-white/70">{totalVoters}명 참여</span>
+                        </div>
+                        <h4 className="text-lg font-black mb-1">{vote.title}</h4>
+                        {vote.meetingLocation && (
+                          <p className="text-xs text-white/70 mb-3 flex items-center gap-1">
+                            <span className="material-icons-round text-sm">place</span>
+                            {vote.meetingLocation}
+                          </p>
+                        )}
+                        <button
+                          onClick={() => {
+                            setSelectedVote(vote);
+                            setShowVote(true);
+                          }}
+                          className="w-full bg-white text-indigo-600 py-3 rounded-2xl font-black shadow-lg active:scale-95 transition-all text-sm flex items-center justify-center gap-2"
+                        >
+                          <span className="material-icons-round text-lg">touch_app</span>
+                          투표 참여하기
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Create Vote Button (Admin) */}
+            {isAdmin && (
+              <button
+                onClick={() => setShowCreateVote(true)}
+                className="w-full p-4 bg-gradient-to-r from-purple-50 to-pink-50 border-2 border-dashed border-purple-200 rounded-2xl mb-6 flex items-center justify-center gap-2 text-purple-600 hover:bg-purple-100 transition-all"
+              >
+                <span className="material-icons-round">add_circle</span>
+                <span className="font-bold">새 투표 만들기</span>
+              </button>
+            )}
+
+            {/* Create Vote Modal */}
+            {showCreateVote && (
+              <div className="fixed inset-0 z-[150] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+                <div className="w-full max-w-sm bg-white rounded-[28px] overflow-hidden shadow-2xl animate-scale-in">
+                  <header className="px-5 pt-5 pb-4 border-b border-gray-100">
+                    <div className="flex justify-between items-center">
+                      <h3 className="text-lg font-black text-gray-900">새 투표 만들기</h3>
+                      <button onClick={() => setShowCreateVote(false)} className="w-9 h-9 flex items-center justify-center rounded-xl bg-gray-100 text-gray-400">
+                        <span className="material-icons-round text-xl">close</span>
+                      </button>
+                    </div>
+                  </header>
+
+                  <div className="p-5 space-y-4 max-h-[60vh] overflow-y-auto">
+                    <div>
+                      <label className="text-xs font-bold text-gray-500 mb-1 block">투표 제목</label>
+                      <input
+                        type="text"
+                        value={newVoteTitle}
+                        onChange={(e) => setNewVoteTitle(e.target.value)}
+                        placeholder="예: 3월 모임 날짜 투표"
+                        className="w-full bg-gray-50 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-purple-200"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-3 p-3 bg-purple-50 rounded-xl">
+                      <input
+                        type="checkbox"
+                        id="isMeetingVote"
+                        checked={newVoteIsMeeting}
+                        onChange={(e) => setNewVoteIsMeeting(e.target.checked)}
+                        className="w-5 h-5 accent-purple-600"
+                      />
+                      <label htmlFor="isMeetingVote" className="text-sm font-medium text-gray-700">
+                        모임 일정 투표 (종료 시 자동 공지 등록)
+                      </label>
+                    </div>
+
+                    {newVoteIsMeeting && (
+                      <div>
+                        <label className="text-xs font-bold text-gray-500 mb-1 block">모임 장소</label>
+                        <input
+                          type="text"
+                          value={newVoteLocation}
+                          onChange={(e) => setNewVoteLocation(e.target.value)}
+                          placeholder="예: 강남역 BBQ"
+                          className="w-full bg-gray-50 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-purple-200"
+                        />
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="text-xs font-bold text-gray-500 mb-2 block">투표 항목</label>
+                      <div className="space-y-2">
+                        {newVoteOptions.map((opt, idx) => (
+                          <div key={idx} className="flex gap-2">
+                            <input
+                              type="text"
+                              value={opt}
+                              onChange={(e) => {
+                                const newOpts = [...newVoteOptions];
+                                newOpts[idx] = e.target.value;
+                                setNewVoteOptions(newOpts);
+                              }}
+                              placeholder={`항목 ${idx + 1}`}
+                              className="flex-1 bg-gray-50 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-purple-200"
+                            />
+                            {newVoteOptions.length > 2 && (
+                              <button
+                                onClick={() => {
+                                  setNewVoteOptions(newVoteOptions.filter((_, i) => i !== idx));
+                                }}
+                                className="w-10 h-10 flex items-center justify-center rounded-xl bg-red-50 text-red-500"
+                              >
+                                <span className="material-icons-round text-lg">remove</span>
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                      <button
+                        onClick={() => setNewVoteOptions([...newVoteOptions, ''])}
+                        className="mt-2 w-full py-2 border-2 border-dashed border-gray-200 rounded-xl text-gray-400 text-sm font-medium hover:border-purple-300 hover:text-purple-500 transition-all"
+                      >
+                        + 항목 추가
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="p-4 bg-gray-50 border-t border-gray-100">
+                    <button
+                      onClick={async () => {
+                        if (!newVoteTitle.trim()) {
+                          alert('투표 제목을 입력하세요.');
+                          return;
+                        }
+                        const validOptions = newVoteOptions.filter(o => o.trim());
+                        if (validOptions.length < 2) {
+                          alert('최소 2개의 항목이 필요합니다.');
+                          return;
+                        }
+
+                        try {
+                          const res = await fetch('/api/votes', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              title: newVoteTitle,
+                              options: validOptions,
+                              createdBy: currentUser,
+                              isMeetingVote: newVoteIsMeeting,
+                              meetingLocation: newVoteLocation
+                            })
+                          });
+
+                          if (res.ok) {
+                            alert('투표가 생성되었습니다!');
+                            setShowCreateVote(false);
+                            setNewVoteTitle('');
+                            setNewVoteOptions(['', '']);
+                            setNewVoteIsMeeting(false);
+                            setNewVoteLocation('');
+                            fetchVotes();
+                          }
+                        } catch (e) {
+                          alert('투표 생성 실패');
+                        }
+                      }}
+                      className="w-full py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white font-bold rounded-xl active:scale-95 transition-all"
+                    >
+                      투표 생성
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="space-y-3">
               {notices.length === 0 ? (
@@ -232,6 +524,20 @@ export default function Community() {
                     <p className="text-gray-800 text-sm leading-relaxed whitespace-pre-wrap font-medium pl-1 mt-1">
                       {notice.content}
                     </p>
+                    {notice.type === 'meeting' && (
+                      <div className="mt-4 p-3 bg-pink-50 rounded-xl border border-pink-100/50 space-y-2">
+                        <div className="flex items-center gap-2 text-pink-600">
+                          <span className="material-icons-round text-sm">event</span>
+                          <span className="text-xs font-bold">일시: {notice.meetingDate} {notice.meetingTime}</span>
+                        </div>
+                        {notice.meetingLocation && (
+                          <div className="flex items-center gap-2 text-pink-600">
+                            <span className="material-icons-round text-sm">place</span>
+                            <span className="text-xs font-bold">장소: {notice.meetingLocation}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))
               )}
@@ -287,7 +593,7 @@ export default function Community() {
                         className="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 active:scale-95 transition-transform"
                       >
                         <div className="aspect-[4/3] rounded-xl overflow-hidden bg-gray-50 mb-3 relative">
-                          <img src={receipt.dataUrl} className="w-full h-full object-cover" />
+                          <img src={receipt.dataUrl} alt={receipt.items || "영수증"} className="w-full h-full object-cover" />
                           {receipt.analyzed && (
                             <div className="absolute top-2 right-2 px-1.5 py-0.5 bg-blue-600/90 text-[8px] text-white font-extrabold rounded-full backdrop-blur-sm flex items-center gap-1">
                               <span className="material-icons-round text-[10px]">auto_awesome</span> AI
@@ -352,7 +658,7 @@ export default function Community() {
           {/* Content */}
           <div className="flex-1 overflow-auto p-4 flex items-center justify-center">
             {detailViewMode === 'image' ? (
-              <img src={selectedReceipt.dataUrl} className="max-w-full max-h-full rounded-xl shadow-2xl ring-1 ring-white/20" />
+              <img src={selectedReceipt.dataUrl} alt="영수증 원본" className="max-w-full max-h-full rounded-xl shadow-2xl ring-1 ring-white/20" />
             ) : (
               <div className="w-full h-full bg-white rounded-2xl p-6 overflow-y-auto">
                 <div className="flex justify-between items-end mb-6 pb-4 border-b border-gray-100">
@@ -389,6 +695,25 @@ export default function Community() {
             )}
           </div>
         </div>
+      )}
+
+      {/* Vote Component */}
+      {showVote && selectedVote && (
+        <VoteComponent
+          voteId={selectedVote.id}
+          title={selectedVote.title}
+          options={selectedVote.options}
+          createdBy={selectedVote.createdBy}
+          isMeetingVote={selectedVote.isMeetingVote}
+          meetingLocation={selectedVote.meetingLocation}
+          loginName={currentUser}
+          onClose={() => {
+            setShowVote(false);
+            setSelectedVote(null);
+            fetchVotes();
+            onRefreshNotices();
+          }}
+        />
       )}
 
     </div>

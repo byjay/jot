@@ -386,8 +386,9 @@ export default function Dashboard({
 
               <div className="space-y-4">
                 <div>
-                  <label className="text-xs text-gray-500 font-bold block mb-1.5">날짜 (YY.MM.DD)</label>
+                  <label htmlFor="edit-date" className="text-xs text-gray-500 font-bold block mb-1.5">날짜 (YY.MM.DD)</label>
                   <input
+                    id="edit-date"
                     type="text"
                     value={editingTx.date}
                     onChange={(e) => setEditingTx({ ...editingTx, date: e.target.value })}
@@ -395,8 +396,9 @@ export default function Dashboard({
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-gray-500 font-bold block mb-1.5">내용 / 적요</label>
+                  <label htmlFor="edit-content" className="text-xs text-gray-500 font-bold block mb-1.5">내용 / 적요</label>
                   <input
+                    id="edit-content"
                     type="text"
                     value={editingTx.content}
                     onChange={(e) => setEditingTx({ ...editingTx, content: e.target.value })}
@@ -405,8 +407,9 @@ export default function Dashboard({
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="text-xs text-green-600 font-bold block mb-1.5">입금액</label>
+                    <label htmlFor="edit-deposit" className="text-xs text-green-600 font-bold block mb-1.5">입금액</label>
                     <input
+                      id="edit-deposit"
                       type="number"
                       value={editingTx.deposit}
                       onChange={(e) => setEditingTx({ ...editingTx, deposit: Number(e.target.value) })}
@@ -414,8 +417,9 @@ export default function Dashboard({
                     />
                   </div>
                   <div>
-                    <label className="text-xs text-red-500 font-bold block mb-1.5">출금액</label>
+                    <label htmlFor="edit-withdrawal" className="text-xs text-red-500 font-bold block mb-1.5">출금액</label>
                     <input
+                      id="edit-withdrawal"
                       type="number"
                       value={editingTx.withdrawal}
                       onChange={(e) => setEditingTx({ ...editingTx, withdrawal: Number(e.target.value) })}
@@ -424,8 +428,9 @@ export default function Dashboard({
                   </div>
                 </div>
                 <div>
-                  <label className="text-xs text-gray-500 font-bold block mb-1.5">메모</label>
+                  <label htmlFor="edit-memo" className="text-xs text-gray-500 font-bold block mb-1.5">메모</label>
                   <input
+                    id="edit-memo"
                     type="text"
                     value={editingTx.memo || ''}
                     onChange={(e) => setEditingTx({ ...editingTx, memo: e.target.value })}

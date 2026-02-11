@@ -22,6 +22,43 @@ export interface Notice {
   user: string;
   content: string;
   date: string;
+  type?: 'general' | 'meeting';
+  meetingDate?: string;
+  meetingTime?: string;
+  meetingLocation?: string;
+}
+
+export interface Vote {
+  id: number;
+  title: string;
+  options: VoteOption[];
+  createdBy: string;
+  createdAt: number;
+  deadline?: number;
+  active: boolean;
+  isMeetingVote: boolean; // 모임 일정 투표 여부
+  meetingLocation?: string;
+}
+
+export interface VoteOption {
+  id: string;
+  label: string;
+  voters: string[]; // member names
+}
+
+export interface VoteResult {
+  optionId: string;
+  label: string;
+  count: number;
+  percentage: number;
+  voters: string[];
+}
+
+export interface Event {
+  id: number;
+  date: string; // YYYY.MM.DD
+  title: string;
+  user: string;
 }
 
 export interface Meeting {
