@@ -22,45 +22,42 @@ ${context}
 답변 형식 가이드:
 - 숫자는 콤마로 구분 (예: 100,000원)
 - 날짜는 YY.MM.DD 형식
-- 불필요한 설명은 생옥하고 핵심 정보 위주로`;
+- 불필요한 설명은 생략하고 핵심 정보 위주로
 
-    // API Key Validation
-    if (!API_KEY) {
-        console.error("AI_SERVICE: API Key is missing.");
-        return "API Key가 설정되지 않았습니다. 관리자에게 문의하세요.";
-    }
-
-    // Google API Key Pattern Check (starts with AIza) - Optional Warning
-    if (!API_KEY.startsWith("AIza")) {
-        console.warn("AI_SERVICE: API Key does not look like a Google API Key (should start with 'AIza').");
-    }
+[특수 기능: 입출금 내역 파싱]
+만약 사용자가 "은행 입출금 문자"나 "영수증 텍스트"를 입력하면, 
+반드시 아래 JSON 형식으로만 응답하세요 (다른 말 덧붙이지 말 것):
+{
+  "isTransaction": true,
+  "date": "YY.MM.DD",
+  "content": "내용",
+  "amount": 10000,
+  "type": "deposit" | "withdrawal"
+}
+- 날짜는 현재 연도를 기준으로 추정
+- 입금(deposit)은 '+', 출금(withdrawal)은 '-'
+- 불확실하면 JSON을 반환하지 말고 그냥 대화하세요.`;
 
     try {
-        console.log(`[AI] Sending request to Gemini 1.5 Flash... (Key length: ${API_KEY.length})`);
+        console.log(`[AI] Sending request to Serverless API (/api/chat)...`);
 
-        // Gemini 1.5 Flash API
-        const response = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${API_KEY}`,
-            {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    contents: [{
-                        parts: [{
-                            text: `${systemPrompt}\n\nUser: ${prompt}`
-                        }]
-                    }]
-                }),
-            }
-        );
+        // Call Cloudflare Function (Server-side)
+        const response = await fetch('/api/chat', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                prompt: prompt,
+                systemPrompt: systemPrompt
+            }),
+        });
 
         if (!response.ok) {
             const errorData = await response.json();
-            console.error("Gemini API Error Details:", errorData);
-            const errorMessage = errorData.error?.message || `HTTP ${response.status}`;
-            throw new Error(`API 오류: ${errorMessage}`);
+            console.error("Server API Error:", errorData);
+            const detailMsg = errorData.details ? ` (${errorData.details})` : "";
+            throw new Error((errorData.error || `Server Error: ${response.status}`) + detailMsg);
         }
 
         const data = await response.json();

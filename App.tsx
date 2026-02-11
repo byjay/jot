@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { INITIAL_DATA } from './constants';
 import { Transaction, Notice } from './types';
-import { processExcelData } from './services/dataService';
+import { processExcelData, mapContent } from './services/dataService';
 import { MEMBERS_LIST, calculateUnpaidStatus } from './services/analysisService';
 import { getLedger, saveLedger, getNotices } from './services/storage';
 import Dashboard from './components/Dashboard';
@@ -42,6 +42,34 @@ export default function App() {
   const [isTyping, setIsTyping] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [copiedMessageId, setCopiedMessageId] = useState<number | null>(null);
+
+  // AI Transaction Suggestion State
+  const [suggestedTx, setSuggestedTx] = useState<any | null>(null);
+
+  const handleConfirmTransaction = async () => {
+    if (!suggestedTx) return;
+
+    // Create new transaction
+    const newTx: Transaction = {
+      id: Date.now(),
+      date: suggestedTx.date,
+      content: mapContent(suggestedTx.content), // Apply consistent mapping rule
+      deposit: suggestedTx.type === 'deposit' ? suggestedTx.amount : 0,
+      withdrawal: suggestedTx.type === 'withdrawal' ? suggestedTx.amount : 0,
+      balance: 0, // Will be recalculated
+      rawContent: "AI Auto-Registered",
+      memo: ""
+    };
+
+    // Add to list and save
+    const updatedList = [newTx, ...transactions].sort((a, b) => b.date.localeCompare(a.date));
+    await saveLedger(updatedList);
+
+    alert("장부에 등록되었습니다.");
+    setSuggestedTx(null);
+    setShowChat(false);
+    setActiveTab('ledger');
+  };
 
   // Quick Prompts (추천 질문)
   const quickPrompts = [
@@ -220,15 +248,46 @@ export default function App() {
       const context = getPaymentSummaryForAI(transactions, loginName);
       const answer = await askGeminiAboutPayments(chatInput, context);
 
-      const aiMsg: ChatMessage = {
-        id: Date.now() + 1,
-        role: 'assistant',
-        content: answer,
-        timestamp: new Date().toLocaleTimeString()
-      };
-      const finalMessages = [...updatedMessages, aiMsg];
-      setChatMessages(finalMessages);
-      localStorage.setItem('chatHistory', JSON.stringify(finalMessages));
+      // Check for JSON response (Transaction Parsing)
+      let parsedTx = null;
+      try {
+        const potentialJson = answer.match(/\{[\s\S]*\}/)?.[0];
+        if (potentialJson) {
+          const parsed = JSON.parse(potentialJson);
+          if (parsed.isTransaction) {
+            parsedTx = parsed;
+          }
+        }
+      } catch (e) {
+        // Not a JSON
+      }
+
+      if (parsedTx) {
+        // AI detected a transaction
+        const aiMsg: ChatMessage = {
+          id: Date.now() + 1,
+          role: 'assistant',
+          content: '입출금 내역을 감지했습니다. 장부에 등록하시겠습니까?',
+          timestamp: new Date().toLocaleTimeString()
+        };
+        const finalMessages = [...updatedMessages, aiMsg];
+        setChatMessages(finalMessages);
+        localStorage.setItem('chatHistory', JSON.stringify(finalMessages));
+
+        // Trigger Modal
+        setSuggestedTx(parsedTx);
+      } else {
+        // Normal Chat
+        const aiMsg: ChatMessage = {
+          id: Date.now() + 1,
+          role: 'assistant',
+          content: answer,
+          timestamp: new Date().toLocaleTimeString()
+        };
+        const finalMessages = [...updatedMessages, aiMsg];
+        setChatMessages(finalMessages);
+        localStorage.setItem('chatHistory', JSON.stringify(finalMessages));
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -493,6 +552,93 @@ export default function App() {
               >
                 <span className="material-icons-round">send</span>
               </button>
+            </div>
+          </div>
+        )}
+
+        {/* AI Transaction Confirmation Modal */}
+        {suggestedTx && (
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-fade-in">
+            <div className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl animate-scale-in">
+              <div className="text-center mb-6">
+                <div className="w-16 h-16 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <span className="material-icons-round text-3xl">add_card</span>
+                </div>
+                <h3 className="text-xl font-bold text-gray-800">자동 등록 감지</h3>
+                <p className="text-sm text-gray-500 mt-1">
+                  AI가 입출금 내역을 분석했습니다.<br />
+                  <span className="text-red-500 font-bold">관리자 인증</span> 후 등록됩니다.
+                </p>
+              </div>
+
+              <div className="bg-gray-50 p-4 rounded-xl space-y-3 mb-6 border border-gray-100">
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-500">날짜</span>
+                  <span className="font-bold text-gray-800">{suggestedTx.date}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-500">내용</span>
+                  <span className="font-bold text-gray-800">{mapContent(suggestedTx.content)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-500">금액</span>
+                  <span className={`font-bold ${suggestedTx.type === 'deposit' ? 'text-blue-600' : 'text-red-500'}`}>
+                    {suggestedTx.type === 'deposit' ? '+' : '-'} {new Intl.NumberFormat('ko-KR').format(suggestedTx.amount)}원
+                  </span>
+                </div>
+              </div>
+
+              <div className="mb-6">
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  placeholder="관리자 패스코드 4자리"
+                  className="w-full bg-gray-100 border border-gray-200 rounded-xl px-4 py-3 text-center text-lg font-bold outline-none focus:bg-white focus:border-blue-500 transition-all tracking-widest"
+                  id="ai-auth-password"
+                />
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setSuggestedTx(null)}
+                  className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold rounded-xl transition-colors"
+                >
+                  취소
+                </button>
+                <button
+                  onClick={async () => {
+                    const pwInput = document.getElementById('ai-auth-password') as HTMLInputElement;
+                    const password = pwInput.value;
+
+                    if (!password) {
+                      alert("비밀번호를 입력해주세요.");
+                      return;
+                    }
+
+                    try {
+                      const res = await fetch('/api/auth', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ password })
+                      });
+                      const result = await res.json();
+
+                      if (result.success) {
+                        handleConfirmTransaction();
+                      } else {
+                        alert("비밀번호가 일치하지 않습니다.");
+                        pwInput.value = '';
+                      }
+                    } catch (e) {
+                      alert("인증 오류가 발생했습니다.");
+                    }
+                  }}
+                  className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-500/30 transition-all active:scale-95"
+                >
+                  인증 및 등록
+                </button>
+              </div>
             </div>
           </div>
         )}

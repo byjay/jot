@@ -9,13 +9,25 @@ export default function AdminPanel({ onUpdateData }: Props) {
   const [password, setPassword] = useState('');
   const [excelData, setExcelData] = useState('');
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password === '1435') {
-      setIsAuthenticated(true);
-    } else {
-      alert("비밀번호가 맞지 않습니다.");
-      setPassword('');
+
+    try {
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password })
+      });
+      const result = await res.json();
+
+      if (result.success) {
+        setIsAuthenticated(true);
+      } else {
+        alert("비밀번호가 맞지 않습니다.");
+        setPassword('');
+      }
+    } catch (err) {
+      alert("인증 서버 오류");
     }
   };
 
