@@ -184,9 +184,17 @@ export const getYearlyData = (transactions: Transaction[], year: string) => {
 };
 
 // Helper to determine category
-const getCategory = (content: string) => {
+const getCategory = (t: Transaction) => {
+  const content = t.content;
+  const memo = t.memo || "";
+
   if (content.includes('!정규모임') || content.includes('모임') || content.includes('회비') || content.includes('식비')) return '정규모임';
-  if (content.includes('경조사') || content.includes('부의') || content.includes('축의') || content.includes('화환') || content.includes('조의')) return '경조사';
+
+  // 경조사/부의/축의 등 경조사성 지출인 경우 메모가 있으면 메모를 세부 항목으로 사용
+  if (content.includes('경조사') || content.includes('부의') || content.includes('축의') || content.includes('화환') || content.includes('조의')) {
+    return memo || '경조사(기타)';
+  }
+
   if (content.includes('숙소') || content.includes('호텔') || content.includes('펜션')) return '숙소비';
   return '기타';
 };
@@ -199,16 +207,11 @@ export const getExpenseData = (transactions: Transaction[], year: string) => {
     return t.date.startsWith(year.slice(2));
   });
 
-  const categories = {
-    '정규모임': 0,
-    '경조사': 0,
-    '숙소비': 0,
-    '기타': 0
-  };
+  const categories: Record<string, number> = {};
 
   expenseTx.forEach(t => {
-    const cat = getCategory(t.content);
-    categories[cat as keyof typeof categories] += t.withdrawal;
+    const cat = getCategory(t);
+    categories[cat] = (categories[cat] || 0) + t.withdrawal;
   });
 
   return categories;
@@ -219,7 +222,7 @@ export const getExpenseDetails = (transactions: Transaction[], year: string, cat
   return transactions.filter(t => {
     if (t.withdrawal <= 0) return false;
     if (year !== 'all' && !t.date.startsWith(year.slice(2))) return false;
-    return getCategory(t.content) === category;
+    return getCategory(t) === category;
   });
 };
 

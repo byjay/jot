@@ -264,7 +264,9 @@ export default function Statistics({ transactions }: Props) {
                 <div key={tx.id} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
                   <div className="flex justify-between items-start">
                     <div className="flex-1 min-w-0 mr-4">
-                      <h4 className="text-base font-bold text-gray-800 mb-1">{tx.content}</h4>
+                      <h4 className="text-base font-bold text-gray-800 mb-1">
+                        {tx.content.startsWith('!') && tx.memo ? tx.memo : tx.content}
+                      </h4>
                       <p className="text-xs text-gray-400 font-mono">{tx.date}</p>
                     </div>
                     <div className="text-right shrink-0">
