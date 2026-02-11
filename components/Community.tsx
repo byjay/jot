@@ -29,22 +29,12 @@ export default function Community() {
 
   // Load Data
   useEffect(() => {
-    fetchNotices();
+    const loadedNotices = getNotices();
+    setNotices(loadedNotices);
+
     const loadedReceipts = getReceipts();
     setReceipts(loadedReceipts);
   }, []);
-
-  const fetchNotices = async () => {
-    try {
-      const res = await fetch('/api/notices');
-      if (res.ok) {
-        const data = await res.json();
-        setNotices(data);
-      }
-    } catch (err) {
-      console.error("Failed to fetch notices", err);
-    }
-  };
 
   const handlePostNotice = async () => {
     if (!newNotice.trim()) return;
