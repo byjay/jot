@@ -60,6 +60,7 @@ export default function App() {
   const [isTyping, setIsTyping] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [copiedMessageId, setCopiedMessageId] = useState<number | null>(null);
+  const [aiProvider, setAiProvider] = useState<'gemini' | 'perplexity'>('gemini');
 
   // AI Transaction Suggestion State
   const [suggestedTx, setSuggestedTx] = useState<any | null>(null);
@@ -245,9 +246,6 @@ export default function App() {
     { id: 'community', icon: 'forum', label: '소통' },
     { id: 'all', icon: 'menu', label: '전체' },
   ];
-
-  // AI Provider State
-  const [aiProvider, setAiProvider] = useState<'gemini' | 'perplexity'>('gemini');
 
   const handleSendMessage = async () => {
     if (!chatInput.trim() || isTyping) return;

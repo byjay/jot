@@ -53,7 +53,7 @@ export default function Statistics({ transactions }: Props) {
     }
   }, [years, filterYear]);
 
-  // 0. Data Guard
+  // 0. Data Guard - Moved after hooks to avoid hook mismatch
   if (!transactions || transactions.length === 0) {
     return (
       <div className="flex flex-col h-full bg-[#f5f7fa] items-center justify-center p-10 text-center animate-fade-in">
