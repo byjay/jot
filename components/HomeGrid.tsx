@@ -7,9 +7,10 @@ interface HomeGridProps {
     onNavigate: (tab: 'ledger' | 'stats' | 'community' | 'admin') => void;
     isAdmin: boolean;
     transactions: Transaction[];
+    loginName: string;
 }
 
-export default function HomeGrid({ onNavigate, isAdmin, transactions }: HomeGridProps) {
+export default function HomeGrid({ onNavigate, isAdmin, transactions, loginName }: HomeGridProps) {
     const [showCalendar, setShowCalendar] = useState(false);
     const [showSettlement, setShowSettlement] = useState(false);
 
@@ -44,7 +45,7 @@ export default function HomeGrid({ onNavigate, isAdmin, transactions }: HomeGrid
     }
 
     const subApps = [
-        { id: 'event', label: '이벤트', icon: 'celebration', color: 'text-pink-500', bg: 'bg-pink-50' },
+        { id: 'event', label: '이벤트', icon: 'celebration', color: 'text-pink-500', bg: 'bg-pink-50', action: () => window.open(`https://jap-bong.pages.dev?user=${loginName}`, '_blank') },
         { id: 'tax', label: '정산', icon: 'calculate', color: 'text-green-500', bg: 'bg-green-50', action: () => setShowSettlement(true) },
         { id: 'schedule', label: '일정', icon: 'calendar_today', color: 'text-purple-500', bg: 'bg-purple-50', action: () => setShowCalendar(true) },
         // Removed 'More' button as requested

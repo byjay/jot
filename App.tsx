@@ -430,6 +430,7 @@ export default function App() {
               onNavigate={(tab) => setActiveTab(tab)}
               isAdmin={isAdmin}
               transactions={transactions}
+              loginName={loginName}
             />
           )}
           {activeTab === 'ledger' && (
