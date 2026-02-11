@@ -394,7 +394,7 @@ export default function App() {
 
         {/* AI Chat Modal */}
         {showChat && (
-          <div className="absolute inset-0 z-[70] flex flex-col bg-white animate-fade-in-up">
+          <div className="fixed inset-0 z-[100] flex flex-col bg-white animate-fade-in-up">
             <header className="h-14 bg-gemini-gradient flex items-center justify-between px-4 shrink-0 text-white shadow-md">
               <div className="flex items-center gap-2">
                 <span className="material-icons-round">smart_toy</span>
