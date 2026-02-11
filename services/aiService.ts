@@ -2,12 +2,11 @@
  * AI Chatbot for Payment Inquiries (Zhipu AI / GLM)
  */
 
-const API_KEY = import.meta.env.VITE_GEMINI_API_KEY || "";
+const API_KEY = import.meta.env.VITE_API_KEY || "";
 
 export async function askGeminiAboutPayments(prompt: string, context: string): Promise<string> {
-    if (!API_KEY) {
-        return "API 키가 설정되지 않았습니다. 관리자에게 문의해주세요.";
-    }
+    // Client-side check removed to allow server-side key usage.
+    // if (!API_KEY) ...
 
     const systemPrompt = `당신은 '사이좋계' 모임의 회계 관리 AI 비서입니다.
 다음은 현재 모임의 입금 및 지출 데이터 요약입니다:

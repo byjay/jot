@@ -152,7 +152,7 @@ export default function Statistics({ transactions }: Props) {
   const topCategoryName = topCategoryEntry && topCategoryEntry[1] > 0 ? topCategoryEntry[0] : '-';
 
   return (
-    <div className="flex flex-col h-full bg-[#f5f7fa] animate-fade-in p-5 overflow-y-auto no-scrollbar pb-24">
+    <div className="flex flex-col bg-[#f5f7fa] animate-fade-in p-5 pb-32">
 
       {/* Header */}
       <div className="mb-4">
@@ -165,11 +165,10 @@ export default function Statistics({ transactions }: Props) {
           {/* 전체 버튼 - 맨 앞 */}
           <button
             onClick={() => setFilterYear('all')}
-            className={`py-2 rounded-lg text-xs font-bold transition-all ${
-              filterYear === 'all'
-                ? 'bg-blue-600 text-white'
-                : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-            }`}
+            className={`py-2 rounded-lg text-xs font-bold transition-all ${filterYear === 'all'
+              ? 'bg-blue-600 text-white'
+              : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+              }`}
           >
             전체
           </button>
@@ -178,11 +177,10 @@ export default function Statistics({ transactions }: Props) {
             <button
               key={y}
               onClick={() => setFilterYear(y)}
-              className={`py-2 rounded-lg text-xs font-bold transition-all ${
-                filterYear === y
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-              }`}
+              className={`py-2 rounded-lg text-xs font-bold transition-all ${filterYear === y
+                ? 'bg-blue-600 text-white'
+                : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+                }`}
             >
               {y}년
             </button>
@@ -205,9 +203,9 @@ export default function Statistics({ transactions }: Props) {
         </div>
 
         {/* Doughnut Chart */}
-        <div className="flex items-center justify-center relative mb-4 min-h-[200px]">
+        <div className="flex items-center justify-center relative mb-4 min-h-[160px]">
           {totalExpense > 0 ? (
-            <div className="w-full max-w-[200px] aspect-square relative z-10">
+            <div className="w-full max-w-[160px] aspect-square relative z-10">
               <Doughnut data={doughnutData} options={doughnutOptions} />
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                 <span className="text-[10px] text-gray-400 font-bold">최다 지출</span>
@@ -304,7 +302,7 @@ export default function Statistics({ transactions }: Props) {
           </div>
           월별 자산 흐름
         </h3>
-        <div className="h-44 w-full">
+        <div className="w-full aspect-[16/9] min-h-[180px]">
           <Bar data={barData as any} options={barOptions} />
         </div>
       </div>
