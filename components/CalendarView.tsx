@@ -6,11 +6,29 @@ interface CalendarViewProps {
     notices: Notice[];
     events: Event[];
     onClose: () => void;
+    currentUser: string;
+    onRefreshEvents: () => void;
 }
 
-export default function CalendarView({ transactions, notices, events, onClose }: CalendarViewProps) {
+export default function CalendarView({ transactions, notices, events, onClose, currentUser, onRefreshEvents }: CalendarViewProps) {
     const [currentDate, setCurrentDate] = useState(new Date());
     const [selectedDay, setSelectedDay] = useState<number | null>(new Date().getDate());
+    const isAdmin = currentUser === '김봉정';
+
+    const handleDeleteEvent = async (eventId: number) => {
+        if (!confirm('이 이벤트를 삭제하시겠습니까?')) return;
+        try {
+            const res = await fetch(`/api/events?id=${eventId}`, { method: 'DELETE' });
+            if (res.ok) {
+                alert('삭제되었습니다.');
+                onRefreshEvents();
+            } else {
+                alert('삭제 실패');
+            }
+        } catch (e) {
+            alert('오류 발생');
+        }
+    };
 
     const year = currentDate.getFullYear();
     const month = currentDate.getMonth();
@@ -152,9 +170,20 @@ export default function CalendarView({ transactions, notices, events, onClose }:
                             {/* Events */}
                             {selectedEvents.events.map(evt => (
                                 <div key={evt.id} className="bg-pink-50 border border-pink-100 rounded-2xl p-4">
-                                    <div className="flex items-center gap-2 mb-1 text-pink-600">
-                                        <span className="material-icons-round text-sm">celebration</span>
-                                        <span className="text-[10px] font-bold uppercase tracking-wider">이벤트</span>
+                                    <div className="flex items-center justify-between mb-2">
+                                        <div className="flex items-center gap-2 text-pink-600">
+                                            <span className="material-icons-round text-sm">celebration</span>
+                                            <span className="text-[10px] font-bold uppercase tracking-wider">이벤트</span>
+                                        </div>
+                                        {isAdmin && (
+                                            <button
+                                                onClick={() => handleDeleteEvent(evt.id)}
+                                                className="p-1.5 rounded-lg hover:bg-red-100 text-red-500 transition-colors"
+                                                title="삭제"
+                                            >
+                                                <span className="material-icons-round text-sm">delete</span>
+                                            </button>
+                                        )}
                                     </div>
                                     <p className="text-xs text-gray-700 font-medium leading-relaxed">{evt.title}</p>
                                     <p className="text-[10px] text-gray-400 mt-1">등록: {evt.user}</p>

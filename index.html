@@ -9,10 +9,50 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#ffffff">
 
-  <!-- KakaoTalk In-App Browser Out Bridge -->
+  <!-- Aggressive Cache Busting -->
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+
+  <!-- Cache Clearing Script -->
   <script>
-    if (navigator.userAgent.match(/KAKAOTALK|Instagram|FBAN|FBAV/i)) {
-      location.href = 'kakaotalk://web/openExternalApp?url=' + encodeURIComponent(window.location.href);
+    // Unregister all service workers
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (registrations) {
+        for (let registration of registrations) {
+          registration.unregister();
+        }
+      });
+    }
+
+    // Clear all caches
+    if ('caches' in window) {
+      caches.keys().then(function (names) {
+        for (let name of names) {
+          caches.delete(name);
+        }
+      });
+    }
+
+    // Force reload if using cached version
+    if (window.performance && performance.navigation.type === 2) {
+      window.location.reload(true);
+    }
+  </script>
+
+  <!-- KakaoTalk In-App Browser Fix -->
+  <script>
+    var userAgent = navigator.userAgent.toLowerCase();
+    var isKakaoTalk = /kakaotalk/i.test(userAgent);
+    var isInAppBrowser = /instagram|fban|fbav/i.test(userAgent);
+
+    if (isKakaoTalk) {
+      // KakaoTalk specific redirect
+      var currentUrl = encodeURIComponent(window.location.href);
+      window.location.href = 'kakaotalk://web/openExternal?url=' + currentUrl;
+    } else if (isInAppBrowser) {
+      // Other in-app browsers
+      alert('외부 브라우저에서 열어주세요!');
     }
   </script>
 

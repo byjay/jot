@@ -35,9 +35,12 @@ export default function Community({ notices, onRefreshNotices }: CommunityProps)
 
   // New Vote State
   const [newVoteTitle, setNewVoteTitle] = useState('');
-  const [newVoteOptions, setNewVoteOptions] = useState(['', '']);
+  const [newVoteOptions, setNewVoteOptions] = useState(['', '', '', '']);
   const [newVoteIsMeeting, setNewVoteIsMeeting] = useState(false);
   const [newVoteLocation, setNewVoteLocation] = useState('');
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [selectedDates, setSelectedDates] = useState<string[]>([]);
+  const [currentCalendarDate, setCurrentCalendarDate] = useState(new Date());
 
   // Load Active Votes from API
   const fetchVotes = async () => {
@@ -437,59 +440,159 @@ export default function Community({ notices, onRefreshNotices }: CommunityProps)
                           </div>
                         ))}
                       </div>
+                    </div>
+                    <div className="flex gap-2 mt-2">
                       <button
                         onClick={() => setNewVoteOptions([...newVoteOptions, ''])}
-                        className="mt-2 w-full py-2 border-2 border-dashed border-gray-200 rounded-xl text-gray-400 text-sm font-medium hover:border-purple-300 hover:text-purple-500 transition-all"
+                        className="flex-1 py-3 border-2 border-dashed border-gray-200 rounded-xl text-gray-400 text-sm font-medium hover:border-purple-300 hover:text-purple-500 transition-all flex items-center justify-center gap-1"
                       >
-                        + 항목 추가
+                        <span className="material-icons-round text-lg">add</span>
+                        항목 추가
+                      </button>
+                      <button
+                        onClick={() => {
+                          setSelectedDates([]);
+                          setShowDatePicker(true);
+                        }}
+                        className="flex-1 py-3 bg-indigo-50 border-2 border-indigo-100 rounded-xl text-indigo-600 text-sm font-bold hover:bg-indigo-100 transition-all flex items-center justify-center gap-1"
+                      >
+                        <span className="material-icons-round text-lg">calendar_month</span>
+                        날짜 선택 (달력)
                       </button>
                     </div>
                   </div>
+                </div>
 
-                  <div className="p-4 bg-gray-50 border-t border-gray-100">
-                    <button
-                      onClick={async () => {
-                        if (!newVoteTitle.trim()) {
-                          alert('투표 제목을 입력하세요.');
-                          return;
-                        }
-                        const validOptions = newVoteOptions.filter(o => o.trim());
-                        if (validOptions.length < 2) {
-                          alert('최소 2개의 항목이 필요합니다.');
-                          return;
-                        }
+                {/* Inline Date Picker Overlay */}
+                {showDatePicker && (
+                  <div className="absolute inset-0 z-[160] bg-white flex flex-col p-5 animate-fade-in-up">
+                    <header className="flex justify-between items-center mb-6">
+                      <h3 className="text-lg font-black text-gray-900">날짜 선택</h3>
+                      <button onClick={() => setShowDatePicker(false)} className="w-9 h-9 flex items-center justify-center rounded-xl bg-gray-100 text-gray-400">
+                        <span className="material-icons-round text-xl">close</span>
+                      </button>
+                    </header>
 
-                        try {
-                          const res = await fetch('/api/votes', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                              title: newVoteTitle,
-                              options: validOptions,
-                              createdBy: currentUser,
-                              isMeetingVote: newVoteIsMeeting,
-                              meetingLocation: newVoteLocation
-                            })
-                          });
+                    <div className="flex-1 overflow-y-auto no-scrollbar">
+                      <div className="flex items-center justify-between mb-6">
+                        <h4 className="font-extrabold text-gray-800">{currentCalendarDate.getFullYear()}년 {currentCalendarDate.getMonth() + 1}월</h4>
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => setCurrentCalendarDate(new Date(currentCalendarDate.getFullYear(), currentCalendarDate.getMonth() - 1, 1))}
+                            className="w-8 h-8 rounded-full bg-gray-50 flex items-center justify-center text-gray-600"
+                          >
+                            <span className="material-icons-round text-sm">chevron_left</span>
+                          </button>
+                          <button
+                            onClick={() => setCurrentCalendarDate(new Date(currentCalendarDate.getFullYear(), currentCalendarDate.getMonth() + 1, 1))}
+                            className="w-8 h-8 rounded-full bg-gray-50 flex items-center justify-center text-gray-600"
+                          >
+                            <span className="material-icons-round text-sm">chevron_right</span>
+                          </button>
+                        </div>
+                      </div>
 
-                          if (res.ok) {
-                            alert('투표가 생성되었습니다!');
-                            setShowCreateVote(false);
-                            setNewVoteTitle('');
-                            setNewVoteOptions(['', '']);
-                            setNewVoteIsMeeting(false);
-                            setNewVoteLocation('');
-                            fetchVotes();
+                      <div className="grid grid-cols-7 gap-y-3 gap-x-1 text-center">
+                        {['일', '월', '화', '수', '목', '금', '토'].map((d, i) => (
+                          <span key={d} className={`text-[10px] font-bold ${i === 0 ? 'text-red-400' : i === 6 ? 'text-blue-400' : 'text-gray-400'}`}>{d}</span>
+                        ))}
+                        {Array(new Date(currentCalendarDate.getFullYear(), currentCalendarDate.getMonth(), 1).getDay()).fill(null).map((_, i) => <div key={`e-${i}`} />)}
+                        {Array.from({ length: new Date(currentCalendarDate.getFullYear(), currentCalendarDate.getMonth() + 1, 0).getDate() }, (_, i) => i + 1).map(day => {
+                          const dateObj = new Date(currentCalendarDate.getFullYear(), currentCalendarDate.getMonth(), day);
+                          const dayName = ['일', '월', '화', '수', '목', '금', '토'][dateObj.getDay()];
+                          const dateStr = `${currentCalendarDate.getMonth() + 1}월 ${day}일 (${dayName})`;
+                          const isSelected = selectedDates.includes(dateStr);
+
+                          return (
+                            <button
+                              key={day}
+                              onClick={() => {
+                                if (isSelected) {
+                                  setSelectedDates(selectedDates.filter(d => d !== dateStr));
+                                } else {
+                                  setSelectedDates([...selectedDates, dateStr]);
+                                }
+                              }}
+                              className={`h-10 flex items-center justify-center rounded-xl text-xs font-bold transition-all ${isSelected
+                                ? 'bg-purple-600 text-white shadow-lg shadow-purple-200'
+                                : 'bg-white text-gray-700 hover:bg-gray-50 border border-gray-100'
+                                }`}
+                            >
+                              {day}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="mt-6 text-[10px] text-gray-400 font-medium leading-relaxed">
+                        * 투표 항목으로 사용할 날짜를 모두 선택해 주세요.<br />
+                        * 선택한 순서대로 투표 항목에 채워집니다.
+                      </p>
+                    </div>
+
+                    <div className="pt-4 mt-auto">
+                      <button
+                        onClick={() => {
+                          if (selectedDates.length === 0) {
+                            alert('날짜를 선택해 주세요.');
+                            return;
                           }
-                        } catch (e) {
-                          alert('투표 생성 실패');
-                        }
-                      }}
-                      className="w-full py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white font-bold rounded-xl active:scale-95 transition-all"
-                    >
-                      투표 생성
-                    </button>
+                          // Populate options, pad with empty if less than 4, or expand if more
+                          const newOptions = [...selectedDates];
+                          while (newOptions.length < 4) newOptions.push('');
+                          setNewVoteOptions(newOptions);
+                          setShowDatePicker(false);
+                        }}
+                        className="w-full py-4 bg-gray-900 text-white font-black rounded-2xl active:scale-95 transition-all shadow-xl"
+                      >
+                        {selectedDates.length}개 날짜 선택 완료
+                      </button>
+                    </div>
                   </div>
+                )}
+
+                <div className="p-4 bg-gray-50 border-t border-gray-100">
+                  <button
+                    onClick={async () => {
+                      if (!newVoteTitle.trim()) {
+                        alert('투표 제목을 입력하세요.');
+                        return;
+                      }
+                      const validOptions = newVoteOptions.filter(o => o.trim());
+                      if (validOptions.length < 2) {
+                        alert('최소 2개의 항목이 필요합니다.');
+                        return;
+                      }
+
+                      try {
+                        const res = await fetch('/api/votes', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            title: newVoteTitle,
+                            options: validOptions,
+                            createdBy: currentUser,
+                            isMeetingVote: newVoteIsMeeting,
+                            meetingLocation: newVoteLocation
+                          })
+                        });
+
+                        if (res.ok) {
+                          alert('투표가 생성되었습니다!');
+                          setShowCreateVote(false);
+                          setNewVoteTitle('');
+                          setNewVoteOptions(['', '', '', '']);
+                          setNewVoteIsMeeting(false);
+                          setNewVoteLocation('');
+                          fetchVotes();
+                        }
+                      } catch (e) {
+                        alert('투표 생성 실패');
+                      }
+                    }}
+                    className="w-full py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white font-bold rounded-xl active:scale-95 transition-all"
+                  >
+                    투표 생성
+                  </button>
                 </div>
               </div>
             )}
@@ -624,97 +727,101 @@ export default function Community({ notices, onRefreshNotices }: CommunityProps)
       </div>
 
       {/* Receipt Detail Modal */}
-      {selectedReceipt && (
-        <div className="fixed inset-0 z-[120] bg-black/90 flex flex-col animate-fade-in">
-          {/* Header */}
-          <div className="h-14 flex items-center justify-between px-4 text-white shrink-0">
-            <h2 className="font-bold text-lg">영수증 상세</h2>
-            <button onClick={() => setSelectedReceipt(null)} className="p-2 rounded-full hover:bg-white/10">
-              <span className="material-icons-round text-2xl">close</span>
-            </button>
-          </div>
-
-          {/* Tabs */}
-          <div className="px-4 pb-4 shrink-0">
-            <div className="flex bg-white/10 p-1 rounded-xl backdrop-blur-md">
-              <button
-                onClick={() => setDetailViewMode('image')}
-                className={`flex-1 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 ${detailViewMode === 'image' ? 'bg-white text-black shadow-lg' : 'text-white/60'}`}
-              >
-                <span className="material-icons-round text-base">image</span>
-                영수증 원본
-              </button>
-              <button
-                onClick={() => setDetailViewMode('items')}
-                className={`flex-1 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 ${detailViewMode === 'items' ? 'bg-white text-black shadow-lg' : 'text-white/60'}`}
-              >
-                <span className="material-icons-round text-base">list</span>
-                상세 품목
+      {
+        selectedReceipt && (
+          <div className="fixed inset-0 z-[120] bg-black/90 flex flex-col animate-fade-in">
+            {/* Header */}
+            <div className="h-14 flex items-center justify-between px-4 text-white shrink-0">
+              <h2 className="font-bold text-lg">영수증 상세</h2>
+              <button onClick={() => setSelectedReceipt(null)} className="p-2 rounded-full hover:bg-white/10">
+                <span className="material-icons-round text-2xl">close</span>
               </button>
             </div>
-          </div>
 
-          {/* Content */}
-          <div className="flex-1 overflow-auto p-4 flex items-center justify-center">
-            {detailViewMode === 'image' ? (
-              <img src={selectedReceipt.dataUrl} alt="영수증 원본" className="max-w-full max-h-full rounded-xl shadow-2xl ring-1 ring-white/20" />
-            ) : (
-              <div className="w-full h-full bg-white rounded-2xl p-6 overflow-y-auto">
-                <div className="flex justify-between items-end mb-6 pb-4 border-b border-gray-100">
-                  <div>
-                    <p className="text-xs text-gray-400 font-bold mb-1">총 합계금액</p>
-                    <p className="text-3xl font-black text-blue-600 tracking-tighter">
-                      ₩{new Intl.NumberFormat('ko-KR').format(selectedReceipt.amount)}
-                    </p>
-                  </div>
-                  <span className="text-xs bg-gray-100 px-2 py-1 rounded text-gray-500 font-bold">{selectedReceipt.purchaseDate}</span>
-                </div>
-
-                <div className="space-y-4">
-                  {/* If parsed items exist (assuming we parse them later), for now show basic info */}
-                  <div className="bg-gray-50 p-4 rounded-xl">
-                    <p className="text-xs text-gray-400 font-bold mb-2">구매 내역 (분석 결과)</p>
-                    <p className="text-gray-800 font-medium leading-relaxed whitespace-pre-wrap">
-                      {selectedReceipt.items || "상세 품목 정보가 없습니다."}
-                    </p>
-                  </div>
-
-                  <div className="bg-blue-50 p-4 rounded-xl border border-blue-100">
-                    <div className="flex justify-between mb-1">
-                      <span className="text-xs text-blue-600 font-bold">카테고리</span>
-                      <span className="text-xs font-bold text-gray-700">{selectedReceipt.category || "미분류"}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-xs text-blue-600 font-bold">등록자</span>
-                      <span className="text-xs font-bold text-gray-700">{selectedReceipt.user || "익명"}</span>
-                    </div>
-                  </div>
-                </div>
+            {/* Tabs */}
+            <div className="px-4 pb-4 shrink-0">
+              <div className="flex bg-white/10 p-1 rounded-xl backdrop-blur-md">
+                <button
+                  onClick={() => setDetailViewMode('image')}
+                  className={`flex-1 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 ${detailViewMode === 'image' ? 'bg-white text-black shadow-lg' : 'text-white/60'}`}
+                >
+                  <span className="material-icons-round text-base">image</span>
+                  영수증 원본
+                </button>
+                <button
+                  onClick={() => setDetailViewMode('items')}
+                  className={`flex-1 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 ${detailViewMode === 'items' ? 'bg-white text-black shadow-lg' : 'text-white/60'}`}
+                >
+                  <span className="material-icons-round text-base">list</span>
+                  상세 품목
+                </button>
               </div>
-            )}
+            </div>
+
+            {/* Content */}
+            <div className="flex-1 overflow-auto p-4 flex items-center justify-center">
+              {detailViewMode === 'image' ? (
+                <img src={selectedReceipt.dataUrl} alt="영수증 원본" className="max-w-full max-h-full rounded-xl shadow-2xl ring-1 ring-white/20" />
+              ) : (
+                <div className="w-full h-full bg-white rounded-2xl p-6 overflow-y-auto">
+                  <div className="flex justify-between items-end mb-6 pb-4 border-b border-gray-100">
+                    <div>
+                      <p className="text-xs text-gray-400 font-bold mb-1">총 합계금액</p>
+                      <p className="text-3xl font-black text-blue-600 tracking-tighter">
+                        ₩{new Intl.NumberFormat('ko-KR').format(selectedReceipt.amount)}
+                      </p>
+                    </div>
+                    <span className="text-xs bg-gray-100 px-2 py-1 rounded text-gray-500 font-bold">{selectedReceipt.purchaseDate}</span>
+                  </div>
+
+                  <div className="space-y-4">
+                    {/* If parsed items exist (assuming we parse them later), for now show basic info */}
+                    <div className="bg-gray-50 p-4 rounded-xl">
+                      <p className="text-xs text-gray-400 font-bold mb-2">구매 내역 (분석 결과)</p>
+                      <p className="text-gray-800 font-medium leading-relaxed whitespace-pre-wrap">
+                        {selectedReceipt.items || "상세 품목 정보가 없습니다."}
+                      </p>
+                    </div>
+
+                    <div className="bg-blue-50 p-4 rounded-xl border border-blue-100">
+                      <div className="flex justify-between mb-1">
+                        <span className="text-xs text-blue-600 font-bold">카테고리</span>
+                        <span className="text-xs font-bold text-gray-700">{selectedReceipt.category || "미분류"}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-xs text-blue-600 font-bold">등록자</span>
+                        <span className="text-xs font-bold text-gray-700">{selectedReceipt.user || "익명"}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        )
+      }
 
       {/* Vote Component */}
-      {showVote && selectedVote && (
-        <VoteComponent
-          voteId={selectedVote.id}
-          title={selectedVote.title}
-          options={selectedVote.options}
-          createdBy={selectedVote.createdBy}
-          isMeetingVote={selectedVote.isMeetingVote}
-          meetingLocation={selectedVote.meetingLocation}
-          loginName={currentUser}
-          onClose={() => {
-            setShowVote(false);
-            setSelectedVote(null);
-            fetchVotes();
-            onRefreshNotices();
-          }}
-        />
-      )}
+      {
+        showVote && selectedVote && (
+          <VoteComponent
+            voteId={selectedVote.id}
+            title={selectedVote.title}
+            options={selectedVote.options}
+            createdBy={selectedVote.createdBy}
+            isMeetingVote={selectedVote.isMeetingVote}
+            meetingLocation={selectedVote.meetingLocation}
+            loginName={currentUser}
+            onClose={() => {
+              setShowVote(false);
+              setSelectedVote(null);
+              fetchVotes();
+              onRefreshNotices();
+            }}
+          />
+        )
+      }
 
-    </div>
+    </div >
   );
 }

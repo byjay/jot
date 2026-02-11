@@ -384,7 +384,7 @@ export default function App() {
       setChatMessages([{
         id: Date.now(),
         role: 'assistant',
-        content: `${displayName} 왔나?\n좋계총무 김봉정 아바타 봉구다\n뭐가 궁금하노?`,
+        content: `${displayName} 왔나?\n좋계총무 봉정 아바타 봉구다\n뭐가 궁금하노?`,
         timestamp: new Date().toLocaleTimeString()
       }]);
       localStorage.removeItem('chatHistory');
@@ -946,7 +946,7 @@ export default function App() {
                     </div>
                     <p className="text-sm text-gray-700 leading-relaxed">
                       <span className="font-bold text-blue-600">{loginName}</span> 안녕~ 난 <span className="font-bold text-purple-600">봉구</span>야! 👋<br />
-                      총무형 김봉정의 아바타라고 보면 돼.<br />
+                      총무 봉정이의 아바타라고 보면 돼.<br />
                       위 버튼 누르면 바로 알려줄게!
                     </p>
                   </div>
@@ -1210,6 +1210,8 @@ export default function App() {
             notices={notices}
             events={events}
             onClose={() => setShowCalendar(false)}
+            currentUser={loginName}
+            onRefreshEvents={fetchEvents}
           />
         )}
 
