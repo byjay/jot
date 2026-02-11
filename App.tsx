@@ -453,25 +453,26 @@ export default function App() {
 
         {/* AI Chat Modal */}
         {showChat && (
-          <div className="fixed inset-0 z-[100] flex flex-col bg-white animate-fade-in-up">
-            <header className="h-14 bg-gemini-gradient flex items-center justify-between px-4 shrink-0 text-white shadow-md">
-              <div className="flex items-center gap-2">
-                <span className="material-icons-round">smart_toy</span>
-                <span className="font-bold">사이좋계 AI 비서</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handleClearChat}
-                  className="p-2 rounded-full hover:bg-white/20 transition-colors"
-                  title="대화 지우기"
-                >
-                  <span className="material-icons-round text-lg">delete_outline</span>
-                </button>
-                <button onClick={() => setShowChat(false)} className="w-11 h-11 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 active:bg-white/40 transition-all">
-                  <span className="material-icons-round text-2xl">close</span>
-                </button>
-              </div>
-            </header>
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
+            <div className="w-full max-w-md h-[80vh] bg-white rounded-3xl shadow-2xl flex flex-col animate-scale-in overflow-hidden">
+              <header className="h-14 bg-gemini-gradient flex items-center justify-between px-4 shrink-0 text-white">
+                <div className="flex items-center gap-2">
+                  <span className="material-icons-round">smart_toy</span>
+                  <span className="font-bold">사이좋계 AI 비서</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={handleClearChat}
+                    className="w-11 h-11 flex items-center justify-center rounded-xl hover:bg-white/20 transition-colors"
+                    title="대화 지우기"
+                  >
+                    <span className="material-icons-round text-xl">delete_outline</span>
+                  </button>
+                  <button onClick={() => setShowChat(false)} className="w-14 h-11 flex items-center justify-center rounded-xl bg-red-500 hover:bg-red-600 active:bg-red-700 transition-all shadow-lg">
+                    <span className="material-icons-round text-2xl">close</span>
+                  </button>
+                </div>
+              </header>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50 flex flex-col no-scrollbar">
               {chatMessages.length === 0 && (
@@ -535,7 +536,7 @@ export default function App() {
               )}
             </div>
 
-            <div className="p-4 bg-white border-t border-gray-100 flex gap-2 items-center">
+            <div className="p-4 bg-white border-t border-gray-100 flex gap-2 items-center shrink-0">
               <input
                 type="text"
                 value={chatInput}
@@ -554,6 +555,7 @@ export default function App() {
               </button>
             </div>
           </div>
+        </div>
         )}
 
         {/* AI Transaction Confirmation Modal */}
@@ -654,6 +656,7 @@ export default function App() {
         )}
 
         {/* Fixed Bottom Navigation (iOS Style) */}
+        {!showChat && (
         <div className="fixed bottom-0 left-0 right-0 z-50 safe-area-inset-bottom">
           <div className="bg-white/80 backdrop-blur-xl border-t border-white/20 px-4 py-2 pb-safe flex justify-between items-center h-[70px] shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
             {navItems.map((item) => (
@@ -673,6 +676,7 @@ export default function App() {
             ))}
           </div>
         </div>
+        )}
 
       </div>
     </div>
