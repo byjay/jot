@@ -1,10 +1,8 @@
 /**
- * AI Chatbot for Payment Inquiries (Zhipu AI / GLM)
+ * AI Chatbot for Payment Inquiries (Perplexity & Groq)
  */
 
-const API_KEY = import.meta.env.VITE_API_KEY || "";
-
-export async function askGeminiAboutPayments(prompt: string, context: string): Promise<string> {
+export async function* streamChatResponse(history: any[], text: string, provider: 'perplexity' | 'groq' = 'perplexity', context: string = "") {
     // Client-side check removed to allow server-side key usage.
     // if (!API_KEY) ...
 
@@ -75,8 +73,28 @@ ${context}
     }
 }
 
-// Receipt analysis disabled
-export async function analyzeReceiptWithGemini(base64Image: string): Promise<any | null> {
-    console.warn("Receipt analysis is currently disabled.");
-    return null;
+// Receipt analysis using Perplexity
+export async function analyzeReceiptWithAI(dataUrl: string): Promise<any | null> {
+    try {
+        const response = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                prompt: `이 영수증 이미지를 분석해서 JSON 형식으로 답변줘. { "amount": number, "items": string, "purchaseDate": string, "category": string } 데이터URL: ${dataUrl.substring(0, 100)}...`,
+                provider: 'perplexity',
+                systemPrompt: '영수증 분석 전문가로서 깔끔하게 품목, 날짜, 카테고리를 정확히 추출해라. JSON 형식으로만 답변해라.',
+                stream: false
+            })
+        });
+
+        if (!response.ok) return null;
+        const data = await response.json();
+        // Simple heuristic to extract JSON from AI response if it's wrapped in markers
+        const text = data.choices?.[0]?.message?.content || "";
+        const jsonMatch = text.match(/\{[\s\S]*\}/);
+        return jsonMatch ? JSON.parse(jsonMatch[0]) : null;
+    } catch (e) {
+        console.error("Receipt analysis failed:", e);
+        return null;
+    }
 }

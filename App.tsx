@@ -4,7 +4,7 @@ import { INITIAL_DATA } from './constants';
 import { Transaction, Notice, Receipt, ChatMessage, Event } from './types';
 import { processExcelData, mapContent } from './services/dataService';
 import { MEMBERS_LIST, calculateUnpaidStatus, getPaymentSummaryForAI } from './services/analysisService';
-import { streamChatResponse } from './services/geminiService';
+import { streamChatResponse, analyzeReceiptWithAI } from './services/aiService';
 import { getLedger, saveLedger, getNotices, getEvents, saveEvents } from './services/storage';
 import Dashboard from './components/Dashboard';
 import Statistics from './components/Statistics';
@@ -64,7 +64,7 @@ export default function App() {
   const [isTyping, setIsTyping] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [copiedMessageId, setCopiedMessageId] = useState<number | null>(null);
-  const [aiProvider, setAiProvider] = useState<'gemini' | 'perplexity'>('gemini');
+  const [aiProvider, setAiProvider] = useState<'perplexity' | 'groq'>('perplexity');
 
   // Claim State
   const [showClaimModal, setShowClaimModal] = useState(false);
@@ -896,7 +896,7 @@ export default function App() {
         {showChat && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
             <div className="w-full max-w-md h-[80vh] bg-white rounded-3xl shadow-2xl flex flex-col animate-scale-in overflow-hidden">
-              <header className="h-14 bg-gemini-gradient flex items-center justify-between px-4 shrink-0 text-white">
+              <header className="h-14 bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 flex items-center justify-between px-4 shrink-0 text-white">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center overflow-hidden border border-white/30">
                     <img src="/dad_dancing.png" alt="봉구" className="w-full h-full object-cover" />
@@ -904,10 +904,10 @@ export default function App() {
                   <span className="font-bold">봉구</span>
                   <div className="flex bg-white/20 p-0.5 rounded-lg ml-2">
                     <button
-                      onClick={() => setAiProvider('gemini')}
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all ${aiProvider === 'gemini' ? 'bg-white text-blue-600 shadow-sm' : 'text-white/70 hover:text-white'}`}
+                      onClick={() => setAiProvider('perplexity')}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all ${aiProvider === 'perplexity' ? 'bg-white text-blue-600 shadow-sm' : 'text-white/70 hover:text-white'}`}
                     >
-                      BONG-AI (G)
+                      BONG-AI (P)
                     </button>
                     <button
                       onClick={() => setAiProvider('perplexity')}

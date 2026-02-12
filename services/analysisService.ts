@@ -56,9 +56,10 @@ export const calculateUnpaidStatus = (transactions: Transaction[]) => {
     const fee = MONTHLY_FEE_RULES(member);
 
     // 1. Calculate Expected Amount (from Member's Start Date to Now)
+    // Exclude current month: only calculate liability up to the previous month
     let expectedMonths = 0;
-    if (currentYear > startYear || (currentYear === startYear && currentMonth >= startMonth)) {
-      expectedMonths = (currentYear - startYear) * 12 + (currentMonth - startMonth) + 1;
+    if (currentYear > startYear || (currentYear === startYear && currentMonth > startMonth)) {
+      expectedMonths = (currentYear - startYear) * 12 + (currentMonth - startMonth);
     }
     const expectedAmount = expectedMonths * fee;
 
@@ -369,7 +370,17 @@ export const getPaymentSummaryForAI = (transactions: Transaction[], currentMembe
   const now = new Date();
   const currentMonth = now.getMonth() + 1;
   const unpaidList = calculateUnpaidStatus(transactions);
-  const latestTx = transactions.length > 0 ? transactions[transactions.length - 1] : null;
+  // Sort by date descending to guarantee latest transaction is first
+  const sortedByDateDesc = [...transactions].sort((a, b) => {
+    const dateA = parseTransactionDate(a.date);
+    const dateB = parseTransactionDate(b.date);
+    if (!dateA || !dateB) return 0;
+    // Descending: newer dates first
+    return dateB.year - dateA.year ||
+           dateB.month - dateA.month ||
+           dateB.day - dateA.day;
+  });
+  const latestTx = sortedByDateDesc.length > 0 ? sortedByDateDesc[0] : null;
 
   let summary = `[현재 접속자]\n${currentMember}\n\n`;
   summary += `[오늘 날짜]\n${now.toLocaleDateString('ko-KR')}\n\n`;

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { getReceipts, saveReceipts } from '../services/storage';
 import { Notice, Receipt, Vote, VoteOption } from '../types';
-import { analyzeReceiptWithGemini } from '../services/aiService';
+import { analyzeReceiptWithAI } from '../services/aiService';
 import VoteComponent from './VoteComponent';
 
 interface CommunityProps {
@@ -149,7 +149,7 @@ export default function Community({ notices, onRefreshNotices }: CommunityProps)
 
       try {
         // 1. Send to Gemini for analysis
-        const analysis = await analyzeReceiptWithGemini(dataUrl);
+        const analysis = await analyzeReceiptWithAI(dataUrl);
 
         const newReceipt: Receipt = {
           id: Date.now(),

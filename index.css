@@ -214,3 +214,38 @@
   /* 스크롤/핀치 줌임 현상 방지 */
   touch-action: manipulation;
 }
+
+/* Premium Glassmorphism & 3D ISO Effects */
+.premium-glass-pill {
+  background: rgba(255, 255, 255, 0.4);
+  backdrop-filter: blur(15px);
+  -webkit-backdrop-filter: blur(15px);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  box-shadow:
+    0 8px 32px 0 rgba(31, 38, 135, 0.15),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  border-radius: 9999px;
+  padding: 8px 24px;
+}
+
+.premium-glass-text {
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
+}
+
+.premium-3d-text {
+  text-shadow:
+    1px 1px 0px #bcbcbc,
+    2px 2px 0px #9c9c9c;
+}
+
+/* Glass Tabs */
+.glass-tab-active {
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}

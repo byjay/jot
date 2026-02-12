@@ -55,6 +55,7 @@ export default function HomeGrid({
         { id: 'tax', label: '정산', icon: 'calculate', color: 'text-green-500', bg: 'bg-green-50', action: () => setShowSettlement(true) },
         { id: 'claim', label: '청구', icon: 'receipt_long', color: 'text-blue-500', bg: 'bg-blue-50', action: () => onShowClaims() },
         { id: 'guide', label: '매뉴얼', icon: 'menu_book', color: 'text-indigo-600', bg: 'bg-indigo-50', action: () => setShowUsage(true) },
+        { id: 'apk', label: '앱설치', icon: 'download', color: 'text-purple-600', bg: 'bg-purple-50', action: () => window.location.href = '/install.html' },
     ];
 
     return (
