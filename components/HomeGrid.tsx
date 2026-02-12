@@ -56,7 +56,7 @@ export default function HomeGrid({
         { id: 'claim', label: '청구', icon: 'receipt_long', color: 'text-blue-500', bg: 'bg-blue-50', action: () => onShowClaims() },
         { id: 'guide', label: '매뉴얼', icon: 'menu_book', color: 'text-indigo-600', bg: 'bg-indigo-50', action: () => setShowUsage(true) },
         { id: 'ai', label: '봉구와 대화', icon: 'smart_toy', color: 'text-indigo-600', bg: 'bg-indigo-50', action: () => onStartAI('안녕 봉구야!') },
-        { id: 'apk', label: '앱 설치', icon: 'download', color: 'text-purple-600', bg: 'bg-purple-50', action: () => window.open('https://jot.pages.dev/jot.apk', '_blank') },
+        { id: 'apk', label: '앱 설치', icon: 'download', color: 'text-purple-600', bg: 'bg-purple-50', action: () => alert('📱 APK 다운로드\n\n현재 앱 개발 중입니다.\n완료되는 대로 공지하겠습니다!') },
     ];
 
     return (

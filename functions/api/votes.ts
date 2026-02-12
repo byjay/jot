@@ -125,9 +125,36 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     }
 };
 
-// DELETE: 투표 기록 삭제 (투표 취소)
+// DELETE: 투표 기록 삭제 (투표 취소) 또는 관리자용 투표 전체 삭제
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
     try {
+        const url = new URL(context.request.url);
+        const id = url.searchParams.get("id");
+        const admin = url.searchParams.get("admin");
+
+        // 관리자용: 전체 투표 삭제
+        if (id && admin === "true") {
+            // 관련된 투표 기록 먼저 삭제
+            await context.env.DB.prepare(
+                "DELETE FROM vote_records WHERE voteId = ?"
+            ).bind(id).run();
+
+            // 투표 옵션 삭제
+            await context.env.DB.prepare(
+                "DELETE FROM vote_options WHERE voteId = ?"
+            ).bind(id).run();
+
+            // 투표本身 삭제
+            await context.env.DB.prepare(
+                "DELETE FROM votes WHERE id = ?"
+            ).bind(id).run();
+
+            return new Response(JSON.stringify({ success: true }), {
+                headers: { "Content-Type": "application/json" }
+            });
+        }
+
+        // 일반 사용자: 자신의 투표 취소
         const body = await context.request.json() as any;
         const { voteId, voter } = body;
 

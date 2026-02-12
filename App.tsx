@@ -15,7 +15,24 @@ import ClaimModal from './components/ClaimModal';
 import UsageGuide from './components/UsageGuide';
 import CalendarView from './components/CalendarView';
 
+// Build Version: 2026.02.12.0910
+const BUILD_VERSION = '2026.02.12.0910';
+
 export default function App() {
+  // Version Check & Cache Bust on Mount
+  useEffect(() => {
+    const storedVersion = localStorage.getItem('app_build_version');
+    if (storedVersion !== BUILD_VERSION) {
+      console.log('[App] Version mismatch, clearing cache...');
+      localStorage.setItem('app_build_version', BUILD_VERSION);
+      // Force reload once to ensure fresh assets
+      if (!sessionStorage.getItem('reloaded_once')) {
+        sessionStorage.setItem('reloaded_once', 'true');
+        window.location.reload();
+      }
+    }
+  }, []);
+
   // Navigation State
   const [activeTab, setActiveTab] = useState<'home' | 'ledger' | 'stats' | 'community' | 'admin' | 'all'>('home');
 
@@ -64,7 +81,7 @@ export default function App() {
   const [isTyping, setIsTyping] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [copiedMessageId, setCopiedMessageId] = useState<number | null>(null);
-  const [aiProvider, setAiProvider] = useState<'perplexity' | 'groq'>('perplexity');
+  const [aiProvider, setAiProvider] = useState<'perplexity' | 'groq'>('groq');
 
   // Input Focus Refs
   const chatInputRef = useRef<HTMLInputElement>(null);

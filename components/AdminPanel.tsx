@@ -8,9 +8,16 @@ export default function AdminPanel({ onUpdateData }: Props) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [password, setPassword] = useState('');
   const [excelData, setExcelData] = useState('');
-  const [viewMode, setViewMode] = useState<'upload' | 'logs'>('upload');
+  const [viewMode, setViewMode] = useState<'upload' | 'logs' | 'manage'>('upload');
   const [logs, setLogs] = useState<{ activity: any[], chat: any[] }>({ activity: [], chat: [] });
   const [isLoadingLogs, setIsLoadingLogs] = useState(false);
+
+  // 관리용 데이터 상태
+  const [notices, setNotices] = useState<any[]>([]);
+  const [events, setEvents] = useState<any[]>([]);
+  const [votes, setVotes] = useState<any[]>([]);
+  const [isLoadingManage, setIsLoadingManage] = useState(false);
+  const [activeManageTab, setActiveManageTab] = useState<'notices' | 'events' | 'votes'>('notices');
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,7 +58,93 @@ export default function AdminPanel({ onUpdateData }: Props) {
     if (isAuthenticated && viewMode === 'logs') {
       fetchLogs();
     }
+    if (isAuthenticated && viewMode === 'manage') {
+      fetchManageData();
+    }
   }, [isAuthenticated, viewMode]);
+
+  // 관리용 데이터 불러오기
+  const fetchManageData = async () => {
+    setIsLoadingManage(true);
+    try {
+      // 공지사항 불러오기
+      const noticesRes = await fetch('/api/notices');
+      if (noticesRes.ok) {
+        const noticesData = await noticesRes.json();
+        setNotices(noticesData);
+      }
+
+      // 일정 불러오기
+      const eventsRes = await fetch('/api/events');
+      if (eventsRes.ok) {
+        const eventsData = await eventsRes.json();
+        setEvents(eventsData);
+      }
+
+      // 투표 불러오기
+      const votesRes = await fetch('/api/votes');
+      if (votesRes.ok) {
+        const votesData = await votesRes.json();
+        setVotes(votesData);
+      }
+    } catch (err) {
+      console.error("Failed to fetch manage data:", err);
+      alert("데이터를 불러오는 중 오류가 발생했습니다.");
+    } finally {
+      setIsLoadingManage(false);
+    }
+  };
+
+  // 공지사항 삭제
+  const handleDeleteNotice = async (id: number) => {
+    if (!window.confirm("이 공지사항을 삭제하시겠습니까?")) return;
+    try {
+      const res = await fetch(`/api/notices?id=${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        alert("삭제되었습니다.");
+        fetchManageData();
+      } else {
+        alert("삭제에 실패했습니다.");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("삭제 중 오류가 발생했습니다.");
+    }
+  };
+
+  // 일정 삭제
+  const handleDeleteEvent = async (id: number) => {
+    if (!window.confirm("이 일정을 삭제하시겠습니까?")) return;
+    try {
+      const res = await fetch(`/api/events?id=${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        alert("삭제되었습니다.");
+        fetchManageData();
+      } else {
+        alert("삭제에 실패했습니다.");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("삭제 중 오류가 발생했습니다.");
+    }
+  };
+
+  // 투표 삭제
+  const handleDeleteVote = async (id: number) => {
+    if (!window.confirm("이 투표를 삭제하시겠습니까?\n(관련된 모든 투표 기록도 함께 삭제됩니다)")) return;
+    try {
+      const res = await fetch(`/api/votes?id=${id}&admin=true`, { method: 'DELETE' });
+      if (res.ok) {
+        alert("삭제되었습니다.");
+        fetchManageData();
+      } else {
+        alert("삭제에 실패했습니다.");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("삭제 중 오류가 발생했습니다.");
+    }
+  };
 
   const handleSubmitData = () => {
     if (!excelData.trim()) return;
@@ -111,6 +204,12 @@ export default function AdminPanel({ onUpdateData }: Props) {
             >
               기록 확인 (Log)
             </button>
+            <button
+              onClick={() => setViewMode('manage')}
+              className={`px-3 py-1 rounded-full text-[10px] font-bold transition-all ${viewMode === 'manage' ? 'bg-gray-900 text-white' : 'bg-white text-gray-400 border border-gray-100'}`}
+            >
+              데이터 관리
+            </button>
           </div>
         </div>
         <button onClick={() => setIsAuthenticated(false)} className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-sm border border-gray-100">
@@ -135,7 +234,7 @@ export default function AdminPanel({ onUpdateData }: Props) {
             데이터 처리 및 저장
           </button>
         </div>
-      ) : (
+      ) : viewMode === 'logs' ? (
         <div className="flex-1 flex flex-col gap-4 overflow-hidden">
           <div className="flex-1 bg-white rounded-3xl p-4 shadow-sm border border-gray-100 overflow-y-auto no-scrollbar">
             <h3 className="text-xs font-black text-gray-400 mb-4 uppercase tracking-widest flex items-center gap-1">
@@ -179,6 +278,140 @@ export default function AdminPanel({ onUpdateData }: Props) {
               )}
             </div>
           </div>
+        </div>
+      ) : (
+        // 데이터 관리 화면
+        <div className="flex-1 flex flex-col gap-4">
+          {/* 탭 선택 */}
+          <div className="flex gap-2">
+            <button
+              onClick={() => setActiveManageTab('notices')}
+              className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all ${activeManageTab === 'notices' ? 'bg-blue-600 text-white' : 'bg-white text-gray-500 border border-gray-200'}`}
+            >
+              공지사항 ({notices.length})
+            </button>
+            <button
+              onClick={() => setActiveManageTab('events')}
+              className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all ${activeManageTab === 'events' ? 'bg-green-600 text-white' : 'bg-white text-gray-500 border border-gray-200'}`}
+            >
+              일정 ({events.length})
+            </button>
+            <button
+              onClick={() => setActiveManageTab('votes')}
+              className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all ${activeManageTab === 'votes' ? 'bg-purple-600 text-white' : 'bg-white text-gray-500 border border-gray-200'}`}
+            >
+              투표 ({votes.length})
+            </button>
+          </div>
+
+          {/* 공지사항 관리 */}
+          {activeManageTab === 'notices' && (
+            <div className="bg-white rounded-3xl p-4 shadow-sm border border-gray-100 flex-1 overflow-y-auto no-scrollbar">
+              <h3 className="text-xs font-black text-blue-600 mb-4 uppercase tracking-widest flex items-center gap-1">
+                <span className="material-icons-round text-sm">campaign</span> 공지사항 관리
+              </h3>
+              <div className="space-y-2">
+                {isLoadingManage ? (
+                  <p className="text-center py-10 text-gray-300 text-xs">불러오는 중...</p>
+                ) : notices.length === 0 ? (
+                  <p className="text-center py-10 text-gray-300 text-xs">공지사항이 없습니다.</p>
+                ) : (
+                  notices.map(n => (
+                    <div key={n.id} className="flex justify-between items-start p-3 bg-gray-50 rounded-xl">
+                      <div className="flex-1 min-w-0 pr-2">
+                        <p className="text-xs font-bold text-gray-800 leading-relaxed">{n.content}</p>
+                        <p className="text-[10px] text-gray-400 mt-1">{n.user} · {n.date}</p>
+                      </div>
+                      <button
+                        onClick={() => handleDeleteNotice(n.id)}
+                        className="p-2 bg-red-100 text-red-500 rounded-lg hover:bg-red-200 transition-colors shrink-0"
+                        title="삭제"
+                      >
+                        <span className="material-icons-round text-sm">delete</span>
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 일정 관리 */}
+          {activeManageTab === 'events' && (
+            <div className="bg-white rounded-3xl p-4 shadow-sm border border-gray-100 flex-1 overflow-y-auto no-scrollbar">
+              <h3 className="text-xs font-black text-green-600 mb-4 uppercase tracking-widest flex items-center gap-1">
+                <span className="material-icons-round text-sm">event</span> 일정 관리
+              </h3>
+              <div className="space-y-2">
+                {isLoadingManage ? (
+                  <p className="text-center py-10 text-gray-300 text-xs">불러오는 중...</p>
+                ) : events.length === 0 ? (
+                  <p className="text-center py-10 text-gray-300 text-xs">등록된 일정이 없습니다.</p>
+                ) : (
+                  events.map(e => (
+                    <div key={e.id} className="flex justify-between items-center p-3 bg-gray-50 rounded-xl">
+                      <div className="flex-1 min-w-0 pr-2">
+                        <p className="text-xs font-bold text-gray-800">{e.title}</p>
+                        <p className="text-[10px] text-gray-400 mt-1">{e.user} · {e.date}</p>
+                      </div>
+                      <button
+                        onClick={() => handleDeleteEvent(e.id)}
+                        className="p-2 bg-red-100 text-red-500 rounded-lg hover:bg-red-200 transition-colors shrink-0"
+                        title="삭제"
+                      >
+                        <span className="material-icons-round text-sm">delete</span>
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 투표 관리 */}
+          {activeManageTab === 'votes' && (
+            <div className="bg-white rounded-3xl p-4 shadow-sm border border-gray-100 flex-1 overflow-y-auto no-scrollbar">
+              <h3 className="text-xs font-black text-purple-600 mb-4 uppercase tracking-widest flex items-center gap-1">
+                <span className="material-icons-round text-sm">how_to_vote</span> 투표 관리
+              </h3>
+              <div className="space-y-2">
+                {isLoadingManage ? (
+                  <p className="text-center py-10 text-gray-300 text-xs">불러오는 중...</p>
+                ) : votes.length === 0 ? (
+                  <p className="text-center py-10 text-gray-300 text-xs">진행중인 투표가 없습니다.</p>
+                ) : (
+                  votes.map(v => (
+                    <div key={v.id} className="flex justify-between items-center p-3 bg-gray-50 rounded-xl">
+                      <div className="flex-1 min-w-0 pr-2">
+                        <p className="text-xs font-bold text-gray-800">{v.title}</p>
+                        <p className="text-[10px] text-gray-400 mt-1">
+                          {v.createdBy} · {v.options?.length || 0}개 옵션
+                          {v.isMeetingVote && <span className="ml-2 text-orange-500">📍 모임투표</span>}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => handleDeleteVote(v.id)}
+                        className="p-2 bg-red-100 text-red-500 rounded-lg hover:bg-red-200 transition-colors shrink-0"
+                        title="삭제"
+                      >
+                        <span className="material-icons-round text-sm">delete</span>
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 새로고침 버튼 */}
+          <button
+            onClick={fetchManageData}
+            disabled={isLoadingManage}
+            className="w-full py-3 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            <span className="material-icons-round text-sm">refresh</span>
+            새로고침
+          </button>
         </div>
       )}
     </div>
