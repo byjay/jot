@@ -64,7 +64,7 @@ export default function App() {
   const [isTyping, setIsTyping] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [copiedMessageId, setCopiedMessageId] = useState<number | null>(null);
-  const [aiProvider, setAiProvider] = useState<'gemini' | 'perplexity'>('perplexity');
+  const [aiProvider, setAiProvider] = useState<'gemini' | 'perplexity'>('gemini');
 
   // Claim State
   const [showClaimModal, setShowClaimModal] = useState(false);
@@ -533,38 +533,48 @@ export default function App() {
       };
       setChatMessages(prev => [...prev, initialAiMsg]);
 
-      let fullAnswer = "";
       // Filter out initial greeting (Assistant) if it's the first message, to ensure History starts with User
       const validHistory = chatMessages.filter((msg, index) => !(index === 0 && msg.role === 'assistant'));
-      const stream = streamChatResponse(validHistory, text.trim(), aiProvider, summaryContext);
 
-      for await (const chunk of stream) {
-        fullAnswer += chunk;
-        setChatMessages(prev => prev.map(msg =>
-          msg.id === aiMsgId ? { ...msg, content: fullAnswer } : msg
-        ));
-      }
+      let currentProvider = aiProvider;
+      let stream;
 
       try {
-        const potentialJson = fullAnswer.match(/\{[\s\S]*\}/)?.[0];
-        if (potentialJson) {
-          const parsed = JSON.parse(potentialJson);
-          if (parsed.isTransaction) {
-            setSuggestedTx(parsed);
-          }
+        stream = streamChatResponse(validHistory, text.trim(), currentProvider, summaryContext);
+
+        let fullAnswer = "";
+        for await (const chunk of stream) {
+          fullAnswer += chunk;
+          setChatMessages(prev => prev.map(msg =>
+            msg.id === aiMsgId ? { ...msg, content: fullAnswer } : msg
+          ));
         }
-      } catch (e) { }
 
-      localStorage.setItem('chatHistory', JSON.stringify([...updatedMessages, {
-        id: aiMsgId,
-        role: 'assistant',
-        content: fullAnswer,
-        timestamp: new Date().toLocaleTimeString()
-      }]));
+        finishResponse(fullAnswer, aiMsgId, updatedMessages);
+      } catch (err: any) {
+        // Fallback Logic: If Perplexity fails, try Groq
+        if (currentProvider === 'perplexity') {
+          console.warn("Perplexity failed, falling back to Groq Llama 3.3...", err);
+          setChatMessages(prev => prev.map(msg =>
+            msg.id === aiMsgId ? { ...msg, content: "⚠️ Perplexity 소진으로 '라마(Groq)' 엔진으로 전환합니데이... 잠시만 기달리소!" } : msg
+          ));
 
-      // Detect admin auth required
-      if (fullAnswer.includes('[ADMIN_AUTH_REQUIRED]')) {
-        setShowAdminAuth(true);
+          try {
+            const fallbackStream = streamChatResponse(validHistory, text.trim(), 'groq', summaryContext);
+            let fallbackAnswer = "";
+            for await (const chunk of fallbackStream) {
+              fallbackAnswer += chunk;
+              setChatMessages(prev => prev.map(msg =>
+                msg.id === aiMsgId ? { ...msg, content: fallbackAnswer } : msg
+              ));
+            }
+            finishResponse(fallbackAnswer, aiMsgId, updatedMessages);
+          } catch (fallbackErr: any) {
+            handleChatError(fallbackErr, aiMsgId);
+          }
+        } else {
+          handleChatError(err, aiMsgId);
+        }
       }
 
     } catch (err: any) {
@@ -573,6 +583,36 @@ export default function App() {
     } finally {
       setIsTyping(false);
     }
+  };
+
+  const finishResponse = (fullAnswer: string, aiMsgId: number, updatedMessages: ChatMessage[]) => {
+    try {
+      const potentialJson = fullAnswer.match(/\{[\s\S]*\}/)?.[0];
+      if (potentialJson) {
+        const parsed = JSON.parse(potentialJson);
+        if (parsed.isTransaction) {
+          setSuggestedTx(parsed);
+        }
+      }
+    } catch (e) { }
+
+    localStorage.setItem('chatHistory', JSON.stringify([...updatedMessages, {
+      id: aiMsgId,
+      role: 'assistant',
+      content: fullAnswer,
+      timestamp: new Date().toLocaleTimeString()
+    }]));
+
+    if (fullAnswer.includes('[ADMIN_AUTH_REQUIRED]')) {
+      setShowAdminAuth(true);
+    }
+  };
+
+  const handleChatError = (err: any, aiMsgId: number) => {
+    console.error(err);
+    setChatMessages(prev => prev.map(msg =>
+      msg.id === aiMsgId ? { ...msg, content: `에러가 발생했심더: ${err.message}\n관리자한테 함 물어보이소.` } : msg
+    ));
   };
 
   const handleQuickPrompt = (prompt: string) => {
@@ -867,13 +907,13 @@ export default function App() {
                       onClick={() => setAiProvider('gemini')}
                       className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all ${aiProvider === 'gemini' ? 'bg-white text-blue-600 shadow-sm' : 'text-white/70 hover:text-white'}`}
                     >
-                      Gemini
+                      BONG-AI (G)
                     </button>
                     <button
                       onClick={() => setAiProvider('perplexity')}
                       className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all ${aiProvider === 'perplexity' ? 'bg-white text-purple-600 shadow-sm' : 'text-white/70 hover:text-white'}`}
                     >
-                      Bong-Ai
+                      BONG-AI (P)
                     </button>
                   </div>
                 </div>
