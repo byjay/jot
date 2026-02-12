@@ -8,7 +8,7 @@ const KST_OFFSET = 9 * 60 * 60 * 1000;
 export async function* streamChatResponse(
     history: any[],
     text: string,
-    provider: 'perplexity' | 'groq' = 'perplexity',
+    provider: 'perplexity' | 'groq' = 'groq',
     context: string = "",
     userName: string = 'Unknown'
 ) {
