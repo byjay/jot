@@ -125,6 +125,22 @@ export default function VoteComponent({
         }
     };
 
+    // 투표 삭제
+    const handleDeleteVote = async () => {
+        if (!confirm('정말 이 투표를 삭제하시겠습니까?')) return;
+
+        try {
+            await fetch(`/api/votes?id=${voteId}`, {
+                method: 'DELETE'
+            });
+            alert('투표가 삭제되었습니다.');
+            onClose();
+        } catch (e) {
+            console.error('Delete vote error:', e);
+            alert('삭제 중 오류가 발생했습니다.');
+        }
+    };
+
     // 투표 종료 및 모임 등록
     const handleFinalizeVote = async () => {
         if (!winner || !isMeetingVote) return;
@@ -352,13 +368,21 @@ export default function VoteComponent({
                     )}
 
                     {/* 관리자용: 투표 종료 버튼 */}
-                    {hasVoted && isMeetingVote && createdBy === loginName && (
-                        <button
-                            onClick={handleFinalizeVote}
-                            className="w-full py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white font-bold rounded-xl active:scale-95 transition-all text-sm shadow-lg"
-                        >
-                            투표 종료 & 모임 등록
-                        </button>
+                    {hasVoted && isMeetingVote && (createdBy === loginName || loginName === '김봉정') && (
+                        <>
+                            <button
+                                onClick={handleFinalizeVote}
+                                className="w-full py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white font-bold rounded-xl active:scale-95 transition-all text-sm shadow-lg"
+                            >
+                                투표 종료 & 모임 등록
+                            </button>
+                            <button
+                                onClick={handleDeleteVote}
+                                className="w-full py-3 bg-red-500 text-white font-bold rounded-xl active:scale-95 transition-all text-sm shadow-lg"
+                            >
+                                투표 삭제
+                            </button>
+                        </>
                     )}
                 </div>
 
