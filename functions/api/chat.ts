@@ -1,4 +1,5 @@
 interface Env {
+    DB: D1Database;
     VITE_API_KEY: string;
     VITE_PERPLEXITY_API_KEY?: string;
     VITE_GROQ_API_KEY?: string;
@@ -10,7 +11,7 @@ interface Env {
  * Shared SSE streaming handler for OpenAI-compatible APIs (Perplexity, Groq)
  * Extracts text from choices[0].delta.content in SSE chunks
  */
-async function streamOpenAIResponse(response: Response): Promise<Response> {
+async function streamOpenAIResponse(response: Response, logContext?: { db: D1Database, user: string, provider: string }): Promise<Response> {
     const { readable, writable } = new TransformStream();
     const writer = writable.getWriter();
     const reader = response.body?.getReader();
@@ -19,6 +20,7 @@ async function streamOpenAIResponse(response: Response): Promise<Response> {
 
     (async () => {
         let buffer = "";
+        let fullContent = "";
         if (reader) {
             while (true) {
                 const { done, value } = await reader.read();
@@ -33,14 +35,37 @@ async function streamOpenAIResponse(response: Response): Promise<Response> {
                         try {
                             const json = JSON.parse(dataStr);
                             const text = json.choices[0]?.delta?.content;
-                            if (text) await writer.write(encoder.encode(text));
-                        } catch (e) {
-                            // Silently ignore parsing errors for individual chunks
-                        }
+                            if (text) {
+                                fullContent += text;
+                                await writer.write(encoder.encode(text));
+                                // Log each chunk if logContext is provided
+                                if (logContext && logContext.db) {
+                                    try {
+                                        await logContext.db.prepare(
+                                            "INSERT INTO chat_logs (user, role, content, provider, timestamp) VALUES (?, ?, ?, ?, ?)"
+                                        ).bind(logContext.user, 'assistant_chunk', text, logContext.provider, Date.now()).run();
+                                    } catch (e) {
+                                        console.error("Failed to log assistant chunk:", e);
+                                    }
+                                }
+                            }
+                        } catch (e) { }
                     }
                 }
             }
         }
+
+        // Log assistant message after stream ends
+        if (logContext && logContext.db && fullContent) {
+            try {
+                await logContext.db.prepare(
+                    "INSERT INTO chat_logs (user, role, content, provider, timestamp) VALUES (?, ?, ?, ?, ?)"
+                ).bind(logContext.user, 'assistant', fullContent, logContext.provider, Date.now()).run();
+            } catch (e) {
+                console.error("Failed to log assistant response:", e);
+            }
+        }
+
         await writer.close();
     })();
     return new Response(readable, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
@@ -62,6 +87,14 @@ export const onRequestPost = async (context: any) => {
 
     if (!prompt) {
         return new Response(JSON.stringify({ error: "Prompt is required" }), { status: 400 });
+    }
+
+    // Capture user message for logging
+    const userMsg = { user: body.userName || 'Unknown', role: 'user', content: prompt, provider, timestamp: Date.now() };
+    if (env.DB) {
+        context.waitUntil(env.DB.prepare(
+            "INSERT INTO chat_logs (user, role, content, provider, timestamp) VALUES (?, ?, ?, ?, ?)"
+        ).bind(userMsg.user, userMsg.role, userMsg.content, userMsg.provider, userMsg.timestamp).run());
     }
 
     // --- Provider: Perplexity (Primary) ---
@@ -103,7 +136,7 @@ export const onRequestPost = async (context: any) => {
         }
 
         if (stream) {
-            return streamOpenAIResponse(response);
+            return streamOpenAIResponse(response, { db: env.DB, user: userMsg.user, provider });
         }
 
         const data = await response.json();
@@ -142,7 +175,7 @@ export const onRequestPost = async (context: any) => {
         }
 
         if (stream) {
-            return streamOpenAIResponse(response);
+            return streamOpenAIResponse(response, { db: env.DB, user: userMsg.user, provider });
         }
 
         const data = await response.json();

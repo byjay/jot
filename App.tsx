@@ -98,6 +98,30 @@ export default function App() {
 
   // HomeGrid Modal State (Lifted for Back Button Handling)
   const [showCalendar, setShowCalendar] = useState(false);
+
+  // Logging Helper
+  const logActivity = async (action: string, metadata?: any) => {
+    try {
+      await fetch('/api/logs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user: loginName || 'Guest',
+          action,
+          metadata: { ...metadata, tab: activeTab, timestamp: new Date().toISOString() }
+        })
+      });
+    } catch (e) {
+      console.error("Logging failed:", e);
+    }
+  };
+
+  // Sync Log with Tab Change
+  useEffect(() => {
+    if (isLoggedIn) {
+      logActivity('TAB_CHANGE', { to: activeTab });
+    }
+  }, [activeTab, isLoggedIn]);
   const [showSettlement, setShowSettlement] = useState(false);
   const [showUsage, setShowUsage] = useState(false);
 
@@ -556,7 +580,7 @@ export default function App() {
       let stream;
 
       try {
-        stream = streamChatResponse(validHistory, text.trim(), currentProvider, summaryContext);
+        stream = streamChatResponse(validHistory, text.trim(), currentProvider, summaryContext, loginName || 'Guest');
 
         let fullAnswer = "";
         for await (const chunk of stream) {
@@ -576,7 +600,7 @@ export default function App() {
           ));
 
           try {
-            const fallbackStream = streamChatResponse(validHistory, text.trim(), 'groq', summaryContext);
+            const fallbackStream = streamChatResponse(validHistory, text.trim(), 'groq', summaryContext, loginName || 'Guest');
             let fallbackAnswer = "";
             for await (const chunk of fallbackStream) {
               fallbackAnswer += chunk;
