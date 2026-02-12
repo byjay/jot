@@ -1,4 +1,4 @@
-// Build Version: 2026.02.12.0910
+// Build Version: 2026.02.13.0412
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { INITIAL_DATA } from './constants';
 import { Transaction, Notice, Receipt, ChatMessage, Event } from './types';
@@ -15,8 +15,8 @@ import ClaimModal from './components/ClaimModal';
 import UsageGuide from './components/UsageGuide';
 import CalendarView from './components/CalendarView';
 
-// Build Version: 2026.02.12.0910
-const BUILD_VERSION = '2026.02.12.0910';
+// Build Version: 2026.02.13.0820
+const BUILD_VERSION = '2026.02.13.0820';
 
 export default function App() {
   // Version Check & Cache Bust on Mount
@@ -435,14 +435,22 @@ export default function App() {
   // Reset chat when opening (User Request: Reset every time)
   useEffect(() => {
     if (showChat) {
-      const displayName = loginName && loginName.length >= 2
+      const nicknameMap: Record<string, string> = {
+        '배정길': '배사장',
+        '김봉철': '처리',
+        '이한욱': '하누기',
+        '이해경': '루매루매',
+        '황상호': '말이네말'
+      };
+
+      const displayName = nicknameMap[loginName] || (loginName && loginName.length >= 2
         ? (loginName.length > 2 ? loginName.slice(1) + '이' : loginName)
-        : loginName || '친구';
+        : loginName || '친구');
 
       setChatMessages([{
         id: Date.now(),
         role: 'assistant',
-        content: `${displayName} 왔나?\n좋계총무 봉정 아바타 봉구다\n뭐가 궁금하노?`,
+        content: `${displayName} 왔나?\n좋계총무 봉정 아바타 봉구다`,
         timestamp: new Date().toLocaleTimeString()
       }]);
       localStorage.removeItem('chatHistory');
@@ -698,10 +706,15 @@ export default function App() {
 
         {/* Global Header (SOL Style: Centered Title) */}
         <header className="h-14 bg-white/80 backdrop-blur-md sticky top-0 z-40 flex items-center justify-center shrink-0 border-b border-gray-100/50">
-          <div className="absolute left-4 flex items-center gap-2">
-            <div onClick={() => setActiveTab('home')} className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 font-bold text-xs ring-2 ring-white shadow-sm cursor-pointer hover:bg-blue-100 transition-colors">
-              <span className="material-icons-round text-lg">home</span>
-            </div>
+          <div className="absolute left-4 flex items-center gap-1">
+            {/* Logo - 클릭 시 홈으로 이동 */}
+            <button
+              onClick={() => setActiveTab('home')}
+              className="h-8 w-auto transition-transform active:scale-95"
+              title="홈으로"
+            >
+              <img src="/logo.png" alt="사이좋계" className="h-full w-auto object-contain" />
+            </button>
           </div>
 
           <div className="flex items-center gap-3 premium-glass-pill py-1.5 px-4 shadow-lg shadow-indigo-100/50">
@@ -722,16 +735,6 @@ export default function App() {
           </div>
 
           <div className="absolute right-4 flex items-center gap-1">
-            <button
-              onClick={() => setShowChat(true)}
-              className="p-1.5 rounded-xl hover:bg-gray-100 transition-all active:scale-95 group flex items-center gap-1.5 border border-transparent hover:border-gray-200"
-              title="봉구와 대화하기"
-            >
-              <div className="w-7 h-7 rounded-full bg-indigo-50 flex items-center justify-center overflow-hidden border border-indigo-100">
-                <img src="/dad_dancing.png" alt="봉구" className="w-full h-full object-cover" />
-              </div>
-              <span className="text-[10px] font-bold text-indigo-600 pr-1 group-hover:block hidden animate-fade-in">봉구야</span>
-            </button>
             <button onClick={() => setShowNotification(true)} className="p-2 relative rounded-full hover:bg-gray-100 transition-colors">
               <span className="material-icons-round text-gray-700 text-xl">notifications</span>
               {notificationData.unpaid && <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white"></span>}

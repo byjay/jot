@@ -65,7 +65,7 @@ export default function HomeGrid({
             <div>
                 <div className="flex justify-between items-end mb-4 px-1">
                     <h2 className="text-lg font-extrabold text-gray-800">자주 쓰는 메뉴</h2>
-                    <span className="text-[10px] text-gray-400 font-medium">최종입금내역업데이트기준일: 26.02.05</span>
+                    <span className="text-[10px] text-gray-400 font-medium">최종입금내역업데이트기준일: 26.02.13</span>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                     {mainItems.map((item) => (
