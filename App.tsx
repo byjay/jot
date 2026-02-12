@@ -596,7 +596,7 @@ export default function App() {
         if (currentProvider === 'perplexity') {
           console.warn("Perplexity failed, falling back to Groq...", err);
           setChatMessages(prev => prev.map(msg =>
-            msg.id === aiMsgId ? { ...msg, content: "⚠️ 퍼플렉시티 서버가 바쁘네요... '라마(Groq)' 엔진으로 전환합니데이! 잠시만예." } : msg
+            msg.id === aiMsgId ? { ...msg, content: "⚠️ 아이구~ 퍼플렉시티 서버가 좀 바쁜가 본데이! Groq 라마 엔진으로 바로 전환하겠수다! 잠시만 기다려바예~" } : msg
           ));
 
           try {
