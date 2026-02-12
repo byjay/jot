@@ -218,8 +218,8 @@
 /* Premium Glassmorphism & 3D ISO Effects */
 .premium-glass-pill {
   background: rgba(255, 255, 255, 0.4);
-  backdrop-filter: blur(15px);
   -webkit-backdrop-filter: blur(15px);
+  backdrop-filter: blur(15px);
   border: 1px solid rgba(255, 255, 255, 0.4);
   box-shadow:
     0 8px 32px 0 rgba(31, 38, 135, 0.15),
@@ -233,6 +233,7 @@
   letter-spacing: -0.05em;
   background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
 }

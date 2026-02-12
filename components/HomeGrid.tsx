@@ -55,7 +55,8 @@ export default function HomeGrid({
         { id: 'tax', label: '정산', icon: 'calculate', color: 'text-green-500', bg: 'bg-green-50', action: () => setShowSettlement(true) },
         { id: 'claim', label: '청구', icon: 'receipt_long', color: 'text-blue-500', bg: 'bg-blue-50', action: () => onShowClaims() },
         { id: 'guide', label: '매뉴얼', icon: 'menu_book', color: 'text-indigo-600', bg: 'bg-indigo-50', action: () => setShowUsage(true) },
-        { id: 'apk', label: '앱설치', icon: 'download', color: 'text-purple-600', bg: 'bg-purple-50', action: () => window.location.href = '/install.html' },
+        { id: 'ai', label: '봉구와 대화', icon: 'smart_toy', color: 'text-indigo-600', bg: 'bg-indigo-50', action: () => onStartAI('안녕 봉구야!') },
+        { id: 'apk', label: '앱 설치', icon: 'download', color: 'text-purple-600', bg: 'bg-purple-50', action: () => window.open('https://jot.pages.dev/jot.apk', '_blank') },
     ];
 
     return (
@@ -64,7 +65,7 @@ export default function HomeGrid({
             <div>
                 <div className="flex justify-between items-end mb-4 px-1">
                     <h2 className="text-lg font-extrabold text-gray-800">자주 쓰는 메뉴</h2>
-                    <span className="text-[10px] text-gray-400 font-medium">Build: {typeof __BUILD_TIMESTAMP__ !== 'undefined' ? __BUILD_TIMESTAMP__ : 'dev'}</span>
+                    <span className="text-[10px] text-gray-400 font-medium">최종입금내역업데이트기준일: 26.02.05</span>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                     {mainItems.map((item) => (

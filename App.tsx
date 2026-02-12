@@ -66,6 +66,22 @@ export default function App() {
   const [copiedMessageId, setCopiedMessageId] = useState<number | null>(null);
   const [aiProvider, setAiProvider] = useState<'perplexity' | 'groq'>('perplexity');
 
+  // Input Focus Refs
+  const chatInputRef = useRef<HTMLInputElement>(null);
+
+  // Auto-focus logic for chat
+  useEffect(() => {
+    if (showChat) {
+      setTimeout(() => chatInputRef.current?.focus(), 100);
+    }
+  }, [showChat]);
+
+  useEffect(() => {
+    if (!isTyping && showChat) {
+      chatInputRef.current?.focus();
+    }
+  }, [isTyping, showChat]);
+
   // Claim State
   const [showClaimModal, setShowClaimModal] = useState(false);
 
@@ -647,13 +663,22 @@ export default function App() {
             </div>
           </div>
 
-          <h1 className="text-md font-extrabold text-gray-900 tracking-tight">
-            {activeTab === 'home' ? '사이좋계장부' :
-              activeTab === 'ledger' ? '장부 내역' :
-                activeTab === 'stats' ? '자산 분석' :
-                  activeTab === 'community' ? '공지/영수증 등록' :
-                    activeTab === 'admin' ? '관리자 모드' : '전체 메뉴'}
-          </h1>
+          <div className="flex items-center gap-3 premium-glass-pill py-1.5 px-4 shadow-lg shadow-indigo-100/50">
+            <span className="material-icons-round text-indigo-600 text-lg premium-3d-text">
+              {activeTab === 'home' ? 'home' :
+                activeTab === 'ledger' ? 'account_balance_wallet' :
+                  activeTab === 'stats' ? 'pie_chart' :
+                    activeTab === 'community' ? 'forum' :
+                      activeTab === 'admin' ? 'settings' : 'apps'}
+            </span>
+            <h1 className="text-sm font-black text-gray-900 tracking-tighter premium-glass-text">
+              {activeTab === 'home' ? '사이좋계' :
+                activeTab === 'ledger' ? '장부내역' :
+                  activeTab === 'stats' ? '자산분석' :
+                    activeTab === 'community' ? '공지/영수증' :
+                      activeTab === 'admin' ? '관리자' : '전체메뉴'}
+            </h1>
+          </div>
 
           <div className="absolute right-4 flex items-center gap-1">
             <button
@@ -910,10 +935,10 @@ export default function App() {
                       BONG-AI (P)
                     </button>
                     <button
-                      onClick={() => setAiProvider('perplexity')}
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all ${aiProvider === 'perplexity' ? 'bg-white text-purple-600 shadow-sm' : 'text-white/70 hover:text-white'}`}
+                      onClick={() => setAiProvider('groq')}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all ${aiProvider === 'groq' ? 'bg-white text-purple-600 shadow-sm' : 'text-white/70 hover:text-white'}`}
                     >
-                      BONG-AI (P)
+                      BONG-AI (G)
                     </button>
                   </div>
                 </div>
@@ -1001,6 +1026,7 @@ export default function App() {
 
               <div className="p-4 bg-white border-t border-gray-100 flex gap-2 items-center shrink-0">
                 <input
+                  ref={chatInputRef}
                   type="text"
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
