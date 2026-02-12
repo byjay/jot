@@ -81,7 +81,7 @@ export const onRequestPost = async (context: any) => {
         return new Response(JSON.stringify({ error: "Invalid JSON body" }), { status: 400 });
     }
 
-    const { prompt, systemPrompt, history = [], provider = 'groq', stream = true } = body;
+    const { prompt, systemPrompt, history = [], provider = 'perplexity', stream = true } = body;
     const apiKeyPplx = env.VITE_PERPLEXITY_API_KEY || env.PERPLEXITY_API_KEY;
     const apiKeyGroq = env.VITE_GROQ_API_KEY || env.GROQ_API_KEY;
 

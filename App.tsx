@@ -64,7 +64,7 @@ export default function App() {
   const [isTyping, setIsTyping] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [copiedMessageId, setCopiedMessageId] = useState<number | null>(null);
-  const [aiProvider, setAiProvider] = useState<'perplexity' | 'groq'>('groq');
+  const [aiProvider, setAiProvider] = useState<'perplexity' | 'groq'>('perplexity');
 
   // Input Focus Refs
   const chatInputRef = useRef<HTMLInputElement>(null);
@@ -592,15 +592,15 @@ export default function App() {
 
         finishResponse(fullAnswer, aiMsgId, updatedMessages);
       } catch (err: any) {
-        // Fallback Logic: If Groq fails, try Perplexity
-        if (currentProvider === 'groq') {
-          console.warn("Groq failed, falling back to Perplexity...", err);
+        // Fallback Logic: If Perplexity fails, try Groq
+        if (currentProvider === 'perplexity') {
+          console.warn("Perplexity failed, falling back to Groq...", err);
           setChatMessages(prev => prev.map(msg =>
-            msg.id === aiMsgId ? { ...msg, content: "⚠️ 라마(Groq) 서버가 바쁘네요... '퍼플렉시티' 엔진으로 전환합니데이! 잠시만예." } : msg
+            msg.id === aiMsgId ? { ...msg, content: "⚠️ 퍼플렉시티 서버가 바쁘네요... '라마(Groq)' 엔진으로 전환합니데이! 잠시만예." } : msg
           ));
 
           try {
-            const fallbackStream = streamChatResponse(validHistory, text.trim(), 'perplexity', summaryContext, loginName || 'Guest');
+            const fallbackStream = streamChatResponse(validHistory, text.trim(), 'groq', summaryContext, loginName || 'Guest');
             let fallbackAnswer = "";
             for await (const chunk of fallbackStream) {
               fallbackAnswer += chunk;
