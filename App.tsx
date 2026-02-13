@@ -15,8 +15,8 @@ import ClaimModal from './components/ClaimModal';
 import UsageGuide from './components/UsageGuide';
 import CalendarView from './components/CalendarView';
 
-// Build Version: 2026.02.13.0820
-const BUILD_VERSION = '2026.02.13.0820';
+// Build Version: 2026.02.13.1050
+const BUILD_VERSION = '2026.02.13.1050';
 
 export default function App() {
   // Version Check & Cache Bust on Mount
@@ -248,6 +248,48 @@ export default function App() {
   useEffect(() => {
     fetchNotices();
   }, []);
+
+  // Delete notice handler
+  const handleDeleteNotice = async (id: number) => {
+    if (!adminPassword && !showAdminAuth) {
+      setShowAdminAuth(true);
+      return;
+    }
+
+    if (window.confirm('이 게시물을 삭제하시겠습니까?')) {
+      try {
+        const response = await fetch(`/api/notices?id=${id}`, {
+          method: 'DELETE'
+        });
+        if (response.ok) {
+          fetchNotices();
+        }
+      } catch (err) {
+        console.error('Failed to delete notice:', err);
+      }
+    }
+  };
+
+  // Delete vote handler
+  const handleDeleteVote = async (id: number) => {
+    if (!adminPassword && !showAdminAuth) {
+      setShowAdminAuth(true);
+      return;
+    }
+
+    if (window.confirm('이 투표를 삭제하시겠습니까?')) {
+      try {
+        const response = await fetch(`/api/votes?id=${id}&admin=true`, {
+          method: 'DELETE'
+        });
+        if (response.ok) {
+          window.location.reload();
+        }
+      } catch (err) {
+        console.error('Failed to delete vote:', err);
+      }
+    }
+  };
 
   // Simple Markdown Renderer
   const renderMarkdown = (text: string) => {
@@ -931,9 +973,27 @@ export default function App() {
                         <p className="text-gray-800 text-sm leading-relaxed whitespace-pre-wrap font-medium">
                           {notice.content}
                         </p>
-                        <div className="flex justify-between items-center mt-3 pt-2 border-t border-gray-50">
-                          <span className="text-[10px] font-bold text-gray-400">{notice.user}</span>
-                          <span className="text-[10px] text-gray-400">{notice.date}</span>
+                        <div className="flex justify-between items-start mt-3 pt-2 border-t border-gray-50">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-bold text-gray-400">{notice.user}</span>
+                            <span className="text-[10px] text-gray-400">
+                              {new Date(notice.timestamp).toLocaleString('ko-KR', {
+                                month: 'numeric',
+                                day: 'numeric',
+                                hour: 'numeric',
+                                minute: 'numeric'
+                              })}
+                            </span>
+                          </div>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); handleDeleteNotice(notice.id); }}
+                            className="p-1 text-gray-300 hover:text-red-500 transition-colors"
+                            title="삭제"
+                          >
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                          </button>
                         </div>
                       </div>
                     ))}
@@ -1267,8 +1327,8 @@ export default function App() {
               >
                 <div className="relative p-1 transition-all duration-300 flex items-center justify-center">
                   {item.image ? (
-                    <img 
-                      src={item.image} 
+                    <img
+                      src={item.image}
                       alt={item.label}
                       className={`w-[26px] h-[26px] object-contain ${activeTab === item.id ? '-translate-y-0.5 scale-110' : 'translate-y-0'} transition-all duration-300`}
                     />

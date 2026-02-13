@@ -22,6 +22,7 @@ export interface Notice {
   user: string;
   content: string;
   date: string;
+  timestamp: number;
   type?: 'general' | 'meeting';
   meetingDate?: string;
   meetingTime?: string;

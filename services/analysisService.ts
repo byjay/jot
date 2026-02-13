@@ -377,8 +377,8 @@ export const getPaymentSummaryForAI = (transactions: Transaction[], currentMembe
     if (!dateA || !dateB) return 0;
     // Descending: newer dates first
     return dateB.year - dateA.year ||
-           dateB.month - dateA.month ||
-           dateB.day - dateA.day;
+      dateB.month - dateA.month ||
+      dateB.day - dateA.day;
   });
   const latestTx = sortedByDateDesc.length > 0 ? sortedByDateDesc[0] : null;
 
@@ -404,8 +404,8 @@ export const getPaymentSummaryForAI = (transactions: Transaction[], currentMembe
   }
 
   const currentMonthTxs = transactions.filter(t => {
-    const [, month] = t.date.split('.');
-    return parseInt(month) === currentMonth;
+    const parsed = parseTransactionDate(t.date);
+    return parsed && parsed.year === now.getFullYear() && parsed.month === currentMonth;
   });
 
   summary += `\n[당월 (${currentMonth}월 활동 내역)]\n`;
@@ -419,8 +419,8 @@ export const getPaymentSummaryForAI = (transactions: Transaction[], currentMembe
     });
   }
 
-  summary += `\n[최근 거래 20건]\n`;
-  const recent20 = transactions.slice(-20).reverse();
+  summary += `\n[최근 거래 20건 (최신순)]\n`;
+  const recent20 = sortedByDateDesc.slice(0, 20);
   recent20.forEach(t => {
     const type = t.deposit > 0 ? '입금' : '출금';
     const amount = t.deposit > 0 ? t.deposit : t.withdrawal;
