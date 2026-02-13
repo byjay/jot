@@ -677,7 +677,7 @@ export default function App() {
   const handleChatError = (err: any, aiMsgId: number) => {
     console.error(err);
     setChatMessages(prev => prev.map(msg =>
-      msg.id === aiMsgId ? { ...msg, content: `에러가 발생했심더: ${err.message}\n관리자한테 함 물어보이소.` } : msg
+      msg.id === aiMsgId ? { ...msg, content: `아이구... 피곤하다 이제 말몬하겄다. 나주에 놀자고해~` } : msg
     ));
   };
 
