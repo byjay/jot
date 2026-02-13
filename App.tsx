@@ -566,6 +566,7 @@ export default function App() {
     { id: 'home', icon: 'home', label: '홈' },
     { id: 'ledger', icon: 'account_balance_wallet', label: '장부' },
     { id: 'stats', icon: 'pie_chart', label: '통계' },
+    { id: 'chat', icon: 'smart_toy', label: '봉구와대화', image: '/dad_dancing.png' },
     { id: 'community', icon: 'forum', label: '소통' },
     { id: 'all', icon: 'menu', label: '전체' },
   ];
@@ -971,20 +972,6 @@ export default function App() {
                     <img src="/dad_dancing.png" alt="봉구" className="w-full h-full object-cover" />
                   </div>
                   <span className="font-bold">봉구</span>
-                  <div className="flex bg-white/20 p-0.5 rounded-lg ml-2">
-                    <button
-                      onClick={() => setAiProvider('perplexity')}
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all ${aiProvider === 'perplexity' ? 'bg-white text-blue-600 shadow-sm' : 'text-white/70 hover:text-white'}`}
-                    >
-                      BONG-AI (P)
-                    </button>
-                    <button
-                      onClick={() => setAiProvider('groq')}
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all ${aiProvider === 'groq' ? 'bg-white text-purple-600 shadow-sm' : 'text-white/70 hover:text-white'}`}
-                    >
-                      BONG-AI (G)
-                    </button>
-                  </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
@@ -1269,11 +1256,25 @@ export default function App() {
             {navItems.map((item) => (
               <button
                 key={item.id}
-                onClick={() => setActiveTab(item.id as any)}
+                onClick={() => {
+                  if (item.id === 'chat') {
+                    setShowChat(true);
+                  } else {
+                    setActiveTab(item.id as any);
+                  }
+                }}
                 className={`flex-1 flex flex-col items-center justify-center gap-1 h-full transition-all duration-300 relative group ${activeTab === item.id ? 'text-blue-600' : 'text-gray-400'}`}
               >
                 <div className="relative p-1 transition-all duration-300 flex items-center justify-center">
-                  <span className={`material-icons-round text-[26px] ${activeTab === item.id ? '-translate-y-0.5 scale-110' : 'translate-y-0 text-gray-400'} transition-all duration-300`}>{item.icon}</span>
+                  {item.image ? (
+                    <img 
+                      src={item.image} 
+                      alt={item.label}
+                      className={`w-[26px] h-[26px] object-contain ${activeTab === item.id ? '-translate-y-0.5 scale-110' : 'translate-y-0'} transition-all duration-300`}
+                    />
+                  ) : (
+                    <span className={`material-icons-round text-[26px] ${activeTab === item.id ? '-translate-y-0.5 scale-110' : 'translate-y-0 text-gray-400'} transition-all duration-300`}>{item.icon}</span>
+                  )}
                   {activeTab === item.id && (
                     <div className="absolute -inset-1 bg-blue-50 rounded-full -z-10 animate-pulse-soft opacity-50"></div>
                   )}
