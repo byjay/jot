@@ -7,9 +7,10 @@ import VoteComponent from './VoteComponent';
 interface CommunityProps {
   notices: Notice[];
   onRefreshNotices: () => void;
+  onDeleteAllNotices?: () => void;
 }
 
-export default function Community({ notices, onRefreshNotices }: CommunityProps) {
+export default function Community({ notices, onRefreshNotices, onDeleteAllNotices }: CommunityProps) {
   const [activeTab, setActiveTab] = useState<'notice' | 'receipt'>('notice');
   const [isAdmin, setIsAdmin] = useState(false);
   const [currentUser, setCurrentUser] = useState('익명');
@@ -88,6 +89,7 @@ export default function Community({ notices, onRefreshNotices }: CommunityProps)
       user: currentUser,
       content: newNotice,
       date: new Date().toLocaleDateString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit' }),
+      timestamp: Date.now(),
       type: noticeType,
       meetingDate: noticeType === 'meeting' ? meetingDate : undefined,
       meetingTime: noticeType === 'meeting' ? meetingTime : undefined,
@@ -237,6 +239,17 @@ export default function Community({ notices, onRefreshNotices }: CommunityProps)
         {/* NOTICE TAB: All users can post */}
         {activeTab === 'notice' && (
           <>
+            {isAdmin && notices.length > 0 && onDeleteAllNotices && (
+              <div className="flex justify-end mb-2">
+                <button
+                  onClick={onDeleteAllNotices}
+                  className="flex items-center gap-1 text-[10px] bg-red-50 text-red-500 px-3 py-1.5 rounded-lg border border-red-100 font-bold hover:bg-red-100 transition-colors"
+                >
+                  <span className="material-icons-round text-sm">delete_sweep</span>
+                  전체 삭제
+                </button>
+              </div>
+            )}
             <div className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100 mb-6 group transition-all">
               <div className="flex gap-2 mb-4">
                 <button

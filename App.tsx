@@ -15,8 +15,42 @@ import ClaimModal from './components/ClaimModal';
 import UsageGuide from './components/UsageGuide';
 import CalendarView from './components/CalendarView';
 
-// Build Version: 2026.02.13.1050
-const BUILD_VERSION = '2026.02.13.1050';
+// Build Version: 2026.02.13.1105
+const BUILD_VERSION = '2026.02.13.1105';
+
+const WeatherInline = ({ city }: { city: string }) => {
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch(`/api/weather?city=${encodeURIComponent(city)}`)
+      .then(res => res.json())
+      .then(d => {
+        setData(d);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, [city]);
+
+  if (loading) return <div className="text-xs text-gray-400 p-2 animate-pulse">날씨 물어보는 중...</div>;
+  if (!data || data.error) return null;
+
+  return (
+    <div className="my-2 p-3 bg-blue-50/50 border border-blue-100 rounded-xl flex items-center gap-3">
+      <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+        <span className="material-icons-round text-blue-600">
+          {data.weather.includes('맑음') ? 'wb_sunny' :
+            data.weather.includes('비') ? 'umbrella' :
+              data.weather.includes('눈') ? 'ac_unit' : 'cloud'}
+        </span>
+      </div>
+      <div>
+        <p className="text-xs font-bold text-gray-800">{data.location} 날씨</p>
+        <p className="text-[10px] text-gray-500">{data.fullText}</p>
+      </div>
+    </div>
+  );
+};
 
 export default function App() {
   // Version Check & Cache Bust on Mount
@@ -77,7 +111,10 @@ export default function App() {
 
   // Chat State
   const [showChat, setShowChat] = useState(false);
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => {
+    const saved = localStorage.getItem('chatHistory');
+    return saved ? JSON.parse(saved) : [];
+  });
   const [isTyping, setIsTyping] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [copiedMessageId, setCopiedMessageId] = useState<number | null>(null);
@@ -291,6 +328,26 @@ export default function App() {
     }
   };
 
+  const handleDeleteAllNotices = async () => {
+    if (!adminPassword && !showAdminAuth) {
+      setShowAdminAuth(true);
+      return;
+    }
+
+    if (window.confirm('모든 공지사항을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.')) {
+      try {
+        const response = await fetch(`/api/notices?all=true`, {
+          method: 'DELETE'
+        });
+        if (response.ok) {
+          fetchNotices();
+        }
+      } catch (err) {
+        console.error('Failed to delete all notices:', err);
+      }
+    }
+  };
+
   // Simple Markdown Renderer
   const renderMarkdown = (text: string) => {
     // Remove [ADMIN_AUTH_REQUIRED] tag from display
@@ -371,6 +428,15 @@ export default function App() {
             </div>
           );
         }
+        i++;
+        continue;
+      }
+
+      // Weather Search Tag: [[WEATHER_SEARCH|City]]
+      if (line.includes('[[WEATHER_SEARCH|')) {
+        const parts = line.split('|');
+        const city = parts[1].replace(']]', '').trim();
+        elements.push(<WeatherInline key={`weather-${i}`} city={city} />);
         i++;
         continue;
       }
@@ -474,9 +540,9 @@ export default function App() {
     }
   }, [transactions]);
 
-  // Reset chat when opening (User Request: Reset every time)
+  // Only show greeting if no history exists
   useEffect(() => {
-    if (showChat) {
+    if (showChat && chatMessages.length === 0) {
       const nicknameMap: Record<string, string> = {
         '배정길': '배사장',
         '김봉철': '처리',
@@ -495,9 +561,8 @@ export default function App() {
         content: `${displayName} 왔나?\n좋계총무 봉정 아바타 봉구다`,
         timestamp: new Date().toLocaleTimeString()
       }]);
-      localStorage.removeItem('chatHistory');
     }
-  }, [showChat, loginName]);
+  }, [showChat, loginName, chatMessages.length]);
 
   const checkLoginNotifications = (name: string) => {
     const unpaidList = calculateUnpaidStatus(transactions);
@@ -625,7 +690,7 @@ export default function App() {
     };
 
     const updatedMessages = [...chatMessages, userMsg];
-    setChatMessages(updatedMessages);
+    setChatMessages(prev => [...prev, userMsg]);
     setChatInput('');
     setIsTyping(true);
 
@@ -704,12 +769,13 @@ export default function App() {
       }
     } catch (e) { }
 
-    localStorage.setItem('chatHistory', JSON.stringify([...updatedMessages, {
+    const finalMessages = [...updatedMessages, {
       id: aiMsgId,
       role: 'assistant',
       content: fullAnswer,
       timestamp: new Date().toLocaleTimeString()
-    }]));
+    }];
+    localStorage.setItem('chatHistory', JSON.stringify(finalMessages));
 
     if (fullAnswer.includes('[ADMIN_AUTH_REQUIRED]')) {
       setShowAdminAuth(true);
@@ -888,7 +954,7 @@ export default function App() {
             />
           )}
           {activeTab === 'stats' && <Statistics transactions={transactions} />}
-          {activeTab === 'community' && <Community notices={notices} onRefreshNotices={fetchNotices} />}
+          {activeTab === 'community' && <Community notices={notices} onRefreshNotices={fetchNotices} onDeleteAllNotices={handleDeleteAllNotices} />}
           {activeTab === 'admin' && isAdmin && <AdminPanel onUpdateData={handleUpdateData} />}
           {activeTab === 'all' && (
             <div className="p-6">

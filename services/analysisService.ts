@@ -370,61 +370,42 @@ export const getPaymentSummaryForAI = (transactions: Transaction[], currentMembe
   const now = new Date();
   const currentMonth = now.getMonth() + 1;
   const unpaidList = calculateUnpaidStatus(transactions);
-  // Sort by date descending to guarantee latest transaction is first
+  // Sort by date descending AND by ID descending as a solid fallback
   const sortedByDateDesc = [...transactions].sort((a, b) => {
     const dateA = parseTransactionDate(a.date);
     const dateB = parseTransactionDate(b.date);
-    if (!dateA || !dateB) return 0;
-    // Descending: newer dates first
-    return dateB.year - dateA.year ||
-      dateB.month - dateA.month ||
-      dateB.day - dateA.day;
+    if (!dateA || !dateB) return b.id - a.id;
+
+    return (dateB.year - dateA.year) ||
+      (dateB.month - dateA.month) ||
+      (dateB.day - dateA.day) ||
+      (b.id - a.id);
   });
   const latestTx = sortedByDateDesc.length > 0 ? sortedByDateDesc[0] : null;
 
-  let summary = `[현재 접속자]\n${currentMember}\n\n`;
-  summary += `[오늘 날짜]\n${now.toLocaleDateString('ko-KR')}\n\n`;
-  summary += `[현재 잔고]\n₩${latestTx ? latestTx.balance.toLocaleString() : 0}\n\n`;
-  summary += `[회원 명단]\n${MEMBERS_LIST.join(', ')}\n\n`;
+  let summary = `### [시스템 상태]\n`;
+  summary += `- 현 시간: ${now.toLocaleString('ko-KR')}\n`;
+  summary += `- 접속자: ${currentMember}\n`;
+  summary += `- 현재 잔고: ₩${latestTx ? latestTx.balance.toLocaleString() : 0}\n\n`;
 
-  summary += `[미납 정보]\n`;
-  const myUnpaid = unpaidList.find(u => u.name === currentMember);
-  if (myUnpaid) {
-    summary += `- 접속자 ${currentMember}: ₩${myUnpaid.shortage.toLocaleString()} (${myUnpaid.labels})\n`;
-  } else {
-    summary += `- 접속자 ${currentMember}: 완납 상태\n`;
-  }
+  summary += `### [회원 미납 현황]\n`;
   if (unpaidList.length > 0) {
-    summary += `- 전체 미납 회원:\n`;
+    summary += `| 이름 | 미납금액 | 상세내용 |\n| :--- | :--- | :--- |\n`;
     unpaidList.forEach(u => {
-      summary += `  ${u.name}: ₩${u.shortage.toLocaleString()} (${u.labels})\n`;
+      summary += `| ${u.name} | ₩${u.shortage.toLocaleString()} | ${u.labels} |\n`;
     });
   } else {
-    summary += `- 전원 완납 상태\n`;
+    summary += `전원 완납 상태입니다.\n`;
   }
 
-  const currentMonthTxs = transactions.filter(t => {
-    const parsed = parseTransactionDate(t.date);
-    return parsed && parsed.year === now.getFullYear() && parsed.month === currentMonth;
-  });
+  summary += `\n### [최신 거래 20건 (가장 위가 최신)]\n`;
+  summary += `| 날짜 | 항목 | 구분 | 금액 | 잔액 |\n| :--- | :--- | :--- | :--- | :--- |\n`;
 
-  summary += `\n[당월 (${currentMonth}월 활동 내역)]\n`;
-  if (currentMonthTxs.length === 0) {
-    summary += `이번 달 내역이 아직 없습니다.\n`;
-  } else {
-    currentMonthTxs.forEach(t => {
-      const type = t.deposit > 0 ? '입금' : '출금';
-      const amount = t.deposit > 0 ? t.deposit : t.withdrawal;
-      summary += `- ${t.date} | ${t.content} | ${type}: ₩${amount.toLocaleString()}\n`;
-    });
-  }
-
-  summary += `\n[최근 거래 20건 (최신순)]\n`;
   const recent20 = sortedByDateDesc.slice(0, 20);
   recent20.forEach(t => {
     const type = t.deposit > 0 ? '입금' : '출금';
     const amount = t.deposit > 0 ? t.deposit : t.withdrawal;
-    summary += `- ${t.date} | ${t.content} | ${type}: ₩${amount.toLocaleString()} | 잔액: ₩${t.balance.toLocaleString()}\n`;
+    summary += `| ${t.date} | ${t.content} | ${type} | ₩${amount.toLocaleString()} | ₩${t.balance.toLocaleString()} |\n`;
   });
 
   return summary;
