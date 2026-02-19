@@ -1,10 +1,14 @@
 import { Transaction } from '../types';
+import { NICKNAME_MAP } from './nicknameService';
 
 export const MEMBERS_LIST = [
   "김봉철", "김봉정", "배정길", "이해경", "황상호", "곽상태", "이한욱", "기타(부인)"
 ];
 
 const MONTHLY_FEE_RULES = (name: string) => name === '곽상태' ? 20000 : 30000;
+
+// NICKNAME_MAP 재export
+export { NICKNAME_MAP };
 
 /**
  * YY.MM.DD 형식의 날짜를 파싱하여 연도, 월, 일을 반환
