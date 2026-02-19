@@ -3,9 +3,10 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { INITIAL_DATA } from './constants';
 import { Transaction, Notice, Receipt, ChatMessage, Event } from './types';
 import { processExcelData, mapContent } from './services/dataService';
-import { MEMBERS_LIST, calculateUnpaidStatus, getPaymentSummaryForAI } from './services/analysisService';
+import { MEMBERS_LIST, calculateUnpaidStatus, getPaymentSummaryForAI, NICKNAME_MAP } from './services/analysisService';
 import { streamChatResponse, analyzeReceiptWithAI } from './services/aiService';
 import { getLedger, saveLedger, getNotices, getEvents, saveEvents } from './services/storage';
+import { loadChatHistory, saveChatHistory, clearChatHistory } from './services/chatStorage';
 import Dashboard from './components/Dashboard';
 import Statistics from './components/Statistics';
 import Community from './components/Community';
@@ -14,6 +15,7 @@ import HomeGrid from './components/HomeGrid';
 import ClaimModal from './components/ClaimModal';
 import UsageGuide from './components/UsageGuide';
 import CalendarView from './components/CalendarView';
+import AdminChatLogs from './components/AdminChatLogs';
 
 // Build Version: 2026.02.13.1105
 const BUILD_VERSION = '2026.02.13.1105';
@@ -111,10 +113,7 @@ export default function App() {
 
   // Chat State
   const [showChat, setShowChat] = useState(false);
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => {
-    const saved = localStorage.getItem('chatHistory');
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [copiedMessageId, setCopiedMessageId] = useState<number | null>(null);
@@ -143,7 +142,10 @@ export default function App() {
   const [showAdminAuth, setShowAdminAuth] = useState(false);
   const [adminPassword, setAdminPassword] = useState('');
   const [adminAuthError, setAdminAuthError] = useState('');
-
+  
+  // Admin Chat Logs Modal
+  const [showAdminChatLogs, setShowAdminChatLogs] = useState(false);
+ 
   // Auto-scroll ref
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -525,9 +527,13 @@ export default function App() {
       setIsLoggedIn(true);
       setLoginName(savedUser);
       setIsAdmin(savedUser === '김봉정');
+
+      // 2. Load User's Chat History
+      const userChatHistory = loadChatHistory(savedUser);
+      setChatMessages(userChatHistory);
     }
 
-    // 2. Load Data
+    // 3. Load Data
     const savedTransactions = getLedger();
     if (savedTransactions.length > 0) {
       setTransactions(savedTransactions);
@@ -543,15 +549,7 @@ export default function App() {
   // Only show greeting if no history exists
   useEffect(() => {
     if (showChat && chatMessages.length === 0) {
-      const nicknameMap: Record<string, string> = {
-        '배정길': '배사장',
-        '김봉철': '처리',
-        '이한욱': '하누기',
-        '이해경': '루매루매',
-        '황상호': '말이네말'
-      };
-
-      const displayName = nicknameMap[loginName] || (loginName && loginName.length >= 2
+      const displayName = NICKNAME_MAP[loginName] || (loginName && loginName.length >= 2
         ? (loginName.length > 2 ? loginName.slice(1) + '이' : loginName)
         : loginName || '친구');
 
@@ -607,7 +605,14 @@ export default function App() {
     setIsLoggedIn(false);
     setIsAdmin(false);
     sessionStorage.removeItem('memberName');
+    
+    // 현재 사용자의 채팅 내용 삭제
+    if (loginName) {
+      clearChatHistory(loginName);
+    }
+    
     setLoginName('');
+    setChatMessages([]);
     setActiveTab('home');
     setShowNotification(false);
   };
@@ -707,7 +712,8 @@ export default function App() {
       setChatMessages(prev => [...prev, initialAiMsg]);
 
       // Filter out initial greeting (Assistant) if it's the first message, to ensure History starts with User
-      const validHistory = chatMessages.filter((msg, index) => !(index === 0 && msg.role === 'assistant'));
+      // Re-read chatMessages after adding initialAiMsg to get complete history
+      const validHistory = [...chatMessages].filter((msg, index) => !(index === 0 && msg.role === 'assistant'));
 
       let currentProvider = aiProvider;
       let stream;
@@ -775,8 +781,12 @@ export default function App() {
       content: fullAnswer,
       timestamp: new Date().toLocaleTimeString()
     }];
-    localStorage.setItem('chatHistory', JSON.stringify(finalMessages));
-
+    
+    // 사용자별 채팅 저장
+    if (loginName) {
+      saveChatHistory(loginName, finalMessages);
+    }
+    
     if (fullAnswer.includes('[ADMIN_AUTH_REQUIRED]')) {
       setShowAdminAuth(true);
     }
@@ -795,7 +805,11 @@ export default function App() {
 
   const handleClearChat = () => {
     setChatMessages([]);
-    localStorage.removeItem('chatHistory');
+    
+    // 현재 사용자의 채팅만 삭제
+    if (loginName) {
+      clearChatHistory(loginName);
+    }
   };
 
   const handleCopyMessage = (content: string, id: number) => {
@@ -969,10 +983,16 @@ export default function App() {
                   <span className="font-bold">영수증 청구</span>
                 </button>
                 {isAdmin && (
-                  <button onClick={() => setActiveTab('admin')} className="w-full text-left p-3 hover:bg-gray-50 rounded-xl flex items-center gap-3">
-                    <span className="material-icons-round text-gray-500">admin_panel_settings</span>
-                    <span className="font-bold">관리자 패널</span>
-                  </button>
+                  <>
+                    <button onClick={() => setActiveTab('admin')} className="w-full text-left p-3 hover:bg-gray-50 rounded-xl flex items-center gap-3">
+                      <span className="material-icons-round text-gray-500">admin_panel_settings</span>
+                      <span className="font-bold">관리자 패널</span>
+                    </button>
+                    <button onClick={() => setShowAdminChatLogs(true)} className="w-full text-left p-3 hover:bg-gray-50 rounded-xl flex items-center gap-3">
+                      <span className="material-icons-round text-purple-500">chat</span>
+                      <span className="font-bold">채팅 내역 조회</span>
+                    </button>
+                  </>
                 )}
                 <button onClick={handleLogout} className="w-full text-left p-3 hover:bg-gray-50 rounded-xl flex items-center gap-3 text-red-500">
                   <span className="material-icons-round">logout</span>
@@ -985,6 +1005,15 @@ export default function App() {
 
         {showClaimModal && (
           <ClaimModal onClose={() => setShowClaimModal(false)} />
+        )}
+
+        {/* Admin Chat Logs Modal (Kim Bongjung Only) */}
+        {showAdminChatLogs && (
+          <AdminChatLogs
+            show={showAdminChatLogs}
+            onClose={() => setShowAdminChatLogs(false)}
+            isAdmin={isAdmin}
+          />
         )}
 
         {/* Exit Toast */}
