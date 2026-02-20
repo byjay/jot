@@ -624,11 +624,25 @@ export default function App() {
         alert("유효한 데이터가 없습니다.");
         return;
       }
-      const sorted = [...newTransactions].sort((a, b) => b.id - a.id);
 
-      setTransactions(sorted);
-      await saveLedger(sorted);
-      alert(`데이터가 ${sorted.length}건으로 업데이트 되었습니다.`);
+      // 기존 데이터 보존하면서 병합
+      const existingIds = new Set(transactions.map(t => t.id));
+
+      // 1) 기존 데이터 중 새로운 데이터로 업데이트해야 할 것들 (동일 ID)
+      const updatedExisting = transactions.map(t => {
+        const newTx = newTransactions.find(n => n.id === t.id);
+        return newTx || t;
+      });
+
+      // 2) 새로운 데이터만 (기존에 없는 ID)
+      const uniqueNewTxs = newTransactions.filter(t => !existingIds.has(t.id));
+
+      // 3) 병합 후 정렬
+      const merged = [...updatedExisting, ...uniqueNewTxs].sort((a, b) => b.id - a.id);
+
+      setTransactions(merged);
+      await saveLedger(merged);
+      alert(`데이터가 ${merged.length}건으로 업데이트 되었습니다.`);
     } catch (error) {
       alert("데이터 처리 중 오류가 발생했습니다.");
       console.error(error);
