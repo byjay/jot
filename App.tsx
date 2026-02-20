@@ -16,6 +16,7 @@ import ClaimModal from './components/ClaimModal';
 import UsageGuide from './components/UsageGuide';
 import CalendarView from './components/CalendarView';
 import AdminChatLogs from './components/AdminChatLogs';
+import AppInstallGuide from './components/AppInstallGuide';
 
 // Build Version: 2026.02.13.1105
 const BUILD_VERSION = '2026.02.13.1105';
@@ -154,10 +155,13 @@ export default function App() {
   const [showAdminAuth, setShowAdminAuth] = useState(false);
   const [adminPassword, setAdminPassword] = useState('');
   const [adminAuthError, setAdminAuthError] = useState('');
-  
+
   // Admin Chat Logs Modal
   const [showAdminChatLogs, setShowAdminChatLogs] = useState(false);
- 
+
+  // App Install Guide Modal
+  const [showAppInstallGuide, setShowAppInstallGuide] = useState(false);
+
   // Auto-scroll ref
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -565,10 +569,26 @@ export default function App() {
         ? (loginName.length > 2 ? loginName.slice(1) + '이' : loginName)
         : loginName || '친구');
 
+      // 회원별 맞춤 인사 (자연스러운 경상도 반말)
+      const personalGreetings: Record<string, string[]> = {
+        '이해경': [`루매루매! 오늘 장사는 잘되나?`, `루매루매 왔나~ 요즘 어떻노?`],
+        '김봉철': [`처리! 밥은 묵었나?`, `처리 왔나~ 요즘 뭐하노?`],
+        '김봉정': [`정장! 요즘 바쁜가?`, `정장 왔나~ 오늘 뭐 할끼고?`],
+        '배정길': [`배사장! 잘 지내나?`, `배사장 왔나~ 일은 잘 되가나?`],
+        '황상호': [`말이네말! 잘 있었나?`, `말이네말 왔나~ 요즘 어떻노?`],
+        '곽상태': [`상태! 요새 잘 지내나?`, `상태 왔나~ 밥은 묵었나?`],
+        '이한욱': [`하누기! 요즘 뭐하고 지내노?`, `하누기 왔나~ 잘 있었나?`],
+      };
+
+      const greetings = personalGreetings[loginName];
+      const greeting = greetings
+        ? greetings[Math.floor(Math.random() * greetings.length)]
+        : `${displayName} 왔나~ 반갑다!`;
+
       setChatMessages([{
         id: Date.now(),
         role: 'assistant',
-        content: `${displayName} 왔나?\n좋계총무 봉정 아바타 봉구다`,
+        content: `${greeting}\n뭐 궁금한 거 있으면 물어봐라~`,
         timestamp: new Date().toLocaleTimeString()
       }]);
     }
@@ -617,12 +637,12 @@ export default function App() {
     setIsLoggedIn(false);
     setIsAdmin(false);
     sessionStorage.removeItem('memberName');
-    
+
     // 현재 사용자의 채팅 내용 삭제
     if (loginName) {
       clearChatHistory(loginName);
     }
-    
+
     setLoginName('');
     setChatMessages([]);
     setActiveTab('home');
@@ -813,12 +833,12 @@ export default function App() {
       content: fullAnswer,
       timestamp: new Date().toLocaleTimeString()
     }];
-    
+
     // 사용자별 채팅 저장
     if (loginName) {
       saveChatHistory(loginName, finalMessages);
     }
-    
+
     if (fullAnswer.includes('[ADMIN_AUTH_REQUIRED]')) {
       setShowAdminAuth(true);
     }
@@ -862,7 +882,7 @@ export default function App() {
 
   const handleClearChat = () => {
     setChatMessages([]);
-    
+
     // 현재 사용자의 채팅만 삭제
     if (loginName) {
       clearChatHistory(loginName);
@@ -924,6 +944,13 @@ export default function App() {
                 <span className="material-icons-round text-gray-500 text-xl">settings</span>
               </button>
             )}
+            <button
+              onClick={() => setShowAppInstallGuide(true)}
+              className="p-2 rounded-full hover:bg-blue-100 transition-colors"
+              title="앱 설치 안내"
+            >
+              <span className="material-icons-round text-blue-600 text-xl">install_mobile</span>
+            </button>
           </div>
         </header>
 
@@ -979,218 +1006,25 @@ export default function App() {
                   {MEMBERS_LIST.map(name => (
                     <button key={name} onClick={() => setFilterContent(name)} className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${filterContent === name ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-500 border-gray-200'}`}>{name}</button>
                   ))}
-                </div>
-              </div>
-            </div>
-          );
-        })()}
+           </div>
+       </div>
+     </div>
 
-        {/* Main Content Area */}
-        <div className="flex-1 overflow-y-auto no-scrollbar pb-24">
-          {activeTab === 'home' && (
-            <HomeGrid
-              onNavigate={(tab) => setActiveTab(tab)}
-              onShowClaims={() => setShowClaimModal(true)}
-              isAdmin={isAdmin}
-              transactions={transactions}
-              loginName={loginName}
-              onStartAI={(msg) => {
-                setShowChat(true);
-                handleSendMessage(msg);
-              }}
-              events={events}
-              showCalendar={showCalendar}
-              setShowCalendar={setShowCalendar}
-              showSettlement={showSettlement}
-              setShowSettlement={setShowSettlement}
-              showUsage={showUsage}
-              setShowUsage={setShowUsage}
-              notices={notices}
-            />
-          )}
-          {activeTab === 'ledger' && (
-            <Dashboard
-              transactions={transactions}
-              totalBalance={totalBalance}
-              currentUser={sessionStorage.getItem('memberName')}
-              onEditTransaction={handleEditTransaction}
-              filterYear={filterYear}
-              filterMonth={filterMonth}
-              filterContent={filterContent}
-              filterType={filterType}
-              setFilterYear={setFilterYear}
-              setFilterMonth={setFilterMonth}
-              setFilterContent={setFilterContent}
-              setFilterType={setFilterType}
-            />
-          )}
-          {activeTab === 'stats' && <Statistics transactions={transactions} />}
-          {activeTab === 'community' && <Community notices={notices} onRefreshNotices={fetchNotices} onDeleteAllNotices={handleDeleteAllNotices} />}
-          {activeTab === 'admin' && isAdmin && <AdminPanel onUpdateData={handleUpdateData} />}
-          {activeTab === 'all' && (
-            <div className="p-6">
-              <h2 className="text-lg font-bold mb-4">전체 메뉴</h2>
-              <div className="bg-white rounded-2xl p-4 shadow-sm space-y-2">
-                <button onClick={() => setActiveTab('stats')} className="w-full text-left p-3 hover:bg-gray-50 rounded-xl flex items-center gap-3">
-                  <span className="material-icons-round text-blue-500">pie_chart</span>
-                  <span className="font-bold">통계 분석</span>
-                </button>
-                <button onClick={() => { setActiveTab('home'); setShowClaimModal(true); }} className="w-full text-left p-3 hover:bg-gray-50 rounded-xl flex items-center gap-3">
-                  <span className="material-icons-round text-blue-500">receipt_long</span>
-                  <span className="font-bold">영수증 청구</span>
-                </button>
-                {isAdmin && (
-                  <>
-                    <button onClick={() => setActiveTab('admin')} className="w-full text-left p-3 hover:bg-gray-50 rounded-xl flex items-center gap-3">
-                      <span className="material-icons-round text-gray-500">admin_panel_settings</span>
-                      <span className="font-bold">관리자 패널</span>
-                    </button>
-                    <button onClick={() => setShowAdminChatLogs(true)} className="w-full text-left p-3 hover:bg-gray-50 rounded-xl flex items-center gap-3">
-                      <span className="material-icons-round text-purple-500">chat</span>
-                      <span className="font-bold">채팅 내역 조회</span>
-                    </button>
-                  </>
-                )}
-                <button onClick={handleLogout} className="w-full text-left p-3 hover:bg-gray-50 rounded-xl flex items-center gap-3 text-red-500">
-                  <span className="material-icons-round">logout</span>
-                  <span className="font-bold">로그아웃</span>
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {showClaimModal && (
-          <ClaimModal onClose={() => setShowClaimModal(false)} />
-        )}
-
-        {/* Admin Chat Logs Modal (Kim Bongjung Only) */}
-        {showAdminChatLogs && (
-          <AdminChatLogs
-            show={showAdminChatLogs}
-            onClose={() => setShowAdminChatLogs(false)}
-            isAdmin={isAdmin}
-          />
-        )}
-
-        {/* Exit Toast */}
-        {showExitToast && (
-          <div className="fixed bottom-24 left-1/2 transform -translate-x-1/2 bg-gray-800/90 text-white px-6 py-3 rounded-full text-sm font-bold shadow-lg z-[100] animate-fade-in-up backdrop-blur-sm">
-            한 번 더 누르면 종료됩니다
-          </div>
-        )}
-
-        {showNotification && (
-          <div className="absolute inset-0 z-[110] flex items-center justify-center p-6 bg-black/40 backdrop-blur-sm animate-fade-in">
-            <div className="w-full max-w-sm bg-white rounded-3xl shadow-2xl overflow-hidden animate-scale-in flex flex-col max-h-[85vh]">
-              <div className="bg-white p-5 flex items-center gap-3 border-b border-gray-100 shrink-0">
-                <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-200">
-                  <span className="material-icons-round text-2xl">notifications_active</span>
-                </div>
-                <div>
-                  <h2 className="font-extrabold text-gray-800">알림센터</h2>
-                  <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Notification Center</p>
-                </div>
-                <button onClick={() => setShowNotification(false)} className="ml-auto w-10 h-10 flex items-center justify-center rounded-xl bg-gray-100 hover:bg-gray-200 active:bg-gray-300 transition-all">
-                  <span className="material-icons-round text-gray-400 text-xl">close</span>
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-5 space-y-4 no-scrollbar bg-gray-50/50">
-                {/* Unpaid Section */}
-                {notificationData.unpaid && (
-                  <div className="bg-red-50 border border-red-100 rounded-2xl p-4 shadow-sm">
-                    <div className="flex items-center gap-2 mb-2 text-red-600">
-                      <span className="material-icons-round text-lg">error_outline</span>
-                      <span className="text-[10px] font-black uppercase tracking-wider">납부 필요</span>
-                    </div>
-                    <p className="text-gray-700 text-sm leading-relaxed mb-2 font-bold">
-                      <span className="text-red-600 underline decoration-2">{notificationData.unpaid.labels}</span> 회비 미납
-                    </p>
-                    <p className="text-right text-2xl font-black text-red-600 tracking-tighter">
-                      ₩{new Intl.NumberFormat('ko-KR').format(notificationData.unpaid.shortage)}
-                    </p>
-                  </div>
-                )}
-
-                {/* Notices Section */}
-                {notificationData.notices && notificationData.notices.length > 0 && (
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2 px-1">
-                      <span className="material-icons-round text-blue-600 text-sm">campaign</span>
-                      <span className="text-[10px] font-black text-blue-600 uppercase tracking-wider">최근 공지사항</span>
-                    </div>
-                    {notificationData.notices.map(notice => (
-                      <div key={notice.id} className="bg-white border border-gray-100 rounded-2xl p-4 shadow-sm">
-                        <p className="text-gray-800 text-sm leading-relaxed whitespace-pre-wrap font-medium">
-                          {notice.content}
-                        </p>
-                        <div className="flex justify-between items-start mt-3 pt-2 border-t border-gray-50">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-bold text-gray-400">{notice.user}</span>
-                            <span className="text-[10px] text-gray-400">
-                              {new Date(notice.timestamp).toLocaleString('ko-KR', {
-                                month: 'numeric',
-                                day: 'numeric',
-                                hour: 'numeric',
-                                minute: 'numeric'
-                              })}
-                            </span>
-                          </div>
-                          <button
-                            onClick={(e) => { e.stopPropagation(); handleDeleteNotice(notice.id); }}
-                            className="p-1 text-gray-300 hover:text-red-500 transition-colors"
-                            title="삭제"
-                          >
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Events Section removed from login notification - view in Calendar */}
-
-                {(!notificationData.unpaid && !notificationData.notices?.length) && (
-                  <div className="py-20 text-center text-gray-300">
-                    <span className="material-icons-round text-5xl mb-2">notifications_off</span>
-                    <p className="text-sm font-bold">새로운 알림이 없습니다.</p>
-                  </div>
-                )}
-              </div>
-
-              <div className="p-4 bg-white border-t border-gray-100 shrink-0">
-                <button
-                  onClick={() => setShowNotification(false)}
-                  className="w-full py-4 bg-gray-900 text-white font-black rounded-2xl active:scale-95 transition-all shadow-xl shadow-gray-200"
-                >
-                  확인했습니다
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* AI Chat Modal */}
-        {showChat && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-            <div className="w-full max-w-md h-[80vh] bg-white rounded-3xl shadow-2xl flex flex-col animate-scale-in overflow-hidden">
-              <header className="h-14 bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 flex items-center justify-between px-4 shrink-0 text-white">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center overflow-hidden border border-white/30">
-                    <img src="/dad_dancing.png" alt="봉구" className="w-full h-full object-cover" />
-                  </div>
-                  <span className="font-bold">봉구</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      if (window.confirm("대화 내용을 모두 삭제할까요?")) {
-                        handleClearChat();
-                      }
+    {/* App Install Guide Modal */}
+    {showAppInstallGuide && (
+      <AppInstallGuide
+        isOpen={showAppInstallGuide}
+        onClose={() => setShowAppInstallGuide(false)}
+        onInstallApp={() => {
+          // PWA install 이벤트 트리거
+          const event = new Event('beforeinstallprompt');
+          window.dispatchEvent(event);
+        }}
+      />
+    )}
+    </>
+   );
+}
                     }}
                     className="h-10 px-3 flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 active:bg-white/30 transition-all text-[11px] font-bold border border-white/20"
                     title="대화 지우기"
@@ -1201,22 +1035,24 @@ export default function App() {
                   <button onClick={() => setShowChat(false)} className="w-14 h-11 flex items-center justify-center rounded-xl bg-red-500 hover:bg-red-600 active:bg-red-700 transition-all shadow-lg ml-1">
                     <span className="material-icons-round text-2xl">close</span>
                   </button>
-                </div>
-              </header>
+                </div >
+              </header >
 
-              {/* Fixed Quick Action Buttons */}
-              <div className="shrink-0 px-4 py-2 bg-white border-b border-gray-100 flex gap-2 overflow-x-auto no-scrollbar">
-                {quickPrompts.map((prompt, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => handleSendMessage(prompt)}
-                    disabled={isTyping}
-                    className="shrink-0 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 text-blue-700 rounded-full text-xs font-bold transition-all border border-blue-100 disabled:opacity-50"
-                  >
-                    {prompt}
-                  </button>
-                ))}
-              </div>
+    {/* Fixed Quick Action Buttons */ }
+    < div className = "shrink-0 px-4 py-2 bg-white border-b border-gray-100 flex gap-2 overflow-x-auto no-scrollbar" >
+    {
+      quickPrompts.map((prompt, idx) => (
+        <button
+          key={idx}
+          onClick={() => handleSendMessage(prompt)}
+          disabled={isTyping}
+          className="shrink-0 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 text-blue-700 rounded-full text-xs font-bold transition-all border border-blue-100 disabled:opacity-50"
+        >
+          {prompt}
+        </button>
+      ))
+    }
+              </div >
 
               <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50 flex flex-col no-scrollbar">
                 {chatMessages.length === 0 && (
@@ -1225,9 +1061,9 @@ export default function App() {
                       <span className="material-icons-round text-white text-2xl">psychology</span>
                     </div>
                     <p className="text-sm text-gray-700 leading-relaxed">
-                      <span className="font-bold text-blue-600">{loginName}</span> 안녕~ 난 <span className="font-bold text-purple-600">봉구</span>야! 👋<br />
-                      총무 봉정이의 아바타라고 보면 돼.<br />
-                      위 버튼 누르면 바로 알려줄게!
+                      <span className="font-bold text-blue-600">{NICKNAME_MAP[loginName] || loginName}</span>! 나 <span className="font-bold text-purple-600">봉구</span>다~ 👋<br />
+                      궁금한 거 있으면 바로 물어봐라!<br />
+                      위에 추천 질문 눌러도 된다~
                     </p>
                   </div>
                 )}
@@ -1286,290 +1122,332 @@ export default function App() {
                   <span className="material-icons-round">send</span>
                 </button>
               </div>
-            </div>
+            </div >
+          </div >
+        )
+}
+
+{/* AI Transaction Confirmation Modal */ }
+{
+  suggestedTx && (
+    <div className="fixed inset-0 z-[110] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-fade-in">
+      <div className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl animate-scale-in">
+        <div className="text-center mb-6">
+          <div className="w-16 h-16 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
+            <span className="material-icons-round text-3xl">add_card</span>
           </div>
-        )}
+          <h3 className="text-xl font-bold text-gray-800">자동 등록 감지</h3>
+          <p className="text-sm text-gray-500 mt-1">
+            AI가 입출금 내역을 분석했습니다.<br />
+            <span className="text-red-500 font-bold">관리자 인증</span> 후 등록됩니다.
+          </p>
+        </div>
 
-        {/* AI Transaction Confirmation Modal */}
-        {suggestedTx && (
-          <div className="fixed inset-0 z-[110] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-fade-in">
-            <div className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl animate-scale-in">
-              <div className="text-center mb-6">
-                <div className="w-16 h-16 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <span className="material-icons-round text-3xl">add_card</span>
-                </div>
-                <h3 className="text-xl font-bold text-gray-800">자동 등록 감지</h3>
-                <p className="text-sm text-gray-500 mt-1">
-                  AI가 입출금 내역을 분석했습니다.<br />
-                  <span className="text-red-500 font-bold">관리자 인증</span> 후 등록됩니다.
-                </p>
-              </div>
-
-              <div className="bg-gray-50 p-4 rounded-xl space-y-3 mb-6 border border-gray-100">
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-500">날짜</span>
-                  <span className="font-bold text-gray-800">{suggestedTx.date}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-500">내용</span>
-                  <span className="font-bold text-gray-800">{mapContent(suggestedTx.content)}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-500">금액</span>
-                  <span className={`font-bold ${suggestedTx.type === 'deposit' ? 'text-blue-600' : 'text-red-500'}`}>
-                    {suggestedTx.type === 'deposit' ? '+' : '-'} {new Intl.NumberFormat('ko-KR').format(suggestedTx.amount)}원
-                  </span>
-                </div>
-              </div>
-
-              <div className="mb-6">
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  placeholder="관리자 패스코드 4자리"
-                  className="w-full bg-gray-100 border border-gray-200 rounded-xl px-4 py-3 text-center text-lg font-bold outline-none focus:bg-white focus:border-blue-500 transition-all tracking-widest"
-                  id="ai-auth-password"
-                />
-              </div>
-
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setSuggestedTx(null)}
-                  className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold rounded-xl transition-colors"
-                >
-                  취소
-                </button>
-                <button
-                  onClick={async () => {
-                    const pwInput = document.getElementById('ai-auth-password') as HTMLInputElement;
-                    const password = pwInput.value;
-
-                    if (!password) {
-                      alert("비밀번호를 입력해주세요.");
-                      return;
-                    }
-
-                    try {
-                      const res = await fetch('/api/auth', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ password })
-                      });
-                      const result = await res.json();
-
-                      if (result.success) {
-                        handleConfirmTransaction();
-                      } else {
-                        alert("비밀번호가 일치하지 않습니다.");
-                        pwInput.value = '';
-                      }
-                    } catch (e) {
-                      alert("인증 오류가 발생했습니다.");
-                    }
-                  }}
-                  className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-500/30 transition-all active:scale-95"
-                >
-                  인증 및 등록
-                </button>
-              </div>
-            </div>
+        <div className="bg-gray-50 p-4 rounded-xl space-y-3 mb-6 border border-gray-100">
+          <div className="flex justify-between text-sm">
+            <span className="text-gray-500">날짜</span>
+            <span className="font-bold text-gray-800">{suggestedTx.date}</span>
           </div>
-        )}
-
-        {/* Admin Auth Modal for Ledger Edits */}
-        {showAdminAuth && (
-          <div className="fixed inset-0 z-[120] flex items-center justify-center p-6 bg-black/50 backdrop-blur-sm animate-fade-in">
-            <div className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl animate-scale-in">
-              <div className="text-center mb-6">
-                <div className="w-14 h-14 bg-orange-50 rounded-full flex items-center justify-center mx-auto mb-3">
-                  <span className="material-icons-round text-3xl text-orange-500">admin_panel_settings</span>
-                </div>
-                <h3 className="text-xl font-bold text-gray-800">관리자 인증</h3>
-                <p className="text-sm text-gray-500 mt-1">장부 수정은 총무님만 가능합니다.</p>
-              </div>
-
-              <div className="mb-6">
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  value={adminPassword}
-                  onChange={(e) => { setAdminPassword(e.target.value); setAdminAuthError(''); }}
-                  placeholder="관리자 비밀번호"
-                  className="w-full bg-gray-100 border border-gray-200 rounded-xl px-4 py-3 text-center text-lg font-bold outline-none focus:bg-white focus:border-blue-500 transition-all tracking-widest"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      // Verify password
-                      fetch('/api/auth', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ password: adminPassword })
-                      }).then(r => r.json()).then(result => {
-                        if (result.success) {
-                          setShowAdminAuth(false);
-                          setAdminPassword('');
-                          setAdminAuthError('');
-                          setActiveTab('admin');
-                        } else {
-                          setAdminAuthError('비밀번호가 틀렸습니다.');
-                          setAdminPassword('');
-                        }
-                      });
-                    }
-                  }}
-                />
-                {adminAuthError && <p className="text-red-500 text-xs mt-2 text-center font-medium">{adminAuthError}</p>}
-              </div>
-
-              <div className="flex gap-3">
-                <button
-                  onClick={() => { setShowAdminAuth(false); setAdminPassword(''); setAdminAuthError(''); }}
-                  className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold rounded-xl transition-colors"
-                >
-                  취소
-                </button>
-                <button
-                  onClick={async () => {
-                    try {
-                      const res = await fetch('/api/auth', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ password: adminPassword })
-                      });
-                      const result = await res.json();
-                      if (result.success) {
-                        setShowAdminAuth(false);
-                        setAdminPassword('');
-                        setAdminAuthError('');
-                        setActiveTab('admin');
-                      } else {
-                        setAdminAuthError('비밀번호가 틀렸습니다.');
-                        setAdminPassword('');
-                      }
-                    } catch (e) {
-                      setAdminAuthError('인증 오류가 발생했습니다.');
-                    }
-                  }}
-                  className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-500/30 transition-all active:scale-95"
-                >
-                  인증
-                </button>
-              </div>
-            </div>
+          <div className="flex justify-between text-sm">
+            <span className="text-gray-500">내용</span>
+            <span className="font-bold text-gray-800">{mapContent(suggestedTx.content)}</span>
           </div>
-        )}
-
-        {/* Notification Modal rendered elsewhere */}
-
-        {/* Fixed Bottom Navigation (iOS Style) */}
-        <div className="fixed bottom-0 left-0 right-0 z-50 safe-area-inset-bottom">
-          <div className="bg-white/80 backdrop-blur-xl border-t border-white/20 px-4 py-2 pb-safe flex justify-between items-center h-[70px] shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => {
-                  if (item.id === 'chat') {
-                    setShowChat(true);
-                  } else {
-                    setActiveTab(item.id as any);
-                  }
-                }}
-                className={`flex-1 flex flex-col items-center justify-center gap-1 h-full transition-all duration-300 relative group ${activeTab === item.id ? 'text-blue-600' : 'text-gray-400'}`}
-              >
-                <div className="relative p-1 transition-all duration-300 flex items-center justify-center">
-                  {item.image ? (
-                    <img
-                      src={item.image}
-                      alt={item.label}
-                      className={`w-[26px] h-[26px] object-contain ${activeTab === item.id ? '-translate-y-0.5 scale-110' : 'translate-y-0'} transition-all duration-300`}
-                    />
-                  ) : (
-                    <span className={`material-icons-round text-[26px] ${activeTab === item.id ? '-translate-y-0.5 scale-110' : 'translate-y-0 text-gray-400'} transition-all duration-300`}>{item.icon}</span>
-                  )}
-                  {activeTab === item.id && (
-                    <div className="absolute -inset-1 bg-blue-50 rounded-full -z-10 animate-pulse-soft opacity-50"></div>
-                  )}
-                </div>
-                <span className={`text-[9px] font-extrabold ${activeTab === item.id ? 'text-blue-600' : 'text-gray-400 opacity-60'}`}>{item.label}</span>
-              </button>
-            ))}
+          <div className="flex justify-between text-sm">
+            <span className="text-gray-500">금액</span>
+            <span className={`font-bold ${suggestedTx.type === 'deposit' ? 'text-blue-600' : 'text-red-500'}`}>
+              {suggestedTx.type === 'deposit' ? '+' : '-'} {new Intl.NumberFormat('ko-KR').format(suggestedTx.amount)}원
+            </span>
           </div>
         </div>
 
-
-        {/* Global Modals Moved from HomeGrid for perfect stacking */}
-        {showCalendar && (
-          <CalendarView
-            transactions={transactions}
-            notices={notices}
-            events={events}
-            onClose={() => setShowCalendar(false)}
-            currentUser={loginName}
-            onRefreshEvents={fetchEvents}
+        <div className="mb-6">
+          <input
+            type="password"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            placeholder="관리자 패스코드 4자리"
+            className="w-full bg-gray-100 border border-gray-200 rounded-xl px-4 py-3 text-center text-lg font-bold outline-none focus:bg-white focus:border-blue-500 transition-all tracking-widest"
+            id="ai-auth-password"
           />
-        )}
+        </div>
 
-        {showUsage && (
-          <UsageGuide onClose={() => setShowUsage(false)} />
-        )}
+        <div className="flex gap-3">
+          <button
+            onClick={() => setSuggestedTx(null)}
+            className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold rounded-xl transition-colors"
+          >
+            취소
+          </button>
+          <button
+            onClick={async () => {
+              const pwInput = document.getElementById('ai-auth-password') as HTMLInputElement;
+              const password = pwInput.value;
 
-        {showSettlement && (
-          <div className="absolute inset-0 z-[120] bg-white flex flex-col animate-fade-in-up">
-            <header className="h-14 bg-gradient-to-r from-green-500 to-teal-600 flex items-center justify-between px-4 shrink-0 text-white shadow-md">
-              <div className="flex items-center gap-2">
-                <span className="material-icons-round">calculate</span>
-                <span className="font-bold">월별 정산 내역</span>
-              </div>
-              <button onClick={() => setShowSettlement(false)} className="w-11 h-11 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 active:bg-white/40 transition-all">
-                <span className="material-icons-round text-2xl">close</span>
-              </button>
-            </header>
+              if (!password) {
+                alert("비밀번호를 입력해주세요.");
+                return;
+              }
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-gray-50 no-scrollbar">
-              {(() => {
-                const grouped: Record<string, { total: number, items: Transaction[] }> = {};
-                transactions.forEach(tx => {
-                  if (tx.withdrawal > 0) {
-                    const monthKey = tx.date.substring(0, 5); // YY.MM
-                    if (!grouped[monthKey]) grouped[monthKey] = { total: 0, items: [] };
-                    grouped[monthKey].total += tx.withdrawal;
-                    grouped[monthKey].items.push(tx);
-                  }
+              try {
+                const res = await fetch('/api/auth', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ password })
                 });
-                const sorted = Object.entries(grouped).sort((a, b) => b[0].localeCompare(a[0]));
+                const result = await res.json();
 
-                if (sorted.length === 0) return (
-                  <div className="flex flex-col items-center justify-center h-64 text-gray-400">
-                    <span className="material-icons-round text-5xl mb-2">receipt_long</span>
-                    <p className="text-sm">정산할 지출 내역이 없습니다.</p>
-                  </div>
-                );
-
-                return sorted.map(([month, data]) => (
-                  <div key={month} className="bg-white rounded-3xl p-5 shadow-sm border border-gray-100">
-                    <div className="flex justify-between items-center mb-4 border-b border-gray-50 pb-3">
-                      <h3 className="text-lg font-extrabold text-gray-800">20{month} 지출</h3>
-                      <span className="text-xl font-bold text-red-500">-₩{data.total.toLocaleString()}</span>
-                    </div>
-                    <div className="space-y-3">
-                      {data.items.map(tx => (
-                        <div key={tx.id} className="flex justify-between items-center text-sm">
-                          <div className="flex flex-col gap-0.5">
-                            <span className="font-bold text-gray-700">{tx.content}</span>
-                            <span className="text-[10px] text-gray-400">{tx.date}</span>
-                          </div>
-                          <span className="text-gray-600 font-medium whitespace-nowrap">₩{tx.withdrawal.toLocaleString()}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ));
-              })()}
-            </div>
-          </div>
-        )}
+                if (result.success) {
+                  handleConfirmTransaction();
+                } else {
+                  alert("비밀번호가 일치하지 않습니다.");
+                  pwInput.value = '';
+                }
+              } catch (e) {
+                alert("인증 오류가 발생했습니다.");
+              }
+            }}
+            className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-500/30 transition-all active:scale-95"
+          >
+            인증 및 등록
+          </button>
+        </div>
       </div>
     </div>
+  )
+}
+
+{/* Admin Auth Modal for Ledger Edits */ }
+{
+  showAdminAuth && (
+    <div className="fixed inset-0 z-[120] flex items-center justify-center p-6 bg-black/50 backdrop-blur-sm animate-fade-in">
+      <div className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl animate-scale-in">
+        <div className="text-center mb-6">
+          <div className="w-14 h-14 bg-orange-50 rounded-full flex items-center justify-center mx-auto mb-3">
+            <span className="material-icons-round text-3xl text-orange-500">admin_panel_settings</span>
+          </div>
+          <h3 className="text-xl font-bold text-gray-800">관리자 인증</h3>
+          <p className="text-sm text-gray-500 mt-1">장부 수정은 총무님만 가능합니다.</p>
+        </div>
+
+        <div className="mb-6">
+          <input
+            type="password"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            value={adminPassword}
+            onChange={(e) => { setAdminPassword(e.target.value); setAdminAuthError(''); }}
+            placeholder="관리자 비밀번호"
+            className="w-full bg-gray-100 border border-gray-200 rounded-xl px-4 py-3 text-center text-lg font-bold outline-none focus:bg-white focus:border-blue-500 transition-all tracking-widest"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                // Verify password
+                fetch('/api/auth', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ password: adminPassword })
+                }).then(r => r.json()).then(result => {
+                  if (result.success) {
+                    setShowAdminAuth(false);
+                    setAdminPassword('');
+                    setAdminAuthError('');
+                    setActiveTab('admin');
+                  } else {
+                    setAdminAuthError('비밀번호가 틀렸습니다.');
+                    setAdminPassword('');
+                  }
+                });
+              }
+            }}
+          />
+          {adminAuthError && <p className="text-red-500 text-xs mt-2 text-center font-medium">{adminAuthError}</p>}
+        </div>
+
+        <div className="flex gap-3">
+          <button
+            onClick={() => { setShowAdminAuth(false); setAdminPassword(''); setAdminAuthError(''); }}
+            className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold rounded-xl transition-colors"
+          >
+            취소
+          </button>
+          <button
+            onClick={async () => {
+              try {
+                const res = await fetch('/api/auth', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ password: adminPassword })
+                });
+                const result = await res.json();
+                if (result.success) {
+                  setShowAdminAuth(false);
+                  setAdminPassword('');
+                  setAdminAuthError('');
+                  setActiveTab('admin');
+                } else {
+                  setAdminAuthError('비밀번호가 틀렸습니다.');
+                  setAdminPassword('');
+                }
+              } catch (e) {
+                setAdminAuthError('인증 오류가 발생했습니다.');
+              }
+            }}
+            className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-500/30 transition-all active:scale-95"
+          >
+            인증
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+{/* Notification Modal rendered elsewhere */ }
+
+{/* Fixed Bottom Navigation (iOS Style) */ }
+<div className="fixed bottom-0 left-0 right-0 z-50 safe-area-inset-bottom">
+  <div className="bg-white/80 backdrop-blur-xl border-t border-white/20 px-4 py-2 pb-safe flex justify-between items-center h-[70px] shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+    {navItems.map((item) => (
+      <button
+        key={item.id}
+        onClick={() => {
+          if (item.id === 'chat') {
+            setShowChat(true);
+          } else {
+            setActiveTab(item.id as any);
+          }
+        }}
+        className={`flex-1 flex flex-col items-center justify-center gap-1 h-full transition-all duration-300 relative group ${activeTab === item.id ? 'text-blue-600' : 'text-gray-400'}`}
+      >
+        <div className="relative p-1 transition-all duration-300 flex items-center justify-center">
+          {item.image ? (
+            <img
+              src={item.image}
+              alt={item.label}
+              className={`w-[26px] h-[26px] object-contain ${activeTab === item.id ? '-translate-y-0.5 scale-110' : 'translate-y-0'} transition-all duration-300`}
+            />
+          ) : (
+            <span className={`material-icons-round text-[26px] ${activeTab === item.id ? '-translate-y-0.5 scale-110' : 'translate-y-0 text-gray-400'} transition-all duration-300`}>{item.icon}</span>
+          )}
+          {activeTab === item.id && (
+            <div className="absolute -inset-1 bg-blue-50 rounded-full -z-10 animate-pulse-soft opacity-50"></div>
+          )}
+        </div>
+        <span className={`text-[9px] font-extrabold ${activeTab === item.id ? 'text-blue-600' : 'text-gray-400 opacity-60'}`}>{item.label}</span>
+      </button>
+    ))}
+  </div>
+</div>
+
+
+{/* Global Modals Moved from HomeGrid for perfect stacking */ }
+{
+  showCalendar && (
+    <CalendarView
+      transactions={transactions}
+      notices={notices}
+      events={events}
+      onClose={() => setShowCalendar(false)}
+      currentUser={loginName}
+      onRefreshEvents={fetchEvents}
+    />
+  )
+}
+
+{
+  showUsage && (
+    <UsageGuide onClose={() => setShowUsage(false)} />
+  )
+}
+
+{
+  showSettlement && (
+    <div className="absolute inset-0 z-[120] bg-white flex flex-col animate-fade-in-up">
+      <header className="h-14 bg-gradient-to-r from-green-500 to-teal-600 flex items-center justify-between px-4 shrink-0 text-white shadow-md">
+        <div className="flex items-center gap-2">
+          <span className="material-icons-round">calculate</span>
+          <span className="font-bold">월별 정산 내역</span>
+        </div>
+        <button onClick={() => setShowSettlement(false)} className="w-11 h-11 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 active:bg-white/40 transition-all">
+          <span className="material-icons-round text-2xl">close</span>
+        </button>
+      </header>
+
+      <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-gray-50 no-scrollbar">
+        {(() => {
+          const grouped: Record<string, { total: number, items: Transaction[] }> = {};
+          transactions.forEach(tx => {
+            if (tx.withdrawal > 0) {
+              const monthKey = tx.date.substring(0, 5); // YY.MM
+              if (!grouped[monthKey]) grouped[monthKey] = { total: 0, items: [] };
+              grouped[monthKey].total += tx.withdrawal;
+              grouped[monthKey].items.push(tx);
+            }
+          });
+          const sorted = Object.entries(grouped).sort((a, b) => b[0].localeCompare(a[0]));
+
+          if (sorted.length === 0) return (
+            <div className="flex flex-col items-center justify-center h-64 text-gray-400">
+              <span className="material-icons-round text-5xl mb-2">receipt_long</span>
+              <p className="text-sm">정산할 지출 내역이 없습니다.</p>
+            </div>
+          );
+
+          return sorted.map(([month, data]) => (
+            <div key={month} className="bg-white rounded-3xl p-5 shadow-sm border border-gray-100">
+              <div className="flex justify-between items-center mb-4 border-b border-gray-50 pb-3">
+                <h3 className="text-lg font-extrabold text-gray-800">20{month} 지출</h3>
+                <span className="text-xl font-bold text-red-500">-₩{data.total.toLocaleString()}</span>
+              </div>
+              <div className="space-y-3">
+                {data.items.map(tx => (
+                  <div key={tx.id} className="flex justify-between items-center text-sm">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="font-bold text-gray-700">{tx.content}</span>
+                      <span className="text-[10px] text-gray-400">{tx.date}</span>
+                    </div>
+                    <span className="text-gray-600 font-medium whitespace-nowrap">₩{tx.withdrawal.toLocaleString()}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ));
+        })()}
+      </div>
+    </div>
+  )
+}
+       </div >
+     </div >
+
+  {/* App Install Guide Modal */ }
+{
+  showAppInstallGuide && (
+    <AppInstallGuide
+      isOpen={showAppInstallGuide}
+      onClose={() => setShowAppInstallGuide(false)}
+      onInstallApp={() => {
+        // PWA install 이벤트 트리거
+        const event = new Event('beforeinstallprompt');
+        window.dispatchEvent(event);
+      }}
+    />
+  )
+}
+    </>
   );
 }
+
+// PWA Install 이벤트 감지
+useEffect(() => {
+  const handler = (e: Event) => {
+    e.preventDefault();
+    // PWA 설치 버튼을 사용할 수 있다는 이벤트
+    console.log('PWA install event detected');
+  };
+
+  window.addEventListener('beforeinstallprompt', handler);
+
+  return () => {
+    window.removeEventListener('beforeinstallprompt', handler);
+  };
+}, []);

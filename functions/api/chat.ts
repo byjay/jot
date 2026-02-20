@@ -3,9 +3,19 @@ interface Env {
     VITE_API_KEY: string;
     VITE_PERPLEXITY_API_KEY?: string;
     VITE_GROQ_API_KEY?: string;
+    VITE_GROQ_API_KEY_2?: string;
     PERPLEXITY_API_KEY?: string;
     GROQ_API_KEY?: string;
+    GROQ_API_KEY_2?: string;
 }
+
+// Groq 모델 순환 풀 (a.html의 openai/gpt-oss-120b 포함)
+const GROQ_MODEL_POOL = [
+    "openai/gpt-oss-120b",
+    "llama-3.3-70b-versatile",
+    "llama-3.1-8b-instant"
+];
+let groqRotationIndex = 0;
 
 /**
  * Shared SSE streaming handler for OpenAI-compatible APIs (Perplexity, Groq)
@@ -83,7 +93,11 @@ export const onRequestPost = async (context: any) => {
 
     const { prompt, systemPrompt, history = [], provider = 'perplexity', stream = true } = body;
     const apiKeyPplx = env.VITE_PERPLEXITY_API_KEY || env.PERPLEXITY_API_KEY;
-    const apiKeyGroq = env.VITE_GROQ_API_KEY || env.GROQ_API_KEY;
+    // Groq API 키 2개 풀
+    const groqKeys = [
+        env.VITE_GROQ_API_KEY || env.GROQ_API_KEY,
+        env.VITE_GROQ_API_KEY_2 || env.GROQ_API_KEY_2
+    ].filter(Boolean) as string[];
 
     if (!prompt) {
         return new Response(JSON.stringify({ error: "Prompt is required" }), { status: 400 });
@@ -143,20 +157,26 @@ export const onRequestPost = async (context: any) => {
         return new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json" } });
     }
 
-    // --- Provider: Groq (Llama 3.3 Fallback) ---
+    // --- Provider: Groq (모델+키 동시 순환) ---
     if (provider === 'groq') {
-        if (!apiKeyGroq) {
+        if (groqKeys.length === 0) {
             return new Response(JSON.stringify({ error: "Groq API Key Missing" }), { status: 500 });
         }
+
+        // 라운드 로빈: 모델 + API 키 동시 순환
+        const selectedModel = GROQ_MODEL_POOL[groqRotationIndex % GROQ_MODEL_POOL.length];
+        const selectedKey = groqKeys[groqRotationIndex % groqKeys.length];
+        groqRotationIndex++;
+        console.log(`[Groq] model: ${selectedModel}, key: #${(groqRotationIndex - 1) % groqKeys.length + 1}/${groqKeys.length}`);
 
         const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
             method: "POST",
             headers: {
-                "Authorization": `Bearer ${apiKeyGroq.trim()}`,
+                "Authorization": `Bearer ${selectedKey.trim()}`,
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({
-                model: "llama-3.3-70b-versatile",
+                model: selectedModel,
                 messages: [
                     { role: "system", content: systemPrompt || "You are a helpful assistant." },
                     ...history.map((m: any) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content })),
