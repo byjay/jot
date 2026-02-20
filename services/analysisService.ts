@@ -47,9 +47,23 @@ const GET_START_DATE = (name: string) => {
 
 // 1. Calculate Total Unpaid (Cumulative Shortage for Popup)
 export const calculateUnpaidStatus = (transactions: Transaction[]) => {
-  const today = new Date();
-  const currentYear = today.getFullYear();
-  const currentMonth = today.getMonth() + 1;
+  // Use latest transaction date as current date instead of today's date
+  const sortedByDate = [...transactions]
+    .filter(t => parseTransactionDate(t.date))
+    .sort((a, b) => {
+      const dateA = parseTransactionDate(a.date);
+      const dateB = parseTransactionDate(b.date);
+      if (!dateA || !dateB) return 0;
+      return (dateB.year - dateA.year) ||
+        (dateB.month - dateA.month) ||
+        (dateB.day - dateA.day);
+    });
+
+  const latestTx = sortedByDate[0];
+  const latestDate = latestTx ? parseTransactionDate(latestTx.date) : null;
+
+  const currentYear = latestDate ? latestDate.year : new Date().getFullYear();
+  const currentMonth = latestDate ? latestDate.month : new Date().getMonth() + 1;
 
   const unpaidData: { name: string; shortage: number; labels: string }[] = [];
 
@@ -60,14 +74,14 @@ export const calculateUnpaidStatus = (transactions: Transaction[]) => {
     const fee = MONTHLY_FEE_RULES(member);
 
     // 1. Calculate Expected Amount (from Member's Start Date to Now)
-    // Exclude current month: only calculate liability up to the previous month
+    // Include current month in expected amount, but exclude from paid
     let expectedMonths = 0;
-    if (currentYear > startYear || (currentYear === startYear && currentMonth > startMonth)) {
-      expectedMonths = (currentYear - startYear) * 12 + (currentMonth - startMonth);
+    if (currentYear >= startYear && currentMonth >= startMonth) {
+      expectedMonths = (currentYear - startYear) * 12 + (currentMonth - startMonth) + 1;
     }
     const expectedAmount = expectedMonths * fee;
 
-    // 2. Calculate Paid Amount (Sum deposits on/after Start Date)
+    // 2. Calculate Paid Amount (Sum deposits on/after Start Date, excluding current month)
     const paidAmount = transactions.reduce((sum, t) => {
       if (t.content !== member || t.deposit <= 0) return sum;
 
@@ -75,6 +89,11 @@ export const calculateUnpaidStatus = (transactions: Transaction[]) => {
       if (!parsedDate) return sum; // 파싱 실패 시 건너뜀
 
       const { year: txYear, month: txMonth } = parsedDate;
+
+      // Exclude payments made in the current month
+      if (txYear === currentYear && txMonth === currentMonth) {
+        return sum;
+      }
 
       // Only count payments made within the liability period
       if (txYear > startYear || (txYear === startYear && txMonth >= startMonth)) {
