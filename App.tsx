@@ -69,6 +69,18 @@ export default function App() {
     }
   }, []);
 
+  // Sync transactions with localStorage when updated
+  useEffect(() => {
+    const savedTransactions = getLedger();
+    // 저장된 데이터가 현재 데이터보다 많으면 저장된 것 사용
+    if (savedTransactions.length > transactions.length) {
+      setTransactions(savedTransactions);
+    } else if (savedTransactions.length < transactions.length) {
+      // 현재 데이터가 더 많으면 저장
+      saveLedger(transactions);
+    }
+  }, [transactions]);
+
   // Navigation State
   const [activeTab, setActiveTab] = useState<'home' | 'ledger' | 'stats' | 'community' | 'admin' | 'all'>('home');
 
