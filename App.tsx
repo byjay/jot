@@ -794,9 +794,34 @@ export default function App() {
 
   const handleChatError = (err: any, aiMsgId: number) => {
     console.error(err);
+
+    // 에러 원인 분석
+    let errorMessage = "알 수 없는 오류가 발생했습니다.";
+    const errorType = err?.message || err?.toString() || '';
+
+    if (errorType.includes('rate limit') || errorType.includes('429')) {
+      errorMessage = "⏱️ API 요청이 너무 많습니다. 잠시 후 다시 시도해주세요.";
+    } else if (errorType.includes('network') || errorType.includes('fetch')) {
+      errorMessage = "🌐 네트워크 연결 오류가 발생했습니다. 인터넷 연결을 확인해주세요.";
+    } else if (errorType.includes('timeout') || errorType.includes('timed out')) {
+      errorMessage = "⏰ 응답 시간이 초과되었습니다. 다시 시도해주세요.";
+    } else if (errorType.includes('unauthorized') || errorType.includes('401')) {
+      errorMessage = "🔐 인증 오류가 발생했습니다. 관리자에게 문의해주세요.";
+    } else if (errorType.includes('server error') || errorType.includes('500')) {
+      errorMessage = "🔴 서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.";
+    }
+
+    // 사용자에게 명확한 에러 메시지 표시
     setChatMessages(prev => prev.map(msg =>
-      msg.id === aiMsgId ? { ...msg, content: `아이구... 피곤하다 이제 말몬하겄다. 나주에 놀자고해~` } : msg
+      msg.id === aiMsgId ? { ...msg, content: errorMessage } : msg
     ));
+
+    // 에러 로깅
+    console.error('[채팅 에러]', {
+      message: errorMessage,
+      originalError: errorType,
+      timestamp: new Date().toISOString()
+    });
   };
 
   const handleQuickPrompt = (prompt: string) => {
