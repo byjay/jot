@@ -654,7 +654,13 @@ export default function App() {
 
       setTransactions(merged);
       await saveLedger(merged);
-      alert(`데이터가 ${merged.length}건으로 업데이트 되었습니다.`);
+
+      // 최신 거래 날짜 및 시간 표시
+      const latestTx = merged[0];
+      const now = new Date();
+      const updateTime = now.toISOString().replace('T', ' ').substring(0, 19);
+
+      alert(`데이터가 ${merged.length}건으로 업데이트 되었습니다.\n\n최종 입금 내역 업데이트 기준일: ${latestTx?.date || 'N/A'}\n시스템 업데이트 시간: ${updateTime}`);
     } catch (error) {
       alert("데이터 처리 중 오류가 발생했습니다.");
       console.error(error);
