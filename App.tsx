@@ -69,6 +69,13 @@ export default function App() {
     }
   }, []);
 
+  // Navigation State
+  const [activeTab, setActiveTab] = useState<'home' | 'ledger' | 'stats' | 'community' | 'admin' | 'all'>('home');
+
+  // Data State
+  const [transactions, setTransactions] = useState<Transaction[]>(INITIAL_DATA);
+  const [totalBalance, setTotalBalance] = useState<number>(0);
+
   // Sync transactions with localStorage when updated
   useEffect(() => {
     const savedTransactions = getLedger();
@@ -80,13 +87,6 @@ export default function App() {
       saveLedger(transactions);
     }
   }, [transactions]);
-
-  // Navigation State
-  const [activeTab, setActiveTab] = useState<'home' | 'ledger' | 'stats' | 'community' | 'admin' | 'all'>('home');
-
-  // Data State
-  const [transactions, setTransactions] = useState<Transaction[]>(INITIAL_DATA);
-  const [totalBalance, setTotalBalance] = useState<number>(0);
 
   // Global Filter State
   const [filterYear, setFilterYear] = useState<string>('all');
