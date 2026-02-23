@@ -1,7 +1,7 @@
 // Build Version: 2026.02.13.0412
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { INITIAL_DATA } from './constants';
-import { Transaction, Notice, Receipt, ChatMessage } from './types';
+import type { Transaction, Notice, Receipt, ChatMessage, Event } from './types';
 import { processExcelData, mapContent } from './services/dataService';
 import { MEMBERS_LIST, calculateUnpaidStatus, getPaymentSummaryForAI, NICKNAME_MAP } from './services/analysisService';
 import { streamChatResponse, analyzeReceiptWithAI } from './services/aiService';
