@@ -1,23 +1,29 @@
 /**
- * AI Chatbot - Groq API with Environment Variables
+ * AI Chatbot for Payment Inquiries (Perplexity & Groq)
+ * Unified with KST Timezone and Meeting Knowledge.
  */
 
-const API_KEY = import.meta.env.VITE_GROQ_API_KEY 
-const ENDPOINT = import.meta.env.VITE_GROQ_ENDPOINT || "https://api.groq.com/openai/v1/chat/completions";
-const MODEL_ID = import.meta.env.VITE_GROQ_MODEL || "openai/gpt-oss-120b";
 const KST_OFFSET = 9 * 60 * 60 * 1000;
 
 export async function* streamChatResponse(
     history: any[],
     text: string,
-    provider: 'perplexity' | 'groq' = 'groq',
+    provider: 'perplexity' | 'groq' = 'perplexity',
     context: string = "",
     userName: string = 'Unknown'
 ) {
     const kstDate = new Date(Date.now() + KST_OFFSET);
     const kstString = kstDate.toISOString().replace('T', ' ').substring(0, 19);
 
-    const systemPrompt = `[역할]
+    const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            prompt: text,
+            history: history,
+            provider: provider,
+            userName: userName,
+            systemPrompt: `[역할]
 너는 사이좋계 모임의 AI 비서 "봉구"다.
 현재 한국 시간(KST)은 ${kstString}이다. 너는 한국에 있는 비서다.
 
@@ -44,7 +50,7 @@ export async function* streamChatResponse(
 [말투 가이드]
 - 정중하고 따뜻하지 않은 경상도 반말 사용 (억지로 "~노", "~카이" 같은 어미를 붙이지 말라)
 - 자연스러운 경상도 구어체를 사용해라.
-- **질문할 때는 어미를 "~고?" 혹은 "~나?" 사용** (예: "밥은 먹었나?", "어디 가노?", "뭐라꼬?")
+- **질문할 때는 어미를 "~고?" 혹은 "~나?" 사용** (예: "밥은 먹었나?", "어디 가노?", "뭐라�?")
 - 호칭: 루매루매(이해경), 처리(김봉철), 정장(김봉정), 상태(곽상태), 배사장(배정길), 하누기(이한욱), 말이네 말(황상호)
 
 [인사말 가이드 - 반드시 준수]
@@ -68,79 +74,40 @@ ${context}
 - 예: "부산 날씨가 궁금하나? 잠시만 기다리바라. [[WEATHER_SEARCH|부산]]"
 - 지원 지역: 부산, 서울, 인천, 대구, 대전, 광주, 울산, 세종, 제주 등
 
-인용 표시([1], [4] 등) 절대 금지. 모든 리스트는 표(Table)로 만들어라. 따뜻하고 아주 똑똑하게 답해라.`;
-
-    const response = await fetch(ENDPOINT, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${API_KEY}`
-        },
-        body: JSON.stringify({
-            "model": MODEL_ID,
-            "messages": [
-                { "role": "system", "content": systemPrompt },
-                ...history.map((m: any) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content })),
-                { "role": "user", "content": text }
-            ],
-            "stream": true
+인용 표시([1], [4] 등) 절대 금지. 모든 리스트는 표(Table)로 만들어라. 따뜻하고 아주 똑똑하게 답해라.`,
+            stream: true
         })
     });
 
     if (!response.ok) {
         const errData = await response.json().catch(() => ({}));
-        throw new Error(errData.error?.message || "AI 연결 실패");
+        throw new Error(errData.error || "AI 연결 실패");
     }
 
     const reader = response.body?.getReader();
     const decoder = new TextDecoder();
 
     if (reader) {
-        let buffer = "";
         while (true) {
             const { done, value } = await reader.read();
             if (done) break;
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split("\n");
-            buffer = lines.pop() || "";
-            for (const line of lines) {
-                if (line.startsWith("data: ")) {
-                    const dataStr = line.slice(6).trim();
-                    if (dataStr === "[DONE]") continue;
-                    try {
-                        const json = JSON.parse(dataStr);
-                        const text = json.choices?.[0]?.delta?.content;
-                        if (text) {
-                            yield text;
-                        }
-                    } catch (e) { }
-                }
-            }
+            const chunk = decoder.decode(value);
+            yield chunk;
         }
     }
 }
 
-// Receipt analysis using Groq API
+// Receipt analysis using Perplexity
 export async function analyzeReceiptWithAI(dataUrl: string): Promise<any | null> {
     try {
-        const response = await fetch(ENDPOINT, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${API_KEY}`
-            },
+        const response = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                "model": MODEL_ID,
-                "messages": [
-                    {
-                        "role": "system",
-                        "content": "영수증 분석 전문가로서 깔끔하게 품목, 날짜, 카테고리를 정확히 추출해라. JSON 형식으로만 답변해라."
-                    },
-                    {
-                        "role": "user",
-                        "content": `이 영수증 이미지를 분석해서 JSON 형식으로 답변줘. { "amount": number, "items": string, "purchaseDate": string, "category": string } 데이터URL: ${dataUrl.substring(0, 100)}...`
-                    }
-                ]
+                prompt: `이 영수증 이미지를 분석해서 JSON 형식으로 답변줘. { "amount": number, "items": string, "purchaseDate": string, "category": string } 데이터URL: ${dataUrl.substring(0, 100)}...`,
+                provider: 'perplexity',
+                systemPrompt: '영수증 분석 전문가로서 깔끔하게 품목, 날짜, 카테고리를 정확히 추출해라. JSON 형식으로만 답변해라.',
+                stream: false
             })
         });
 
