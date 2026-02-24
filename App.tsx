@@ -1076,7 +1076,7 @@ export default function App() {
         </div>
         {/* Chat Full-Screen Overlay */}
         {showChat && (
-          <div className="absolute inset-0 z-[100] bg-white flex flex-col animate-fade-in-up">
+          <div className="absolute inset-0 z-[9999] bg-white flex flex-col animate-fade-in-up">
             <header className="h-14 bg-gradient-to-r from-blue-600 to-indigo-700 flex items-center justify-between px-4 shrink-0 text-white shadow-md">
               <div className="flex items-center gap-2">
                 <span className="material-icons-round text-xl">psychology</span>
