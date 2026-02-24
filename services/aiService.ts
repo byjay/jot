@@ -2,7 +2,7 @@
  * AI Chatbot - Groq API with Environment Variables
  */
 
-const API_KEY = import.meta.env.VITE_GROQ_API_KEY ;
+const API_KEY = import.meta.env.VITE_GROQ_API_KEY 
 const ENDPOINT = import.meta.env.VITE_GROQ_ENDPOINT || "https://api.groq.com/openai/v1/chat/completions";
 const MODEL_ID = import.meta.env.VITE_GROQ_MODEL || "openai/gpt-oss-120b";
 const KST_OFFSET = 9 * 60 * 60 * 1000;

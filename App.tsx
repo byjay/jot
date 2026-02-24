@@ -1013,6 +1013,67 @@ export default function App() {
           );
         })()}
 
+
+        {/* Main Content - Active Tab Based Rendering */}
+        <div className="flex-1 overflow-y-auto bg-gray-50 no-scrollbar">
+          {activeTab === 'home' && (
+            <HomeGrid
+              onNavigate={(tab) => setActiveTab(tab)}
+              onShowClaims={() => setShowClaimModal(true)}
+              isAdmin={isAdmin}
+              transactions={transactions}
+              loginName={loginName}
+              onStartAI={(msg) => handleSendMessage(msg)}
+              events={events}
+              showCalendar={showCalendar}
+              setShowCalendar={setShowCalendar}
+              showSettlement={showSettlement}
+              setShowSettlement={setShowSettlement}
+              showUsage={showUsage}
+              setShowUsage={setShowUsage}
+              notices={notices}
+            />
+          )}
+          
+          {activeTab === 'ledger' && (
+            <Dashboard
+              transactions={transactions}
+              onUpdateTransaction={handleEditTransaction}
+              filterYear={filterYear}
+              filterMonth={filterMonth}
+              filterContent={filterContent}
+              filterType={filterType}
+              onFilterYear={setFilterYear}
+              onFilterMonth={setFilterMonth}
+              onFilterContent={setFilterContent}
+              onFilterType={setFilterType}
+            />
+          )}
+          
+          {activeTab === 'stats' && (
+            <Statistics transactions={transactions} />
+          )}
+          
+          {activeTab === 'community' && (
+            <Community
+              notices={notices}
+              events={events}
+              loginName={loginName}
+              isAdmin={isAdmin}
+              onRefreshNotices={fetchNotices}
+              onRefreshEvents={fetchEvents}
+              onDeleteNotice={handleDeleteNotice}
+              onDeleteVote={handleDeleteVote}
+            />
+          )}
+          
+          {activeTab === 'admin' && isAdmin && (
+            <AdminPanel
+              onUpdateData={handleUpdateData}
+              transactions={transactions}
+            />
+          )}
+        </div>
         {/* Chat Full-Screen Overlay */}
         {showChat && (
           <div className="absolute inset-0 z-[100] bg-white flex flex-col animate-fade-in-up">
