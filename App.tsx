@@ -730,7 +730,6 @@ export default function App() {
     { id: 'home', icon: 'home', label: '홈' },
     { id: 'ledger', icon: 'account_balance_wallet', label: '장부' },
     { id: 'stats', icon: 'pie_chart', label: '통계' },
-    { id: 'chat', icon: 'smart_toy', label: '봉구와대화', image: '/dad_dancing.png' },
     { id: 'community', icon: 'forum', label: '소통' },
     { id: 'all', icon: 'menu', label: '전체' },
   ];
@@ -934,84 +933,68 @@ export default function App() {
             </h1>
           </div>
 
-          <div className="absolute right-4 flex items-center gap-1">
-            <button onClick={() => setShowNotification(true)} className="p-2 relative rounded-full hover:bg-gray-100 transition-colors">
-              <span className="material-icons-round text-gray-700 text-xl">notifications</span>
-              {notificationData.unpaid && <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white"></span>}
-            </button>
-            {isAdmin && (
-              <button onClick={() => setActiveTab('admin')} className="p-2 rounded-full hover:bg-gray-100 transition-colors">
-                <span className="material-icons-round text-gray-500 text-xl">settings</span>
-              </button>
-            )}
-            <button
-              onClick={() => setShowAppInstallGuide(true)}
-              className="p-2 rounded-full hover:bg-blue-100 transition-colors"
-              title="앱 설치 안내"
-            >
-              <span className="material-icons-round text-blue-600 text-xl">install_mobile</span>
-            </button>
-          </div>
         </header>
 
         {/* Global Filter Bar - Only for Ledger Tab */}
-        {activeTab === 'ledger' && (() => {
-          const years = Array.from(new Set(transactions.map(t => '20' + t.date.split('.')[0]))).sort().reverse();
-          const months = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
-          const isFiltered = filterType !== 'all' || filterYear !== 'all' || filterMonth !== 'all' || filterContent !== 'all';
+        {
+          activeTab === 'ledger' && (() => {
+            const years = Array.from(new Set(transactions.map(t => '20' + t.date.split('.')[0]))).sort().reverse();
+            const months = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+            const isFiltered = filterType !== 'all' || filterYear !== 'all' || filterMonth !== 'all' || filterContent !== 'all';
 
-          return (
-            <div className="bg-white border-b border-gray-200 px-3 py-2 z-30 sticky top-14 shadow-sm space-y-2">
-              <div className="flex justify-between items-center mb-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="material-icons-round text-base text-blue-600">filter_list</span>
-                  <span className="text-xs font-bold text-gray-800 tracking-tight">상세 필터</span>
-                </div>
-                {isFiltered && (
-                  <button
-                    onClick={() => { setFilterYear('all'); setFilterMonth('all'); setFilterContent('all'); setFilterType('all'); }}
-                    className="text-[9px] bg-red-100 text-red-600 px-2.5 py-1 rounded-full font-black hover:bg-red-200 transition-colors uppercase tracking-wider"
-                  >
-                    Reset
-                  </button>
-                )}
-              </div>
-
-              {/* Compact Year & Type Row */}
-              <div className="flex flex-col gap-1.5">
-                <div className="flex gap-1 overflow-x-auto no-scrollbar pb-1">
-                  <button onClick={() => setFilterYear('all')} className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${filterYear === 'all' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-500 border-gray-200'}`}>전체</button>
-                  {years.map(year => (
-                    <button key={year} onClick={() => setFilterYear(year)} className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${filterYear === year ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-500 border-gray-200'}`}>{year}년</button>
-                  ))}
-                </div>
-
-                <div className="flex gap-1 overflow-x-auto no-scrollbar pb-1">
-                  <button onClick={() => setFilterMonth('all')} className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${filterMonth === 'all' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-500 border-gray-200'}`}>전체</button>
-                  {months.map(month => (
-                    <button key={month} onClick={() => setFilterMonth(month)} className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${filterMonth === month ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-500 border-gray-200'}`}>{month}월</button>
-                  ))}
-                </div>
-
-                <div className="flex gap-1 overflow-x-auto no-scrollbar pb-1">
-                  {['all', 'deposit', 'withdrawal'].map(type => (
-                    <button key={type} onClick={() => setFilterType(type as any)} className={`shrink-0 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${filterType === type ? (type === 'deposit' ? 'bg-emerald-500 text-white border-emerald-500' : type === 'withdrawal' ? 'bg-rose-500 text-white border-rose-500' : 'bg-gray-800 text-white border-gray-800') : 'bg-white text-gray-500 border-gray-200'}`}>
-                      {type === 'all' ? '전체유형' : type === 'deposit' ? '입금' : '출금'}
+            return (
+              <div className="bg-white border-b border-gray-200 px-3 py-2 z-30 sticky top-14 shadow-sm space-y-2">
+                <div className="flex justify-between items-center mb-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="material-icons-round text-base text-blue-600">filter_list</span>
+                    <span className="text-xs font-bold text-gray-800 tracking-tight">상세 필터</span>
+                  </div>
+                  {isFiltered && (
+                    <button
+                      onClick={() => { setFilterYear('all'); setFilterMonth('all'); setFilterContent('all'); setFilterType('all'); }}
+                      className="text-[9px] bg-red-100 text-red-600 px-2.5 py-1 rounded-full font-black hover:bg-red-200 transition-colors uppercase tracking-wider"
+                    >
+                      Reset
                     </button>
-                  ))}
+                  )}
                 </div>
 
-                <div className="flex gap-1 overflow-x-auto no-scrollbar pb-1">
-                  <button onClick={() => setFilterContent('all')} className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${filterContent === 'all' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-500 border-gray-200'}`}>전체멤버</button>
-                  {MEMBERS_LIST.map(name => (
-                    <button key={name} onClick={() => setFilterContent(name)} className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${filterContent === name ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-500 border-gray-200'}`}>{name}</button>
-                  ))}
+                {/* Compact Year & Type Row */}
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex gap-1 overflow-x-auto no-scrollbar pb-1">
+                    <button onClick={() => setFilterYear('all')} className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${filterYear === 'all' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-500 border-gray-200'}`}>전체</button>
+                    {years.map(year => (
+                      <button key={year} onClick={() => setFilterYear(year)} className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${filterYear === year ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-500 border-gray-200'}`}>{year}년</button>
+                    ))}
+                  </div>
+
+                  <div className="flex gap-1 overflow-x-auto no-scrollbar pb-1">
+                    <button onClick={() => setFilterMonth('all')} className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${filterMonth === 'all' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-500 border-gray-200'}`}>전체</button>
+                    {months.map(month => (
+                      <button key={month} onClick={() => setFilterMonth(month)} className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${filterMonth === month ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-500 border-gray-200'}`}>{month}월</button>
+                    ))}
+                  </div>
+
+                  <div className="flex gap-1 overflow-x-auto no-scrollbar pb-1">
+                    {['all', 'deposit', 'withdrawal'].map(type => (
+                      <button key={type} onClick={() => setFilterType(type as any)} className={`shrink-0 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${filterType === type ? (type === 'deposit' ? 'bg-emerald-500 text-white border-emerald-500' : type === 'withdrawal' ? 'bg-rose-500 text-white border-rose-500' : 'bg-gray-800 text-white border-gray-800') : 'bg-white text-gray-500 border-gray-200'}`}>
+                        {type === 'all' ? '전체유형' : type === 'deposit' ? '입금' : '출금'}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex gap-1 overflow-x-auto no-scrollbar pb-1">
+                    <button onClick={() => setFilterContent('all')} className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${filterContent === 'all' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-500 border-gray-200'}`}>전체멤버</button>
+                    {MEMBERS_LIST.map(name => (
+                      <button key={name} onClick={() => setFilterContent(name)} className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${filterContent === name ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-500 border-gray-200'}`}>{name}</button>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
 
-          );
-        })()}
+            );
+          })()
+        }
 
 
         {/* Main Content - Active Tab Based Rendering */}
@@ -1023,7 +1006,7 @@ export default function App() {
               isAdmin={isAdmin}
               transactions={transactions}
               loginName={loginName}
-              onStartAI={(msg) => handleSendMessage(msg)}
+
               events={events}
               showCalendar={showCalendar}
               setShowCalendar={setShowCalendar}
@@ -1034,7 +1017,7 @@ export default function App() {
               notices={notices}
             />
           )}
-          
+
           {activeTab === 'ledger' && (
             <Dashboard
               transactions={transactions}
@@ -1049,11 +1032,11 @@ export default function App() {
               onFilterType={setFilterType}
             />
           )}
-          
+
           {activeTab === 'stats' && (
             <Statistics transactions={transactions} />
           )}
-          
+
           {activeTab === 'community' && (
             <Community
               notices={notices}
@@ -1066,125 +1049,170 @@ export default function App() {
               onDeleteVote={handleDeleteVote}
             />
           )}
-          
+
           {activeTab === 'admin' && isAdmin && (
             <AdminPanel
               onUpdateData={handleUpdateData}
               transactions={transactions}
             />
           )}
+
+          {activeTab === 'all' && (
+            <div className="p-5 space-y-4 animate-fade-in">
+              <h2 className="text-lg font-extrabold text-gray-800 mb-2">전체 메뉴</h2>
+              {[
+                { icon: 'account_balance_wallet', label: '장부 보기', tab: 'ledger', color: 'text-orange-500', bg: 'bg-orange-50' },
+                { icon: 'pie_chart', label: '통계 분석', tab: 'stats', color: 'text-blue-500', bg: 'bg-blue-50' },
+                { icon: 'forum', label: '공지/영수증', tab: 'community', color: 'text-emerald-500', bg: 'bg-emerald-50' },
+                { icon: 'celebration', label: '이벤트/캘린더', tab: 'calendar', color: 'text-pink-500', bg: 'bg-pink-50' },
+                { icon: 'calculate', label: '월별 정산', tab: 'settlement', color: 'text-green-500', bg: 'bg-green-50' },
+                { icon: 'menu_book', label: '사용 매뉴얼', tab: 'usage', color: 'text-indigo-500', bg: 'bg-indigo-50' },
+              ].map(item => (
+                <button
+                  key={item.tab}
+                  onClick={() => {
+                    if (item.tab === 'calendar') setShowCalendar(true);
+                    else if (item.tab === 'settlement') setShowSettlement(true);
+                    else if (item.tab === 'usage') setShowUsage(true);
+                    else setActiveTab(item.tab as any);
+                  }}
+                  className="w-full flex items-center gap-4 p-4 bg-white rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all active:scale-[0.98]"
+                >
+                  <div className={`w-12 h-12 ${item.bg} rounded-xl flex items-center justify-center`}>
+                    <span className={`material-icons-round text-2xl ${item.color}`}>{item.icon}</span>
+                  </div>
+                  <span className="text-sm font-bold text-gray-700">{item.label}</span>
+                  <span className="material-icons-round text-gray-300 ml-auto">chevron_right</span>
+                </button>
+              ))}
+              {isAdmin && (
+                <button
+                  onClick={() => setActiveTab('admin')}
+                  className="w-full flex items-center gap-4 p-4 bg-white rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all active:scale-[0.98]"
+                >
+                  <div className="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center">
+                    <span className="material-icons-round text-2xl text-gray-600">admin_panel_settings</span>
+                  </div>
+                  <span className="text-sm font-bold text-gray-700">관리자 패널</span>
+                  <span className="material-icons-round text-gray-300 ml-auto">chevron_right</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
         {/* Chat Full-Screen Overlay */}
-        {showChat && (
-          <div className="absolute inset-0 z-[9999] bg-white flex flex-col animate-fade-in-up">
-            <header className="h-14 bg-gradient-to-r from-blue-600 to-indigo-700 flex items-center justify-between px-4 shrink-0 text-white shadow-md">
-              <div className="flex items-center gap-2">
-                <span className="material-icons-round text-xl">psychology</span>
-                <span className="font-bold text-sm">봉구와 대화</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => {
-                    handleClearChat();
-                  }}
-                  className="h-10 px-3 flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 active:bg-white/30 transition-all text-[11px] font-bold border border-white/20"
-                  title="대화 지우기"
-                >
-                  <span className="material-icons-round text-sm">delete_sweep</span>
-                  기록 삭제
-                </button>
-                <button onClick={() => setShowChat(false)} className="w-14 h-11 flex items-center justify-center rounded-xl bg-red-500 hover:bg-red-600 active:bg-red-700 transition-all shadow-lg ml-1">
-                  <span className="material-icons-round text-2xl">close</span>
-                </button>
-              </div>
-            </header>
-
-            {/* Fixed Quick Action Buttons */}
-            <div className="shrink-0 px-4 py-2 bg-white border-b border-gray-100 flex gap-2 overflow-x-auto no-scrollbar">
-              {
-                quickPrompts.map((prompt, idx) => (
+        {
+          showChat && (
+            <div className="absolute inset-0 z-[9999] bg-white flex flex-col animate-fade-in-up">
+              <header className="h-14 bg-gradient-to-r from-blue-600 to-indigo-700 flex items-center justify-between px-4 shrink-0 text-white shadow-md">
+                <div className="flex items-center gap-2">
+                  <span className="material-icons-round text-xl">psychology</span>
+                  <span className="font-bold text-sm">봉구와 대화</span>
+                </div>
+                <div className="flex items-center gap-2">
                   <button
-                    key={idx}
-                    onClick={() => handleSendMessage(prompt)}
-                    disabled={isTyping}
-                    className="shrink-0 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 text-blue-700 rounded-full text-xs font-bold transition-all border border-blue-100 disabled:opacity-50"
+                    onClick={() => {
+                      handleClearChat();
+                    }}
+                    className="h-10 px-3 flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 active:bg-white/30 transition-all text-[11px] font-bold border border-white/20"
+                    title="대화 지우기"
                   >
-                    {prompt}
+                    <span className="material-icons-round text-sm">delete_sweep</span>
+                    기록 삭제
                   </button>
-                ))
-              }
-            </div>
+                  <button onClick={() => setShowChat(false)} className="w-14 h-11 flex items-center justify-center rounded-xl bg-red-500 hover:bg-red-600 active:bg-red-700 transition-all shadow-lg ml-1">
+                    <span className="material-icons-round text-2xl">close</span>
+                  </button>
+                </div>
+              </header>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50 flex flex-col no-scrollbar">
-              {chatMessages.length === 0 && (
-                <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 mt-4 text-center">
-                  <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <span className="material-icons-round text-white text-2xl">psychology</span>
-                  </div>
-                  <p className="text-sm text-gray-700 leading-relaxed">
-                    <span className="font-bold text-blue-600">{NICKNAME_MAP[loginName] || loginName}</span>! 나 <span className="font-bold text-purple-600">봉구</span>다~ 👋<br />
-                    궁금한 거 있으면 바로 물어봐라!<br />
-                    위에 추천 질문 눌러도 된다~
-                  </p>
-                </div>
-              )}
-              {chatMessages.map(msg => (
-                <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[80%] group relative`}>
-                    <div className={`px-4 py-3 rounded-2xl text-sm shadow-sm ${msg.role === 'user'
-                      ? 'bg-blue-600 text-white rounded-tr-none'
-                      : 'bg-white text-gray-800 rounded-tl-none border border-gray-100'}`}>
-                      {msg.role === 'assistant' ? renderMarkdown(msg.content) : msg.content}
-                    </div>
-                    <div className={`flex items-center gap-1 mt-1 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                      <span className="text-[10px] text-gray-400">{msg.timestamp}</span>
-                      {msg.role === 'assistant' && (
-                        <button
-                          onClick={() => handleCopyMessage(msg.content, msg.id)}
-                          className="opacity-0 group-hover:opacity-100 transition-opacity p-1"
-                        >
-                          <span className="material-icons-round text-xs text-gray-400">
-                            {copiedMessageId === msg.id ? 'check' : 'content_copy'}
-                          </span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-              {isTyping && (
-                <div className="flex justify-start">
-                  <div className="bg-white px-4 py-3 rounded-2xl rounded-tl-none border border-gray-100 flex items-center gap-1 shadow-sm">
-                    <div className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce"></div>
-                    <div className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce [animation-delay:0.2s]"></div>
-                    <div className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce [animation-delay:0.4s]"></div>
-                  </div>
-                </div>
-              )}
-              <div ref={chatEndRef} />
-            </div>
+              {/* Fixed Quick Action Buttons */}
+              <div className="shrink-0 px-4 py-2 bg-white border-b border-gray-100 flex gap-2 overflow-x-auto no-scrollbar">
+                {
+                  quickPrompts.map((prompt, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => handleSendMessage(prompt)}
+                      disabled={isTyping}
+                      className="shrink-0 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 text-blue-700 rounded-full text-xs font-bold transition-all border border-blue-100 disabled:opacity-50"
+                    >
+                      {prompt}
+                    </button>
+                  ))
+                }
+              </div>
 
-            <div className="p-4 bg-white border-t border-gray-100 flex gap-2 items-center shrink-0">
-              <input
-                ref={chatInputRef}
-                type="text"
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-                placeholder="질문을 입력하세요..."
-                className="flex-1 bg-gray-50 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
-                disabled={isTyping}
-              />
-              <button
-                onClick={() => handleSendMessage()}
-                disabled={isTyping || !chatInput.trim()}
-                className="w-12 h-12 bg-blue-600 text-white rounded-xl flex items-center justify-center shadow-lg shadow-blue-200 disabled:opacity-50 transition-all active:scale-95"
-              >
-                <span className="material-icons-round">send</span>
-              </button>
+              <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50 flex flex-col no-scrollbar">
+                {chatMessages.length === 0 && (
+                  <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 mt-4 text-center">
+                    <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <span className="material-icons-round text-white text-2xl">psychology</span>
+                    </div>
+                    <p className="text-sm text-gray-700 leading-relaxed">
+                      <span className="font-bold text-blue-600">{NICKNAME_MAP[loginName] || loginName}</span>! 나 <span className="font-bold text-purple-600">봉구</span>다~ 👋<br />
+                      궁금한 거 있으면 바로 물어봐라!<br />
+                      위에 추천 질문 눌러도 된다~
+                    </p>
+                  </div>
+                )}
+                {chatMessages.map(msg => (
+                  <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                    <div className={`max-w-[80%] group relative`}>
+                      <div className={`px-4 py-3 rounded-2xl text-sm shadow-sm ${msg.role === 'user'
+                        ? 'bg-blue-600 text-white rounded-tr-none'
+                        : 'bg-white text-gray-800 rounded-tl-none border border-gray-100'}`}>
+                        {msg.role === 'assistant' ? renderMarkdown(msg.content) : msg.content}
+                      </div>
+                      <div className={`flex items-center gap-1 mt-1 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                        <span className="text-[10px] text-gray-400">{msg.timestamp}</span>
+                        {msg.role === 'assistant' && (
+                          <button
+                            onClick={() => handleCopyMessage(msg.content, msg.id)}
+                            className="opacity-0 group-hover:opacity-100 transition-opacity p-1"
+                          >
+                            <span className="material-icons-round text-xs text-gray-400">
+                              {copiedMessageId === msg.id ? 'check' : 'content_copy'}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                {isTyping && (
+                  <div className="flex justify-start">
+                    <div className="bg-white px-4 py-3 rounded-2xl rounded-tl-none border border-gray-100 flex items-center gap-1 shadow-sm">
+                      <div className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce"></div>
+                      <div className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce [animation-delay:0.2s]"></div>
+                      <div className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce [animation-delay:0.4s]"></div>
+                    </div>
+                  </div>
+                )}
+                <div ref={chatEndRef} />
+              </div>
+
+              <div className="p-4 bg-white border-t border-gray-100 flex gap-2 items-center shrink-0">
+                <input
+                  ref={chatInputRef}
+                  type="text"
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+                  placeholder="질문을 입력하세요..."
+                  className="flex-1 bg-gray-50 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  disabled={isTyping}
+                />
+                <button
+                  onClick={() => handleSendMessage()}
+                  disabled={isTyping || !chatInput.trim()}
+                  className="w-12 h-12 bg-blue-600 text-white rounded-xl flex items-center justify-center shadow-lg shadow-blue-200 disabled:opacity-50 transition-all active:scale-95"
+                >
+                  <span className="material-icons-round">send</span>
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          )
+        }
 
         {/* AI Transaction Confirmation Modal */}
         {
@@ -1477,17 +1505,19 @@ export default function App() {
         }
 
         {/* App Install Guide Modal */}
-        {showAppInstallGuide && (
-          <AppInstallGuide
-            isOpen={showAppInstallGuide}
-            onClose={() => setShowAppInstallGuide(false)}
-            onInstallApp={() => {
-              const event = new Event('beforeinstallprompt');
-              window.dispatchEvent(event);
-            }}
-          />
-        )}
-      </div>
+        {
+          showAppInstallGuide && (
+            <AppInstallGuide
+              isOpen={showAppInstallGuide}
+              onClose={() => setShowAppInstallGuide(false)}
+              onInstallApp={() => {
+                const event = new Event('beforeinstallprompt');
+                window.dispatchEvent(event);
+              }}
+            />
+          )
+        }
+      </div >
     </div >
   );
 }
