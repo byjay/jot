@@ -27,3 +27,5 @@ test_*.js
 test_*.html
 .wrangler
 android/.gradle
+.env.local
+.env.production
