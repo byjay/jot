@@ -52,7 +52,10 @@ export default function Dashboard({
     setFilterType('all');
   };
 
-  const formatMoney = (amount: number) => new Intl.NumberFormat('ko-KR').format(amount);
+  const formatMoney = (amount: number) => {
+    if (!amount || !isFinite(amount)) return '0';
+    return new Intl.NumberFormat('ko-KR').format(amount);
+  };
 
   const years = useMemo(() => {
     const s = new Set(transactions.map(t => '20' + t.date.split('.')[0]));
@@ -168,38 +171,54 @@ export default function Dashboard({
                     const isSystem = t.content.startsWith('@') || t.content.startsWith('!');
                     const day = t.date.split('.')[2];
                     return (
-                      <div key={t.id} className="flex items-center justify-between px-4 py-1.5 hover:bg-gray-50 transition-colors relative group">
-                        <div className="flex items-start gap-4 flex-1 min-w-0">
-                          <div className="flex flex-col items-center justify-center w-8 h-8 bg-gray-50 rounded-lg text-gray-700">
-                            <span className="text-sm font-bold leading-none">{day}</span>
-                          </div>
-                          <div className="flex flex-col min-w-0 mr-1">
-                            <div className="flex items-center gap-2">
-                              <span className={`text-sm font-bold truncate ${isSystem ? 'text-blue-600' : 'text-gray-900'}`}>
-                                {t.content === '!경조사' && t.memo ? t.memo : t.content}
-                              </span>
-                              {/* Admin Edit Trigger */}
-                              {currentUser === '김봉정' && (
-                                <button
-                                  onClick={() => setEditingTx({ ...t })}
-                                  className="text-gray-300 hover:text-blue-500 transition-colors"
-                                >
-                                  <span className="material-icons-round text-[14px]">edit</span>
-                                </button>
-                              )}
-                            </div>
+                      <div key={t.id} className="flex items-center justify-between px-4 py-1.5 hover:bg-gray-50 transition-colors relative group border-b border-gray-50 last:border-0">
+                        <div className="flex items-center gap-3 flex-1 min-w-0">
+                          {/* Date text instead of large blob */}
+                          <span className="text-[11px] font-bold text-gray-400 w-4 shrink-0">{day}</span>
+
+                          <div className="flex items-center gap-2 min-w-0 flex-1">
+                            <span className={`text-[13px] font-bold truncate ${isSystem ? 'text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded-md' : 'text-gray-800'}`}>
+                              {t.content === '!경조사' && t.memo ? t.memo : t.content}
+                            </span>
+
+                            {/* Thin vertical line */}
+                            <div className="h-2.5 w-[1px] bg-gray-200 shrink-0"></div>
+
+                            {/* Raw content or memo - compact */}
                             {(t.content !== t.rawContent || t.memo) && (
-                              <span className="text-[11px] text-gray-400 truncate font-mono mt-0.5">{t.rawContent}</span>
+                              <span className="text-[10px] text-gray-400 truncate max-w-[80px] font-medium">
+                                {t.memo || t.rawContent}
+                              </span>
                             )}
                           </div>
                         </div>
-                        <div className="text-right flex flex-col justify-center min-w-[80px]">
-                          {isDeposit ? <span className="text-sm font-bold text-blue-600 tracking-tight">+{formatMoney(t.deposit)}</span> : <span className="text-sm font-bold text-red-500 tracking-tight">-{formatMoney(t.withdrawal)}</span>}
-                          <div className="flex items-center justify-end gap-1 mt-0.5">
-                            <span className="text-[10px] text-gray-400">잔액</span>
-                            <span className="text-[11px] text-gray-500 font-medium font-mono tracking-tighter">{formatMoney(t.balance)}</span>
+
+                        {/* Amount & Balance in one compact block */}
+                        <div className="flex items-center gap-4 shrink-0 pl-2">
+                          <div className="text-right min-w-[70px]">
+                            <span className={`text-[13px] font-black tracking-tighter ${isDeposit ? 'text-blue-600' : 'text-rose-500'}`}>
+                              {isDeposit ? '+' : '-'}{formatMoney(isDeposit ? t.deposit : t.withdrawal)}
+                            </span>
+                          </div>
+                          <div className="text-right min-w-[70px] border-l border-gray-50 pl-2">
+                            <span className="text-[10px] text-gray-300 block leading-none mb-0.5">잔액</span>
+                            <span className="text-[11px] text-gray-600 font-bold font-mono tracking-tighter block leading-none">
+                              {formatMoney(t.balance)}
+                            </span>
                           </div>
                         </div>
+
+                        {/* Admin Edit Trigger - Floating style for one-line */}
+                        {currentUser === '김봉정' && (
+                          <div className="opacity-0 group-hover:opacity-100 absolute left-0 right-0 top-0 bottom-0 pointer-events-none flex items-center justify-start pl-1 transiion-opacity">
+                            <button
+                              onClick={() => setEditingTx({ ...t })}
+                              className="pointer-events-auto h-6 w-6 rounded-full bg-blue-600 text-white shadow-lg flex items-center justify-center -ml-3 z-10 scale-90"
+                            >
+                              <span className="material-icons-round text-[14px]">edit</span>
+                            </button>
+                          </div>
+                        )}
                       </div>
                     );
                   })}

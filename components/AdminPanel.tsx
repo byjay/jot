@@ -7,7 +7,7 @@ interface Props {
 export default function AdminPanel({ onUpdateData }: Props) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [password, setPassword] = useState('');
-  const [excelData, setExcelData] = useState('');
+  const [tableData, setTableData] = useState<string[][]>([Array(8).fill('')]);
   const [viewMode, setViewMode] = useState<'upload' | 'logs' | 'manage'>('upload');
   const [logs, setLogs] = useState<{ activity: any[], chat: any[] }>({ activity: [], chat: [] });
   const [isLoadingLogs, setIsLoadingLogs] = useState(false);
@@ -147,10 +147,40 @@ export default function AdminPanel({ onUpdateData }: Props) {
   };
 
   const handleSubmitData = () => {
-    if (!excelData.trim()) return;
-    if (window.confirm("데이터를 업데이트 하시겠습니까?")) {
-      onUpdateData(excelData);
-      setExcelData('');
+    const validData = tableData.filter(row => row.some(cell => cell.trim() !== ''));
+    if (validData.length === 0) {
+      alert("입력된 데이터가 없습니다.");
+      return;
+    }
+    if (window.confirm(`${validData.length}건의 데이터를 업데이트 하시겠습니까?`)) {
+      const tsvString = validData.map(row => row.join('\t')).join('\n');
+      onUpdateData(tsvString);
+      setTableData([Array(8).fill('')]);
+    }
+  };
+
+  const handleClipboardUpdate = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      const rows = text.split('\n').map(row => row.split('\t').map(cell => cell.trim())).filter(row => row.join('').trim() !== '');
+      if (rows.length === 0) {
+        alert("클립보드에 유효한 데이터가 없습니다.");
+        return;
+      }
+      if (rows[0][0]?.includes('월별')) rows.shift(); // Remove header if pasted
+      if (rows.length === 0) {
+        alert("데이터가 없습니다.");
+        return;
+      }
+
+      if (window.confirm(`클립보드에서 ${rows.length}건의 데이터를 감지했습니다.\n바로 업데이트 하시겠습니까?`)) {
+        const tsvString = rows.map(row => row.join('\t')).join('\n');
+        onUpdateData(tsvString);
+        setTableData([Array(8).fill('')]);
+      }
+    } catch (err) {
+      console.error('Failed to read clipboard contents: ', err);
+      alert("클립보드를 읽어오는 데 실패했습니다. 브라우저 권한을 확인해주세요.");
     }
   };
 
@@ -218,21 +248,88 @@ export default function AdminPanel({ onUpdateData }: Props) {
       </header>
 
       {viewMode === 'upload' ? (
-        <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100 flex-1 flex flex-col">
-          <textarea
-            value={excelData}
-            onChange={(e) => setExcelData(e.target.value)}
-            placeholder="여기에 엑셀 데이터를 붙여넣으세요..."
-            className="w-full flex-1 bg-gray-50 border border-gray-200 rounded-xl p-4 text-xs font-mono text-gray-600 focus:border-blue-500 focus:bg-white outline-none ring-0 resize-none leading-loose"
-          />
-          <button
-            onClick={handleSubmitData}
-            disabled={!excelData.trim()}
-            className="mt-4 w-full bg-blue-600 disabled:opacity-50 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-500/20 flex items-center justify-center gap-2"
-          >
-            <span className="material-icons-round">save</span>
-            데이터 처리 및 저장
-          </button>
+        <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100 flex-1 flex flex-col overflow-hidden">
+          <h3 className="text-sm font-bold text-gray-800 mb-2">데이터 입력 (표 형태)</h3>
+          <p className="text-xs text-gray-500 mb-4">
+            아래 표에 직접 입력하거나, 엑셀에서 복사하여 표 영역에 붙여넣으세요 (Ctrl+V).
+          </p>
+          <div className="flex-1 overflow-auto border border-gray-200 rounded-xl relative bg-white">
+            <table className="w-full text-left border-collapse text-xs min-w-max">
+              <thead>
+                <tr className="bg-gray-100 sticky top-0 z-10 shadow-sm">
+                  <th className="p-2 w-10 text-center border-b border-r border-gray-200 text-gray-400 font-bold"></th>
+                  {['월별', '월', '내용', '지출', '지입(수입)', '잔액', '구분', '비고2'].map((header, idx) => (
+                    <th key={idx} className="p-2 border-b border-r border-gray-200 text-gray-700 font-bold whitespace-nowrap text-center">
+                      {header}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody
+                onPaste={(e) => {
+                  e.preventDefault();
+                  const paste = e.clipboardData.getData('text');
+                  const rows = paste.split('\n').map(row => row.split('\t').map(cell => cell.trim())).filter(row => row.join('').trim() !== '');
+                  if (rows.length > 0) {
+                    if (rows[0][0]?.includes('월별')) rows.shift(); // Remove header if pasted
+                    if (rows.length > 0) setTableData(rows);
+                  }
+                }}
+              >
+                {tableData.map((row, rIdx) => (
+                  <tr key={rIdx} className="hover:bg-blue-50/30 transition-colors group">
+                    <td className="p-1 border-b border-r border-gray-200 text-center text-gray-400 bg-gray-50 group-hover:bg-blue-50/50">
+                      <button
+                        onClick={() => setTableData(tableData.filter((_, i) => i !== rIdx))}
+                        className="hover:text-red-500 text-lg leading-none transition-colors"
+                        title="행 삭제"
+                      >
+                        &times;
+                      </button>
+                    </td>
+                    {Array.from({ length: 8 }).map((_, cIdx) => (
+                      <td key={cIdx} className="p-0 border-b border-r border-gray-200 bg-white">
+                        <input
+                          type="text"
+                          value={row[cIdx] || ''}
+                          onChange={(e) => {
+                            const newData = [...tableData];
+                            if (!newData[rIdx]) newData[rIdx] = [];
+                            newData[rIdx][cIdx] = e.target.value;
+                            setTableData(newData);
+                          }}
+                          className="w-full h-full p-2 outline-none focus:bg-blue-50/30 bg-transparent transition-colors text-center"
+                          placeholder={cIdx === 0 || cIdx === 1 ? '숫자' : ''}
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex gap-2 mt-4 shrink-0">
+            <button
+              onClick={handleClipboardUpdate}
+              className="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-green-500/20 flex items-center justify-center gap-2 active:scale-95 transition-all"
+            >
+              <span className="material-icons-round">content_paste</span>
+              클립보드에서 바로 업데이트 (추천)
+            </button>
+            <button
+              onClick={() => setTableData([...tableData, Array(8).fill('')])}
+              className="px-5 py-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 active:scale-95"
+            >
+              <span className="material-icons-round text-sm">add</span> 행 추가
+            </button>
+            <button
+              onClick={handleSubmitData}
+              className="flex-1 bg-blue-600 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-500/20 flex items-center justify-center gap-2 hover:bg-blue-700 active:scale-95 transition-all"
+            >
+              <span className="material-icons-round">save</span>
+              데이터 처리 및 저장
+            </button>
+          </div>
         </div>
       ) : viewMode === 'logs' ? (
         <div className="flex-1 flex flex-col gap-4 overflow-hidden">

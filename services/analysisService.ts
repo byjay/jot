@@ -11,27 +11,90 @@ const MONTHLY_FEE_RULES = (name: string) => name === '곽상태' ? 20000 : 30000
 export { NICKNAME_MAP };
 
 /**
+ * 잔액 동적 계산 함수
+ * 날짜 오름차순으로 정렬 후 입금-출금 누적 계산
+ * 최신 거래의 balance가 최종 잔액이 됨
+ * @param transactions - 거래 내역 배열
+ * @returns balance가 재계산된 거래 내역 (날짜 내림차순)
+ */
+export const calculateBalances = (transactions: Transaction[]): Transaction[] => {
+  // 복사본 생성 (원본 데이터 보존)
+  const txs = [...transactions];
+
+  // 날짜 기준 정렬 (오름차순: 가장 오래된 것부터)
+  const sortedAsc = txs.sort((a, b) => {
+    const dateA = parseTransactionDate(a.date);
+    const dateB = parseTransactionDate(b.date);
+    if (!dateA || !dateB) return b.id - a.id;
+
+    const dateDiff = (dateA.year - dateB.year) ||
+                       (dateA.month - dateB.month) ||
+                       (dateA.day - dateB.day);
+
+    if (dateDiff !== 0) return dateDiff;
+    return a.id - b.id; // 같은 날짜면 ID 오름차순
+  });
+
+  // 누적 잔액 계산
+  let runningBalance = 0;
+  const withBalances = sortedAsc.map(tx => {
+    runningBalance = runningBalance + tx.deposit - tx.withdrawal;
+    return {
+      ...tx,
+      balance: runningBalance
+    };
+  });
+
+  // 날짜 내림차순으로 재정렬 (최신이 위로)
+  return withBalances.sort((a, b) => {
+    const dateA = parseTransactionDate(a.date);
+    const dateB = parseTransactionDate(b.date);
+    if (!dateA || !dateB) return b.id - a.id;
+
+    const dateDiff = (dateB.year - dateA.year) ||
+                       (dateB.month - dateA.month) ||
+                       (dateB.day - dateA.day);
+
+    if (dateDiff !== 0) return dateDiff;
+    return b.id - a.id; // 같은 날짜면 ID 내림차순
+  });
+};
+
+/**
  * YY.MM.DD 형식의 날짜를 파싱하여 연도, 월, 일을 반환
  * @param dateStr - YY.MM.DD 형식의 날짜 문자열
  * @returns { year: number, month: number, day: number } 또는 null (파싱 실패 시)
  */
 const parseTransactionDate = (dateStr: string) => {
   try {
-    const parts = dateStr.split('.');
-    if (parts.length < 2) return null;
+    if (!dateStr) return null;
 
-    const yy = parseInt(parts[0], 10);
-    const mm = parseInt(parts[1], 10);
-    const dd = parts.length >= 3 ? parseInt(parts[2], 10) : 1;
+    let year, month, day;
 
-    // YY 파싱: 00~30 → 2000~2030, 31~99 → 2031~2099
-    // (2030년까지는 2000년대로, 그 이후도 2000년대로 처리)
-    const year = 2000 + yy;
+    if (dateStr.includes('.')) {
+      // YY.MM.DD or YY.MM
+      const parts = dateStr.split('.');
+      if (parts.length < 2) return null;
+      const yy = parseInt(parts[0], 10);
+      year = yy < 100 ? 2000 + yy : yy;
+      month = parseInt(parts[1], 10);
+      day = parts.length >= 3 ? parseInt(parts[2], 10) : 1;
+    } else if (dateStr.includes('-')) {
+      // YYYY-MM-DD or YY-MM-DD
+      const parts = dateStr.split('-');
+      if (parts.length < 2) return null;
+      const yval = parseInt(parts[0], 10);
+      year = yval < 100 ? 2000 + yval : yval;
+      month = parseInt(parts[1], 10);
+      day = parts.length >= 3 ? parseInt(parts[2], 10) : 1;
+    } else {
+      return null;
+    }
 
-    if (isNaN(yy) || isNaN(mm) || isNaN(dd)) return null;
-    if (yy < 0 || yy > 99 || mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
+    if (isNaN(year) || isNaN(month) || isNaN(day)) return null;
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
 
-    return { year, month: mm, day: dd };
+    return { year, month, day };
   } catch {
     return null;
   }
@@ -47,70 +110,51 @@ const GET_START_DATE = (name: string) => {
 
 // 1. Calculate Total Unpaid (Cumulative Shortage for Popup)
 export const calculateUnpaidStatus = (transactions: Transaction[]) => {
-  // Use latest transaction date as current date instead of today's date
-  const sortedByDate = [...transactions]
-    .filter(t => parseTransactionDate(t.date))
-    .sort((a, b) => {
-      const dateA = parseTransactionDate(a.date);
-      const dateB = parseTransactionDate(b.date);
-      if (!dateA || !dateB) return 0;
-      return (dateB.year - dateA.year) ||
-        (dateB.month - dateA.month) ||
-        (dateB.day - dateA.day);
-    });
-
-  const latestTx = sortedByDate[0];
-  const latestDate = latestTx ? parseTransactionDate(latestTx.date) : null;
-
-  const currentYear = latestDate ? latestDate.year : new Date().getFullYear();
-  const currentMonth = latestDate ? latestDate.month : new Date().getMonth() + 1;
+  // 오늘 날짜를 기준으로 계산
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+  const currentDay = now.getDate();
 
   const unpaidData: { name: string; shortage: number; labels: string }[] = [];
+
+  // 자동이체를 하는 회원 목록 (미납금 계산에서 제외)
+  const AUTO_TRANSFER_MEMBERS = ['김봉철', '이한욱'];
 
   MEMBERS_LIST.forEach(member => {
     if (member === "기타(부인)") return;
 
+    // 자동이체 회원은 미납금 계산에서 완전히 제외
+    if (AUTO_TRANSFER_MEMBERS.includes(member)) {
+      return;
+    }
+
     const { year: startYear, month: startMonth } = GET_START_DATE(member);
     const fee = MONTHLY_FEE_RULES(member);
 
-    // 1. Calculate Expected Amount (from Member's Start Date to Now)
-    // Include current month in expected amount, but exclude from paid
+    // 기대 납부액 계산 (시작일부터 오늘까지)
     let expectedMonths = 0;
     if (currentYear >= startYear && currentMonth >= startMonth) {
       expectedMonths = (currentYear - startYear) * 12 + (currentMonth - startMonth) + 1;
     }
     const expectedAmount = expectedMonths * fee;
 
-    // 2. Calculate Paid Amount (Sum deposits on/after Start Date, excluding current month)
-    const paidAmount = transactions.reduce((sum, t) => {
-      if (t.content !== member || t.deposit <= 0) return sum;
+    // 회원별 입금 내역 총합 (전체 기간)
+    const totalDeposit = transactions
+      .filter(t => t.content === member && t.deposit > 0)
+      .reduce((sum, t) => sum + t.deposit, 0);
 
-      const parsedDate = parseTransactionDate(t.date);
-      if (!parsedDate) return sum; // 파싱 실패 시 건너뜀
+    // 미납금 계산 (전체 기간)
+    const totalShortage = Math.max(0, expectedAmount - totalDeposit);
 
-      const { year: txYear, month: txMonth } = parsedDate;
-
-      // Exclude payments made in the current month
-      if (txYear === currentYear && txMonth === currentMonth) {
-        return sum;
-      }
-
-      // Only count payments made within the liability period
-      if (txYear > startYear || (txYear === startYear && txMonth >= startMonth)) {
-        return sum + t.deposit;
-      }
-      return sum;
-    }, 0);
-
-    const shortage = Math.max(0, expectedAmount - paidAmount);
-
-    if (shortage > 0) {
-      const unpaidMonthCount = Math.ceil(shortage / fee);
+    // 미납금 표시
+    if (totalShortage > 0) {
+      const unpaidMonthCount = Math.ceil(totalShortage / fee);
       const label = unpaidMonthCount === 1 ? '당월분' : `${unpaidMonthCount}개월분 미납`;
 
       unpaidData.push({
         name: member,
-        shortage,
+        shortage: totalShortage,
         labels: label
       });
     }
@@ -391,7 +435,6 @@ export const getMeetingWiseExpenses = (transactions: Transaction[], year: string
  */
 export const getPaymentSummaryForAI = (transactions: Transaction[], currentMember: string) => {
   const now = new Date();
-  const currentMonth = now.getMonth() + 1;
   const unpaidList = calculateUnpaidStatus(transactions);
   // Sort by date descending AND by ID descending as a solid fallback
   const sortedByDateDesc = [...transactions].sort((a, b) => {
@@ -409,9 +452,22 @@ export const getPaymentSummaryForAI = (transactions: Transaction[], currentMembe
   let summary = `### [시스템 상태]\n`;
   summary += `- 현 시간: ${now.toLocaleString('ko-KR')}\n`;
   summary += `- 접속자: ${currentMember}\n`;
-  summary += `- 현재 잔고: ₩${latestTx ? latestTx.balance.toLocaleString() : 0}\n\n`;
+  summary += `- 현재 잔고: ₩${latestTx ? latestTx.balance.toLocaleString() : 0}\n`;
+  summary += `- 총 거래 건수: ${transactions.length}건\n\n`;
 
-  summary += `### [회원 미납 현황]\n`;
+  // 회원별 실제 납부 합계 (AI가 정확한 납부 이력 파악하도록)
+  const membersToCheck = MEMBERS_LIST.filter(m => m !== '기타(부인)');
+  summary += `### [회원별 납부 합계 (전체 기간)]\n`;
+  summary += `| 이름 | 납부 총액 | 월 회비 |\n| :--- | :--- | :--- |\n`;
+  membersToCheck.forEach(member => {
+    const fee = MONTHLY_FEE_RULES(member);
+    const totalDeposit = transactions
+      .filter(t => t.content === member && t.deposit > 0)
+      .reduce((sum, t) => sum + t.deposit, 0);
+    summary += `| ${member} | ₩${totalDeposit.toLocaleString()} | ₩${fee.toLocaleString()} |\n`;
+  });
+
+  summary += `\n### [회원 미납 현황]\n`;
   if (unpaidList.length > 0) {
     summary += `| 이름 | 미납금액 | 상세내용 |\n| :--- | :--- | :--- |\n`;
     unpaidList.forEach(u => {

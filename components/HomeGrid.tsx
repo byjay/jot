@@ -51,9 +51,9 @@ export default function HomeGrid({
 
     const subApps = [
         { id: 'event', label: '이벤트', icon: 'celebration', color: 'text-pink-500', bg: 'bg-pink-50', action: () => setShowCalendar(true) },
-        { id: 'vote', label: '투표하기', icon: 'how_to_vote', color: 'text-orange-500', bg: 'bg-orange-50', action: () => onNavigate('community') },
         { id: 'tax', label: '정산', icon: 'calculate', color: 'text-green-500', bg: 'bg-green-50', action: () => setShowSettlement(true) },
         { id: 'claim', label: '청구', icon: 'receipt_long', color: 'text-blue-500', bg: 'bg-blue-50', action: () => onShowClaims() },
+        { id: 'install', label: '앱 설치', icon: 'install_mobile', color: 'text-purple-600', bg: 'bg-purple-50', action: () => (window as any).setShowAppInstallGuide?.(true) },
         { id: 'guide', label: '매뉴얼', icon: 'menu_book', color: 'text-indigo-600', bg: 'bg-indigo-50', action: () => setShowUsage(true) },
     ];
 
@@ -63,7 +63,7 @@ export default function HomeGrid({
             <div>
                 <div className="flex justify-between items-end mb-4 px-1">
                     <h2 className="text-lg font-extrabold text-gray-800">자주 쓰는 메뉴</h2>
-                    <span className="text-[10px] text-gray-400 font-medium">최종입금내역업데이트기준일: 26.02.20</span>
+                    <span className="text-[10px] text-gray-400 font-medium">최종입금내역업데이트기준일: {transactions.length > 0 ? transactions[0].date : '-'}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                     {mainItems.map((item) => (
@@ -90,7 +90,7 @@ export default function HomeGrid({
             {/* Sub Apps Grid */}
             <div>
                 <h2 className="text-lg font-extrabold text-gray-800 mb-4 px-1">생활 편의</h2>
-                <div className="grid grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3 md:gap-4">
                     {subApps.map((app) => (
                         <button key={app.id} onClick={app.action} className="flex flex-col items-center gap-2 group">
                             <div className={`w-14 h-14 ${app.bg} rounded-2xl flex items-center justify-center transition-transform group-active:scale-90 shadow-sm border border-black/5`}>

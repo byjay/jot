@@ -57,7 +57,7 @@ export interface VoteResult {
 
 export interface Event {
   id: number;
-  date: string; // YYYY.MM.DD
+  date: string; // YY.MM.DD
   title: string;
   user: string;
 }

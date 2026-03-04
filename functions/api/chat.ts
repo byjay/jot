@@ -21,63 +21,106 @@ let groqRotationIndex = 0;
  * Shared SSE streaming handler for OpenAI-compatible APIs (Perplexity, Groq)
  * Extracts text from choices[0].delta.content in SSE chunks
  */
-async function streamOpenAIResponse(response: Response, logContext?: { db: D1Database, user: string, provider: string }): Promise<Response> {
+async function streamOpenAIResponse(
+    response: Response,
+    logContext?: { db: D1Database, user: string, provider: string, context?: any }
+): Promise<Response> {
     const { readable, writable } = new TransformStream();
     const writer = writable.getWriter();
     const reader = response.body?.getReader();
     const encoder = new TextEncoder();
     const decoder = new TextDecoder();
 
-    (async () => {
-        let buffer = "";
-        let fullContent = "";
-        if (reader) {
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                buffer += decoder.decode(value, { stream: true });
-                const lines = buffer.split("\n");
-                buffer = lines.pop() || "";
-                for (const line of lines) {
-                    if (line.startsWith("data: ")) {
-                        const dataStr = line.slice(6).trim();
-                        if (dataStr === "[DONE]") continue;
-                        try {
-                            const json = JSON.parse(dataStr);
-                            const text = json.choices[0]?.delta?.content;
-                            if (text) {
-                                fullContent += text;
-                                await writer.write(encoder.encode(text));
-                                // Log each chunk if logContext is provided
-                                if (logContext && logContext.db) {
-                                    try {
-                                        await logContext.db.prepare(
-                                            "INSERT INTO chat_logs (user, role, content, provider, timestamp) VALUES (?, ?, ?, ?, ?)"
-                                        ).bind(logContext.user, 'assistant_chunk', text, logContext.provider, Date.now()).run();
-                                    } catch (e) {
-                                        console.error("Failed to log assistant chunk:", e);
+    // Fire-and-forget background task
+    if (logContext && logContext.context && logContext.context.waitUntil) {
+        logContext.context.waitUntil((async () => {
+            let buffer = "";
+            let fullContent = "";
+            if (reader) {
+                try {
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+                        buffer += decoder.decode(value, { stream: true });
+                        const lines = buffer.split("\n");
+                        buffer = lines.pop() || "";
+                        for (const line of lines) {
+                            if (line.startsWith("data: ")) {
+                                const dataStr = line.slice(6).trim();
+                                if (dataStr === "[DONE]") continue;
+                                try {
+                                    const json = JSON.parse(dataStr);
+                                    const text = json.choices[0]?.delta?.content;
+                                    if (text) {
+                                        fullContent += text;
+                                        await writer.write(encoder.encode(text));
                                     }
+                                } catch (e) {
+                                    // Parse error on individual chunk, usually safe to ignore during SSE
                                 }
                             }
-                        } catch (e) { }
+                        }
+                    }
+                } catch (e) {
+                    console.error("Stream reader error: ", e);
+                } finally {
+                    await writer.close();
+                }
+            }
+
+            // Log assistant message ONLY ONCE after stream ends
+            if (fullContent && logContext.db) {
+                try {
+                    await logContext.db.prepare(
+                        "INSERT INTO chat_logs (user, role, content, provider, timestamp) VALUES (?, ?, ?, ?, ?)"
+                    ).bind(logContext.user, 'assistant', fullContent, logContext.provider, Date.now()).run();
+                } catch (e) {
+                    console.error("Failed to log final assistant response:", e);
+                }
+            }
+        })());
+    } else {
+        // Fallback for execution without waituntil (e.g local dev or omitted context)
+        (async () => {
+            let buffer = "";
+            let fullContent = "";
+            if (reader) {
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split("\n");
+                    buffer = lines.pop() || "";
+                    for (const line of lines) {
+                        if (line.startsWith("data: ")) {
+                            const dataStr = line.slice(6).trim();
+                            if (dataStr === "[DONE]") continue;
+                            try {
+                                const json = JSON.parse(dataStr);
+                                const text = json.choices[0]?.delta?.content;
+                                if (text) {
+                                    fullContent += text;
+                                    await writer.write(encoder.encode(text));
+                                }
+                            } catch (e) { }
+                        }
                     }
                 }
             }
-        }
 
-        // Log assistant message after stream ends
-        if (logContext && logContext.db && fullContent) {
-            try {
-                await logContext.db.prepare(
-                    "INSERT INTO chat_logs (user, role, content, provider, timestamp) VALUES (?, ?, ?, ?, ?)"
-                ).bind(logContext.user, 'assistant', fullContent, logContext.provider, Date.now()).run();
-            } catch (e) {
-                console.error("Failed to log assistant response:", e);
+            if (logContext && logContext.db && fullContent) {
+                try {
+                    await logContext.db.prepare(
+                        "INSERT INTO chat_logs (user, role, content, provider, timestamp) VALUES (?, ?, ?, ?, ?)"
+                    ).bind(logContext.user, 'assistant', fullContent, logContext.provider, Date.now()).run();
+                } catch (e) {
+                    console.error("Failed to log assistant response:", e);
+                }
             }
-        }
+            await writer.close();
+        })();
+    }
 
-        await writer.close();
-    })();
     return new Response(readable, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 
@@ -150,7 +193,7 @@ export const onRequestPost = async (context: any) => {
         }
 
         if (stream) {
-            return streamOpenAIResponse(response, { db: env.DB, user: userMsg.user, provider });
+            return streamOpenAIResponse(response, { db: env.DB, user: userMsg.user, provider, context });
         }
 
         const data = await response.json();
@@ -195,7 +238,7 @@ export const onRequestPost = async (context: any) => {
         }
 
         if (stream) {
-            return streamOpenAIResponse(response, { db: env.DB, user: userMsg.user, provider });
+            return streamOpenAIResponse(response, { db: env.DB, user: userMsg.user, provider, context });
         }
 
         const data = await response.json();

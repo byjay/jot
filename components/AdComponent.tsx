@@ -9,6 +9,18 @@ interface AdComponentProps {
 const AdComponent: React.FC<AdComponentProps> = ({ slot, style, format = 'auto' }) => {
     useEffect(() => {
         try {
+            // 1. Ensure the AdSense script is loaded
+            const scriptId = 'adsense-script';
+            if (!document.getElementById(scriptId)) {
+                const script = document.createElement('script');
+                script.id = scriptId;
+                script.async = true;
+                script.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5240158357882882";
+                script.crossOrigin = "anonymous";
+                document.head.appendChild(script);
+            }
+
+            // 2. Initialize the ad
             if (typeof window !== 'undefined') {
                 ((window as any).adsbygoogle = (window as any).adsbygoogle || []).push({});
             }

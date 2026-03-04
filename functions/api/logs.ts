@@ -7,9 +7,29 @@ export const onRequest = async (context: any) => {
     const { request, env } = context;
     const url = new URL(request.url);
 
-    // GET: Fetch logs (Admin only)
+    // GET: Fetch logs (Admin only, except for presence)
     if (request.method === "GET") {
+        const type = url.searchParams.get("type");
         const password = url.searchParams.get("password");
+
+        // Public access for presence
+        if (type === "presence") {
+            try {
+                const tenMinutesAgo = Date.now() - (10 * 60 * 1000);
+                const activeUsers = await env.DB.prepare(
+                    "SELECT DISTINCT user FROM activity_logs WHERE timestamp > ? ORDER BY timestamp DESC"
+                ).bind(tenMinutesAgo).all();
+
+                return new Response(JSON.stringify({
+                    users: activeUsers.results.map((r: any) => r.user)
+                }), {
+                    headers: { "Content-Type": "application/json" }
+                });
+            } catch (e: any) {
+                return new Response(JSON.stringify({ error: e.message }), { status: 500 });
+            }
+        }
+
         if (password !== env.ADMIN_PASSWORD) {
             return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
         }

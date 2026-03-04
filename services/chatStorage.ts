@@ -1,49 +1,72 @@
 import { ChatMessage } from '../types';
 
-// 채팅 저장소 키 생성 (사용자별)
+// 채팅 저장소 키 생성 (사용자별 - 로컬 백업용)
 export function getChatStorageKey(userName: string): string {
   return `chatHistory_${userName}`;
 }
 
-// 채팅 내용 로드 (사용자별)
-export function loadChatHistory(userName: string): ChatMessage[] {
-  const key = getChatStorageKey(userName);
-  const saved = localStorage.getItem(key);
-  return saved ? JSON.parse(saved) : [];
+// 채팅 내용 로드 (서버 D1에서 가져오기)
+export async function loadChatHistory(userName: string): Promise<ChatMessage[]> {
+  try {
+    const res = await fetch(`/api/chat_history?user=${encodeURIComponent(userName)}`);
+    if (!res.ok) throw new Error("Failed to load chat history");
+    const data = await res.json();
+
+    // 로컬에도 백업 저장
+    localStorage.setItem(getChatStorageKey(userName), JSON.stringify(data));
+    return data;
+  } catch (e) {
+    console.error("Chat load error:", e);
+    const saved = localStorage.getItem(getChatStorageKey(userName));
+    return saved ? JSON.parse(saved) : [];
+  }
 }
 
-// 채팅 내용 저장 (사용자별)
+// 채팅 내용 저장 (서버는 이미 api/chat에서 저장 중이므로 로컬 백업만 수행하거나 필요시 호출)
 export function saveChatHistory(userName: string, messages: ChatMessage[]): void {
   const key = getChatStorageKey(userName);
   localStorage.setItem(key, JSON.stringify(messages));
+  // 서버 저장은 api/chat 호출 시 waitUntil(db.run)으로 이미 처리됨
 }
 
-// 채팅 내용 삭제 (사용자별)
-export function clearChatHistory(userName: string): void {
-  const key = getChatStorageKey(userName);
-  localStorage.removeItem(key);
-}
+// 채팅 내용 삭제 (서버 DB에서도 삭제)
+export async function clearChatHistory(userName: string): Promise<void> {
+  try {
+    const key = getChatStorageKey(userName);
+    localStorage.removeItem(key);
 
-// 관리자만 볼 수 있는 전체 채팅 목록 조회
-export function getAllChatHistories(): Record<string, ChatMessage[]> {
-  const histories: Record<string, ChatMessage[]> = {};
-
-  // localStorage에서 모든 채팅 저장소 스캔
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    if (key && key.startsWith('chatHistory_')) {
-      const userName = key.replace('chatHistory_', '');
-      const saved = localStorage.getItem(key);
-      if (saved) {
-        histories[userName] = JSON.parse(saved);
-      }
-    }
+    await fetch(`/api/chat_history?user=${encodeURIComponent(userName)}`, {
+      method: 'DELETE'
+    });
+  } catch (e) {
+    console.error("Chat clear error:", e);
   }
-
-  return histories;
 }
 
-// 채팅 삭제 권한 확인 (관리자 여부)
-export function canViewAllChats(isAdmin: boolean): boolean {
-  return isAdmin;
+// 관리자용 전체 채팅 목록 조회 (서버 D1에서 가져오기)
+export async function getAllChatHistoriesFromServer(): Promise<Record<string, ChatMessage[]>> {
+  try {
+    const res = await fetch(`/api/chat_history?admin=true`);
+    if (!res.ok) throw new Error("Failed to fetch all chat histories");
+    const results = await res.json();
+
+    // 결과를 { userName: ChatMessage[] } 형식으로 변환
+    const histories: Record<string, ChatMessage[]> = {};
+    results.forEach((msg: any) => {
+      if (!histories[msg.user]) {
+        histories[msg.user] = [];
+      }
+      histories[msg.user].push({
+        id: msg.id,
+        role: msg.role as 'user' | 'assistant',
+        content: msg.content,
+        timestamp: new Date(msg.timestamp).toLocaleString()
+      });
+    });
+
+    return histories;
+  } catch (e) {
+    console.error("Admin chat fetch error:", e);
+    return {};
+  }
 }

@@ -13,25 +13,59 @@ const STORAGE_KEYS = {
 };
 
 // === LEDGER ===
-export const getLedger = (): Transaction[] => {
+export const getLedger = async (): Promise<Transaction[]> => {
   try {
+    const res = await fetch('/api/ledger');
+    if (!res.ok) throw new Error("Failed to fetch ledger");
+    const data = await res.json();
+
+    // If DB is empty, try to migrate from localStorage or use INITIAL_DATA
+    if (data.length === 0) {
+      const localData = localStorage.getItem(STORAGE_KEYS.LEDGER);
+      const toMigrate = localData ? JSON.parse(localData) : INITIAL_DATA;
+      await saveLedger(toMigrate, true);
+      return toMigrate;
+    }
+
+    return data;
+  } catch (err) {
+    console.error("Ledger fetch error:", err);
     const data = localStorage.getItem(STORAGE_KEYS.LEDGER);
     return data ? JSON.parse(data) : INITIAL_DATA;
-  } catch {
-    return INITIAL_DATA;
   }
 };
 
-export const saveLedger = async (transactions: Transaction[]) => {
-  localStorage.setItem(STORAGE_KEYS.LEDGER, JSON.stringify(transactions));
-  // API Call Example: await fetch('/api/ledger', { method: 'POST', body: JSON.stringify(transactions) });
+export const saveLedger = async (transactions: Transaction[] | Transaction, migration: boolean = false) => {
+  try {
+    const payload = migration
+      ? { transactions, migration: true }
+      : (Array.isArray(transactions) ? { transactions: transactions, migration: true } : transactions);
+
+    const res = await fetch('/api/ledger', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    if (res.ok) {
+      // Sync back to localStorage as backup
+      if (Array.isArray(transactions)) {
+        localStorage.setItem(STORAGE_KEYS.LEDGER, JSON.stringify(transactions));
+      }
+    }
+  } catch (err) {
+    console.error("Ledger save error:", err);
+    if (Array.isArray(transactions)) {
+      localStorage.setItem(STORAGE_KEYS.LEDGER, JSON.stringify(transactions));
+    }
+  }
 };
 
 // === NOTICES ===
 export const getNotices = (): Notice[] => {
   try {
     const data = localStorage.getItem(STORAGE_KEYS.NOTICES);
-    return data ? JSON.parse(data) : [{ id: 1, user: '관리자', content: '2025년 신년 모임 일정 안내', date: '2025.01.01' }];
+    return data ? JSON.parse(data) : [{ id: 1, user: '관리자', content: '2025년 신년 모임 일정 안내', date: '2025.01.01', timestamp: Date.now() }];
   } catch {
     return [];
   }

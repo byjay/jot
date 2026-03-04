@@ -29,3 +29,4 @@ test_*.html
 android/.gradle
 .env.local
 .env.production
+# Test files with API keys

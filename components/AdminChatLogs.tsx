@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ChatMessage } from '../types';
-import { getAllChatHistories } from '../services/chatStorage';
+import { getAllChatHistoriesFromServer } from '../services/chatStorage';
 
 interface AdminChatLogsProps {
   show: boolean;
@@ -14,16 +14,19 @@ export default function AdminChatLogs({ show, onClose, isAdmin }: AdminChatLogsP
   const [error, setError] = useState<string>('');
 
   useEffect(() => {
-    if (show && isAdmin) {
-      try {
-        const histories = getAllChatHistories();
-        setAllChats(histories);
-        setError('');
-      } catch (e) {
-        setError('채팅 내역을 불러오는 중 오류가 발생했습니다.');
-        console.error(e);
+    const fetchAllChats = async () => {
+      if (show && isAdmin) {
+        try {
+          const histories = await getAllChatHistoriesFromServer();
+          setAllChats(histories);
+          setError('');
+        } catch (e) {
+          setError('채팅 내역을 불러오는 중 오류가 발생했습니다.');
+          console.error(e);
+        }
       }
-    }
+    };
+    fetchAllChats();
   }, [show, isAdmin]);
 
   if (!show || !isAdmin) return null;
@@ -71,9 +74,8 @@ export default function AdminChatLogs({ show, onClose, isAdmin }: AdminChatLogsP
                   <button
                     key={user}
                     onClick={() => setSelectedUser(user)}
-                    className={`w-full text-left px-4 py-3 hover:bg-gray-100 transition-all border-b border-gray-100 ${
-                      selectedUser === user ? 'bg-blue-100 text-blue-900 font-bold' : 'text-gray-700'
-                    }`}
+                    className={`w-full text-left px-4 py-3 hover:bg-gray-100 transition-all border-b border-gray-100 ${selectedUser === user ? 'bg-blue-100 text-blue-900 font-bold' : 'text-gray-700'
+                      }`}
                   >
                     <div className="flex items-center justify-between">
                       <span>{user}</span>
@@ -104,16 +106,15 @@ export default function AdminChatLogs({ show, onClose, isAdmin }: AdminChatLogsP
                         key={msg.id}
                         className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                       >
-                        <div className={`max-w-[80%] rounded-2xl px-4 py-3 shadow-sm ${
-                          msg.role === 'user'
-                            ? 'bg-blue-600 text-white rounded-tr-none'
-                            : 'bg-white text-gray-800 rounded-tl-none border border-gray-100'
-                        }`}
-                      >
-                        <div className="text-xs text-gray-400 mb-2">{msg.timestamp}</div>
-                        <div className="text-sm whitespace-pre-wrap">{msg.content}</div>
+                        <div className={`max-w-[80%] rounded-2xl px-4 py-3 shadow-sm ${msg.role === 'user'
+                          ? 'bg-blue-600 text-white rounded-tr-none'
+                          : 'bg-white text-gray-800 rounded-tl-none border border-gray-100'
+                          }`}
+                        >
+                          <div className="text-xs text-gray-400 mb-2">{msg.timestamp}</div>
+                          <div className="text-sm whitespace-pre-wrap">{msg.content}</div>
+                        </div>
                       </div>
-                    </div>
                     ))}
                   </div>
                 ) : (
