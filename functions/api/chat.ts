@@ -11,7 +11,6 @@ interface Env {
 
 // Groq 모델 순환 풀 (a.html의 openai/gpt-oss-120b 포함)
 const GROQ_MODEL_POOL = [
-    "openai/gpt-oss-120b",
     "llama-3.3-70b-versatile",
     "llama-3.1-8b-instant"
 ];
@@ -23,7 +22,7 @@ let groqRotationIndex = 0;
  */
 async function streamOpenAIResponse(
     response: Response,
-    logContext?: { db: D1Database, user: string, provider: string, context?: any }
+    logContext?: { db: D1Database, user: string, provider: string, context?: { waitUntil: (promise: Promise<any>) => void } }
 ): Promise<Response> {
     const { readable, writable } = new TransformStream();
     const writer = writable.getWriter();
@@ -124,12 +123,21 @@ async function streamOpenAIResponse(
     return new Response(readable, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 
-export const onRequestPost = async (context: any) => {
+interface ChatRequestBody {
+    prompt: string;
+    systemPrompt?: string;
+    history?: { role: string; content: string }[];
+    provider?: string;
+    stream?: boolean;
+    userName?: string;
+}
+
+export const onRequestPost = async (context: { request: Request, env: Env, waitUntil: (promise: Promise<any>) => void }) => {
     const { request, env } = context;
 
-    let body;
+    let body: ChatRequestBody;
     try {
-        body = await request.json() as any;
+        body = await request.json() as ChatRequestBody;
     } catch (e) {
         return new Response(JSON.stringify({ error: "Invalid JSON body" }), { status: 400 });
     }
@@ -157,7 +165,14 @@ export const onRequestPost = async (context: any) => {
     // --- Provider: Perplexity (Primary) ---
     if (provider === 'perplexity') {
         if (!apiKeyPplx) {
-            return new Response(JSON.stringify({ error: "Perplexity API Key Missing" }), { status: 500 });
+            console.error("[Config] Missing Perplexity API Key in ENV. Checked: VITE_PERPLEXITY_API_KEY, PERPLEXITY_API_KEY");
+            return new Response(JSON.stringify({
+                error: "Perplexity API Key Missing",
+                details: "Cloudflare 환경 변수(VITE_PERPLEXITY_API_KEY)가 설정되지 않았습니다."
+            }), {
+                status: 500,
+                headers: { "Content-Type": "application/json" }
+            });
         }
 
         const response = await fetch("https://api.perplexity.ai/chat/completions", {
@@ -180,14 +195,24 @@ export const onRequestPost = async (context: any) => {
         if (!response.ok) {
             const errDetail = await response.text();
             let errorMessage = "Perplexity Error";
+            let statusCode = response.status;
+
             try {
                 const errJson = JSON.parse(errDetail);
                 errorMessage = errJson.error?.message || errJson.error || errDetail;
             } catch (e) {
                 errorMessage = errDetail || response.statusText;
             }
-            return new Response(JSON.stringify({ error: errorMessage, details: errDetail }), {
-                status: 200, // Return 200 to allow frontend to parse error message
+
+            console.error(`[Perplexity] API Error (${statusCode}): ${errorMessage}`);
+
+            return new Response(JSON.stringify({
+                error: errorMessage,
+                details: errDetail,
+                statusCode: statusCode,
+                suggestion: statusCode === 401 ? "Invalid API Key. Please check Cloudflare environment variables." : undefined
+            }), {
+                status: 500, // Error status so client catch triggers
                 headers: { "Content-Type": "application/json" }
             });
         }
@@ -232,7 +257,7 @@ export const onRequestPost = async (context: any) => {
         if (!response.ok) {
             const errDetail = await response.text();
             return new Response(JSON.stringify({ error: "Groq Error", details: errDetail }), {
-                status: 200,
+                status: 500,
                 headers: { "Content-Type": "application/json" }
             });
         }

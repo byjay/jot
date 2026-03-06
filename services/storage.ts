@@ -17,7 +17,7 @@ export const getLedger = async (): Promise<Transaction[]> => {
   try {
     const res = await fetch('/api/ledger');
     if (!res.ok) throw new Error("Failed to fetch ledger");
-    const data = await res.json();
+    const data = await res.json() as Transaction[];
 
     // If DB is empty, try to migrate from localStorage or use INITIAL_DATA
     if (data.length === 0) {
@@ -35,7 +35,7 @@ export const getLedger = async (): Promise<Transaction[]> => {
   }
 };
 
-export const saveLedger = async (transactions: Transaction[] | Transaction, migration: boolean = false) => {
+export const saveLedger = async (transactions: Transaction[] | Transaction, migration: boolean = false, adminPassword?: string | null) => {
   try {
     const payload = migration
       ? { transactions, migration: true }
@@ -43,7 +43,10 @@ export const saveLedger = async (transactions: Transaction[] | Transaction, migr
 
     const res = await fetch('/api/ledger', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': adminPassword || ''
+      },
       body: JSON.stringify(payload)
     });
 

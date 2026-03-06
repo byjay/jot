@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Transaction } from '../types';
-import { calculateUnpaidStatus, getMemberMonthlyHistory, MEMBERS_LIST } from '../services/analysisService';
+import { calculateUnpaidStatus, getMemberMonthlyHistory, MEMBERS_LIST, parseTransactionDate } from '../services/analysisService';
 
 interface DashboardProps {
   transactions: Transaction[];
@@ -58,7 +58,10 @@ export default function Dashboard({
   };
 
   const years = useMemo(() => {
-    const s = new Set(transactions.map(t => '20' + t.date.split('.')[0]));
+    const s = new Set(transactions.map(t => {
+      const parsed = parseTransactionDate(t.date);
+      return parsed ? String(parsed.year) : '2026';
+    }));
     return Array.from(s).sort().reverse();
   }, [transactions]);
 
@@ -69,8 +72,10 @@ export default function Dashboard({
 
   const filteredTransactions = useMemo(() => {
     return transactions.filter(t => {
-      const year = '20' + t.date.split('.')[0];
-      const month = t.date.split('.')[1];
+      const parsed = parseTransactionDate(t.date);
+      if (!parsed) return false;
+      const year = String(parsed.year);
+      const month = String(parsed.month).padStart(2, '0');
       const typeMatch = filterType === 'all' ? true : filterType === 'deposit' ? t.deposit > 0 : t.withdrawal > 0;
       const yearMatch = filterYear === 'all' || year === filterYear;
       const monthMatch = filterMonth === 'all' || month === filterMonth;
@@ -82,8 +87,9 @@ export default function Dashboard({
   const groupedTransactions = useMemo(() => {
     const groups: { [key: string]: Transaction[] } = {};
     filteredTransactions.forEach(t => {
-      const dateParts = t.date.split('.');
-      const monthKey = `20${dateParts[0]}.${dateParts[1]}`;
+      const parsed = parseTransactionDate(t.date);
+      if (!parsed) return;
+      const monthKey = `${parsed.year}.${String(parsed.month).padStart(2, '0')}`;
       if (!groups[monthKey]) groups[monthKey] = [];
       groups[monthKey].push(t);
     });
@@ -169,7 +175,8 @@ export default function Dashboard({
                   {txs.map((t) => {
                     const isDeposit = t.deposit > 0;
                     const isSystem = t.content.startsWith('@') || t.content.startsWith('!');
-                    const day = t.date.split('.')[2];
+                    const parsedDate = parseTransactionDate(t.date);
+                    const day = parsedDate ? String(parsedDate.day).padStart(2, '0') : '';
                     return (
                       <div key={t.id} className="flex items-center justify-between px-4 py-1.5 hover:bg-gray-50 transition-colors relative group border-b border-gray-50 last:border-0">
                         <div className="flex items-center gap-3 flex-1 min-w-0">

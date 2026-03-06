@@ -80,7 +80,7 @@ export default function GroqChatModal({ isOpen, onClose, currentUser }: Props) {
         })
       });
 
-      const result = await response.json();
+      const result = await response.json() as any;
 
       // 서버 프록시 응답 처리
       const aiContent = result.choices?.[0]?.message?.content || result.error || '오류: 응답을 찾을 수 없습니다.';

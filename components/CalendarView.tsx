@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Transaction, Notice, Event } from '../types';
+import { parseTransactionDate } from '../services/analysisService';
 
 interface CalendarViewProps {
     transactions: Transaction[];
@@ -42,37 +43,31 @@ export default function CalendarView({ transactions, notices, events, onClose, c
     // Map events to dates
     const eventsByDate = useMemo(() => {
         const map: Record<number, { transactions: Transaction[], notices: Notice[], events: Event[] }> = {};
-        const yearShort = String(year).slice(2);
-        const monthStr = String(month + 1).padStart(2, '0');
-        const datePrefix = `${yearShort}.${monthStr}`;
 
         // Transactions
         transactions.forEach(tx => {
-            if (tx.date.startsWith(datePrefix)) {
-                const day = parseInt(tx.date.split('.')[2], 10);
-                if (!map[day]) map[day] = { transactions: [], notices: [], events: [] };
-                map[day].transactions.push(tx);
+            const parsed = parseTransactionDate(tx.date);
+            if (parsed && parsed.year === year && parsed.month === month + 1) {
+                if (!map[parsed.day]) map[parsed.day] = { transactions: [], notices: [], events: [] };
+                map[parsed.day].transactions.push(tx);
             }
         });
 
         // Notices
         notices.forEach(notice => {
-            if (notice.date.startsWith(datePrefix)) {
-                const day = parseInt(notice.date.split('.')[2], 10);
-                if (!map[day]) map[day] = { transactions: [], notices: [], events: [] };
-                map[day].notices.push(notice);
+            const parsed = parseTransactionDate(notice.date);
+            if (parsed && parsed.year === year && parsed.month === month + 1) {
+                if (!map[parsed.day]) map[parsed.day] = { transactions: [], notices: [], events: [] };
+                map[parsed.day].notices.push(notice);
             }
         });
 
         // Events
         events.forEach(evt => {
-            // Event date format: YYYY.MM.DD
-            // Convert to YY.MM.DD check
-            const evtYYMM = evt.date.slice(2, 7); // 2026.02.06 -> 26.02
-            if (evtYYMM === datePrefix) {
-                const day = parseInt(evt.date.split('.')[2], 10);
-                if (!map[day]) map[day] = { transactions: [], notices: [], events: [] };
-                map[day].events.push(evt);
+            const parsed = parseTransactionDate(evt.date);
+            if (parsed && parsed.year === year && parsed.month === month + 1) {
+                if (!map[parsed.day]) map[parsed.day] = { transactions: [], notices: [], events: [] };
+                map[parsed.day].events.push(evt);
             }
         });
 

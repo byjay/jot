@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import { getReceipts, saveReceipts } from '../services/storage';
 import { Notice, Receipt, Vote, VoteOption } from '../types';
 import { analyzeReceiptWithAI } from '../services/aiService';
@@ -48,7 +48,7 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
     try {
       const res = await fetch('/api/votes');
       if (res.ok) {
-        const data = await res.json();
+        const data = await res.json() as any[];
         setActiveVotes(data.filter((v: Vote) => v.active));
       }
     } catch (e) {
@@ -96,8 +96,6 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
       meetingLocation: noticeType === 'meeting' ? meetingLocation : undefined,
     };
 
-    // Optimistic UI handled by parent refresh or API
-    // setNotices([notice, ...notices]); // Removed local state set
     setNewNotice('');
     setMeetingDate('');
     setMeetingTime('');
@@ -112,7 +110,7 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
       });
 
       if (!res.ok) {
-        const errData = await res.json();
+        const errData = await res.json() as any;
         throw new Error(errData.error || "Server Error");
       }
 
@@ -188,7 +186,7 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
   const formatMoney = (amount?: number) => amount ? new Intl.NumberFormat('ko-KR').format(amount) : '0';
 
   return (
-    <div className="flex flex-col h-full bg-[#f5f7fa] animate-fade-in relative">
+    <div className="flex flex-col h-full max-w-7xl mx-auto p-3 sm:p-4 md:p-6 animate-fade-in relative">
 
       {isAnalyzing && (
         <div className="absolute inset-0 z-[100] bg-white/80 backdrop-blur-sm flex flex-col items-center justify-center space-y-4">
@@ -201,7 +199,7 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
       )}
 
       {/* Top Tabs */}
-      <div className="bg-white px-5 pt-4 pb-2 sticky top-0 z-20 shadow-sm border-b border-gray-100 flex justify-between items-end">
+      <div className="bg-white px-5 pt-4 pb-2 sticky top-0 z-20 shadow-sm border-b border-gray-100 flex justify-between items-end flex-wrap gap-2 sm:flex-nowrap">
         <div className="flex gap-6">
           <button
             onClick={() => setActiveTab('notice')}
@@ -262,7 +260,7 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
                   onClick={() => setNoticeType('meeting')}
                   className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all ${noticeType === 'meeting' ? 'bg-pink-50 text-pink-600' : 'bg-transparent text-gray-400 hover:bg-gray-50'}`}
                 >
-                  모임 공지 📅
+                  모임 공지 등
                 </button>
               </div>
 
@@ -303,7 +301,7 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
               <textarea
                 value={newNotice}
                 onChange={(e) => setNewNotice(e.target.value)}
-                placeholder={noticeType === 'meeting' ? "모임 추가 안내 사항을 적어주세요." : "모두에게 알릴 소식을 적어주세요!"}
+                placeholder={noticeType === 'meeting' ? "모임 추가 안내 사항을 적어주세요" : "모두에게 알릴 소식을 적어주세요"}
                 className={`w-full ${noticeType === 'meeting' ? 'bg-pink-50/30' : 'bg-gray-50'} rounded-2xl p-4 text-sm outline-none resize-none min-h-[80px] font-medium transition-colors`}
               />
               <div className="flex justify-between items-center mt-3">
@@ -538,7 +536,7 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
                       </div>
                       <p className="mt-6 text-[10px] text-gray-400 font-medium leading-relaxed">
                         * 투표 항목으로 사용할 날짜를 모두 선택해 주세요.<br />
-                        * 선택한 순서대로 투표 항목에 채워집니다.
+                        * 선택한 순서대로 투표 항목이 채워집니다.
                       </p>
                     </div>
 
@@ -549,7 +547,6 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
                             alert('날짜를 선택해 주세요.');
                             return;
                           }
-                          // Populate options, pad with empty if less than 4, or expand if more
                           const newOptions = [...selectedDates];
                           while (newOptions.length < 4) newOptions.push('');
                           setNewVoteOptions(newOptions);
@@ -590,7 +587,7 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
                         });
 
                         if (res.ok) {
-                          alert('투표가 생성되었습니다!');
+                          alert('투표가 생성되었습니다.');
                           setShowCreateVote(false);
                           setNewVoteTitle('');
                           setNewVoteOptions(['', '', '', '']);
@@ -766,7 +763,7 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
                   className={`flex-1 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 ${detailViewMode === 'items' ? 'bg-white text-black shadow-lg' : 'text-white/60'}`}
                 >
                   <span className="material-icons-round text-base">list</span>
-                  상세 품목
+                  상세 내역
                 </button>
               </div>
             </div>
@@ -788,11 +785,10 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
                   </div>
 
                   <div className="space-y-4">
-                    {/* If parsed items exist (assuming we parse them later), for now show basic info */}
                     <div className="bg-gray-50 p-4 rounded-xl">
                       <p className="text-xs text-gray-400 font-bold mb-2">구매 내역 (분석 결과)</p>
                       <p className="text-gray-800 font-medium leading-relaxed whitespace-pre-wrap">
-                        {selectedReceipt.items || "상세 품목 정보가 없습니다."}
+                        {selectedReceipt.items || "상세 내역 정보가 없습니다."}
                       </p>
                     </div>
 
@@ -835,6 +831,6 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
         )
       }
 
-    </div >
+    </div>
   );
 }

@@ -10,7 +10,7 @@ export async function loadChatHistory(userName: string): Promise<ChatMessage[]> 
   try {
     const res = await fetch(`/api/chat_history?user=${encodeURIComponent(userName)}`);
     if (!res.ok) throw new Error("Failed to load chat history");
-    const data = await res.json();
+    const data = await res.json() as ChatMessage[];
 
     // 로컬에도 백업 저장
     localStorage.setItem(getChatStorageKey(userName), JSON.stringify(data));
@@ -44,15 +44,22 @@ export async function clearChatHistory(userName: string): Promise<void> {
 }
 
 // 관리자용 전체 채팅 목록 조회 (서버 D1에서 가져오기)
-export async function getAllChatHistoriesFromServer(): Promise<Record<string, ChatMessage[]>> {
+export async function getAllChatHistoriesFromServer(adminPassword?: string | null): Promise<Record<string, ChatMessage[]>> {
   try {
-    const res = await fetch(`/api/chat_history?admin=true`);
+    const res = await fetch(`/api/chat_history?admin=true`, {
+      headers: {
+        'Authorization': adminPassword || ''
+      }
+    });
     if (!res.ok) throw new Error("Failed to fetch all chat histories");
-    const results = await res.json();
+    const results = await res.json() as any;
+
+    // results가 { success: true, data: [...] } 형태인 경우 대응 (successResponse 사용 시)
+    const data = results.data || results;
 
     // 결과를 { userName: ChatMessage[] } 형식으로 변환
     const histories: Record<string, ChatMessage[]> = {};
-    results.forEach((msg: any) => {
+    (data as any[]).forEach((msg: any) => {
       if (!histories[msg.user]) {
         histories[msg.user] = [];
       }

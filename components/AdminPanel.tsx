@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 
 interface Props {
-  onUpdateData: (data: string) => void;
+  onUpdateData: (rawData: string) => Promise<void>;
+  onShowChatLogs?: () => void;
 }
 
-export default function AdminPanel({ onUpdateData }: Props) {
+export default function AdminPanel({ onUpdateData, onShowChatLogs }: Props) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [password, setPassword] = useState('');
   const [tableData, setTableData] = useState<string[][]>([Array(8).fill('')]);
@@ -27,7 +28,7 @@ export default function AdminPanel({ onUpdateData }: Props) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password })
       });
-      const result = await res.json();
+      const result = await res.json() as any;
       if (result.success) {
         setIsAuthenticated(true);
       } else {
@@ -42,8 +43,12 @@ export default function AdminPanel({ onUpdateData }: Props) {
   const fetchLogs = async () => {
     setIsLoadingLogs(true);
     try {
-      const res = await fetch(`/api/logs?password=${password}`);
-      const data = await res.json();
+      const res = await fetch('/api/logs', {
+        headers: {
+          'Authorization': password
+        }
+      });
+      const data = await res.json() as any;
       if (data.activity || data.chat) {
         setLogs(data);
       }
@@ -70,21 +75,21 @@ export default function AdminPanel({ onUpdateData }: Props) {
       // 공지사항 불러오기
       const noticesRes = await fetch('/api/notices');
       if (noticesRes.ok) {
-        const noticesData = await noticesRes.json();
+        const noticesData = await noticesRes.json() as any[];
         setNotices(noticesData);
       }
 
       // 일정 불러오기
       const eventsRes = await fetch('/api/events');
       if (eventsRes.ok) {
-        const eventsData = await eventsRes.json();
+        const eventsData = await eventsRes.json() as any[];
         setEvents(eventsData);
       }
 
       // 투표 불러오기
       const votesRes = await fetch('/api/votes');
       if (votesRes.ok) {
-        const votesData = await votesRes.json();
+        const votesData = await votesRes.json() as any[];
         setVotes(votesData);
       }
     } catch (err) {
@@ -99,7 +104,12 @@ export default function AdminPanel({ onUpdateData }: Props) {
   const handleDeleteNotice = async (id: number) => {
     if (!window.confirm("이 공지사항을 삭제하시겠습니까?")) return;
     try {
-      const res = await fetch(`/api/notices?id=${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/notices?id=${id}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': password
+        }
+      });
       if (res.ok) {
         alert("삭제되었습니다.");
         fetchManageData();
@@ -116,7 +126,12 @@ export default function AdminPanel({ onUpdateData }: Props) {
   const handleDeleteEvent = async (id: number) => {
     if (!window.confirm("이 일정을 삭제하시겠습니까?")) return;
     try {
-      const res = await fetch(`/api/events?id=${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/events?id=${id}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': password
+        }
+      });
       if (res.ok) {
         alert("삭제되었습니다.");
         fetchManageData();
@@ -133,7 +148,12 @@ export default function AdminPanel({ onUpdateData }: Props) {
   const handleDeleteVote = async (id: number) => {
     if (!window.confirm("이 투표를 삭제하시겠습니까?\n(관련된 모든 투표 기록도 함께 삭제됩니다)")) return;
     try {
-      const res = await fetch(`/api/votes?id=${id}&admin=true`, { method: 'DELETE' });
+      const res = await fetch(`/api/votes?id=${id}&admin=true`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': password
+        }
+      });
       if (res.ok) {
         alert("삭제되었습니다.");
         fetchManageData();
@@ -338,6 +358,25 @@ export default function AdminPanel({ onUpdateData }: Props) {
               <span className="material-icons-round text-sm">history</span> 활동 기록 (Activity)
             </h3>
             <div className="space-y-2">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-sm font-bold text-gray-700">시스템 로그</h3>
+                <div className="flex gap-2">
+                  <button
+                    onClick={onShowChatLogs}
+                    className="px-3 py-1.5 bg-indigo-50 text-indigo-600 rounded-lg text-[10px] font-bold border border-indigo-100 hover:bg-indigo-100 transition-all flex items-center gap-1"
+                  >
+                    <span className="material-icons-round text-sm">chat</span>
+                    상세 채팅 로그
+                  </button>
+                  <button
+                    onClick={fetchLogs}
+                    className="p-1.5 bg-gray-50 text-gray-400 rounded-lg hover:bg-gray-100 transition-all"
+                    title="새로고침"
+                  >
+                    <span className="material-icons-round text-sm">refresh</span>
+                  </button>
+                </div>
+              </div>
               {logs.activity.length === 0 ? (
                 <p className="text-center py-10 text-gray-300 text-xs">기록이 없습니다.</p>
               ) : (

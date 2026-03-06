@@ -31,7 +31,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             throw new Error('Weather API failed');
         }
 
-        const data = await response.json();
+        const data = await response.json() as any;
 
         // Weather code to Korean description
         const weatherCode = data.current.weather_code;

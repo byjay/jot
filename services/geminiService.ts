@@ -62,7 +62,7 @@ ${context}
     });
 
     if (!response.ok) {
-        const errData = await response.json().catch(() => ({}));
+        const errData = await response.json().catch(() => ({})) as any;
         throw new Error(errData.error || "AI 연결 실패");
     }
 

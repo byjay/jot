@@ -25,7 +25,7 @@ export default function ClaimModal({ onClose }: { onClose: () => void }) {
         try {
             const res = await fetch('/api/claims');
             if (res.ok) {
-                const data = await res.json();
+                const data = await res.json() as Claim[];
                 setClaims(data);
             }
         } catch (err) {
@@ -69,7 +69,7 @@ export default function ClaimModal({ onClose }: { onClose: () => void }) {
                 setReceipt('');
                 fetchClaims();
             } else {
-                const err = await res.json();
+                const err = await res.json() as any;
                 alert(`제출 실패: ${err.error}`);
             }
         } catch (err) {

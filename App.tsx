@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { INITIAL_DATA } from './constants';
 import type { Transaction, Notice, Receipt, ChatMessage, Event } from './types';
 import { processExcelData, mapContent } from './services/dataService';
-import { MEMBERS_LIST, calculateUnpaidStatus, getPaymentSummaryForAI, NICKNAME_MAP, calculateBalances } from './services/analysisService';
+import { MEMBERS_LIST, calculateUnpaidStatus, getPaymentSummaryForAI, NICKNAME_MAP, calculateBalances, parseTransactionDate } from './services/analysisService';
 import { streamChatResponse, analyzeReceiptWithAI } from './services/aiService';
 import { getLedger, saveLedger, getNotices, getEvents, saveEvents } from './services/storage';
 import { loadChatHistory, saveChatHistory, clearChatHistory } from './services/chatStorage';
@@ -113,6 +113,7 @@ export default function App() {
 
   // Login State
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [activeFilterDropdown, setActiveFilterDropdown] = useState<'year' | 'month' | 'member' | null>(null);
   const [loginName, setLoginName] = useState('');
   const [loginError, setLoginError] = useState('');
 
@@ -126,6 +127,7 @@ export default function App() {
 
   // Admin State
   const [isAdmin, setIsAdmin] = useState(false);
+  const [adminPassword, setAdminPassword] = useState<string | null>(null);
 
   // Chat State
   const [showChat, setShowChat] = useState(false);
@@ -168,7 +170,7 @@ export default function App() {
     const fetchActiveUsers = async () => {
       try {
         const res = await fetch('/api/logs?type=presence');
-        const data = await res.json();
+        const data = await res.json() as any;
         if (data.users) {
           setActiveUsers(data.users);
         }
@@ -200,7 +202,6 @@ export default function App() {
 
   // Admin Auth State for ledger edits
   const [showAdminAuth, setShowAdminAuth] = useState(false);
-  const [adminPassword, setAdminPassword] = useState('');
   const [adminAuthError, setAdminAuthError] = useState('');
 
   // Admin Chat Logs Modal
@@ -212,8 +213,7 @@ export default function App() {
   // Auto-scroll ref
   const chatEndRef = useRef<HTMLDivElement>(null);
 
-  // AI Transaction Suggestion State
-  const [suggestedTx, setSuggestedTx] = useState<any | null>(null);
+  // AI Suggestion State
   const [suggestedNotice, setSuggestedNotice] = useState<any | null>(null);
   const [suggestedEvent, setSuggestedEvent] = useState<any | null>(null);
   const [suggestedVote, setSuggestedVote] = useState<any | null>(null);
@@ -261,6 +261,7 @@ export default function App() {
       if (showChat) { setShowChat(false); window.history.pushState(null, '', window.location.href); return; }
       if (showNotification) { setShowNotification(false); window.history.pushState(null, '', window.location.href); return; }
       if (showClaimModal) { setShowClaimModal(false); window.history.pushState(null, '', window.location.href); return; }
+      if (showAdminChatLogs) { setShowAdminChatLogs(false); window.history.pushState(null, '', window.location.href); return; }
       if (showAdminAuth) { setShowAdminAuth(false); window.history.pushState(null, '', window.location.href); return; }
       if (showYearDropdown) { setShowYearDropdown(false); window.history.pushState(null, '', window.location.href); return; }
 
@@ -291,7 +292,7 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, [
     showChat, showNotification, showClaimModal, showAdminAuth, showYearDropdown,
-    showCalendar, showSettlement, activeTab
+    showCalendar, showSettlement, activeTab, showAdminChatLogs
   ]);
 
   // Event State
@@ -301,7 +302,7 @@ export default function App() {
     try {
       const res = await fetch('/api/events');
       if (res.ok) {
-        const data = await res.json();
+        const data = await res.json() as any;
         setEvents(data);
       }
     } catch (e) { console.error(e); }
@@ -342,7 +343,7 @@ export default function App() {
     try {
       const res = await fetch('/api/notices');
       if (res.ok) {
-        const data = await res.json();
+        const data = await res.json() as any;
         setNotices(data);
       }
     } catch (e) {
@@ -552,36 +553,18 @@ export default function App() {
     }
   }, [chatMessages, isTyping, showChat]);
 
-  const handleConfirmTransaction = async () => {
-    if (!suggestedTx) return;
-
-    // Create new transaction
-    const newTx: Transaction = {
-      id: Date.now(),
-      date: suggestedTx.date,
-      content: mapContent(suggestedTx.content),
-      deposit: suggestedTx.type === 'deposit' ? suggestedTx.amount : 0,
-      withdrawal: suggestedTx.type === 'withdrawal' ? suggestedTx.amount : 0,
-      balance: 0,
-      rawContent: "AI Auto-Registered",
-      memo: ""
-    };
-
-    const updatedList = [newTx, ...transactions].sort((a, b) => b.date.localeCompare(a.date));
-    await saveLedger(updatedList);
-
-    alert("장부에 등록되었습니다.");
-    setSuggestedTx(null);
-    setShowChat(false);
-    setActiveTab('ledger');
-  };
-
   // --- AI Admin Action: Verify Password Helper ---
   const verifyAdminPassword = async (): Promise<boolean> => {
     if (loginName !== '김봉정') {
       alert('관리자(김봉정)만 이 작업을 수행할 수 있습니다.');
       return false;
     }
+
+    // Check if we already have a verified password in this session
+    if (adminPassword) {
+      return true;
+    }
+
     const pwd = prompt('데이터베이스 수정 권한 승인을 위해 관리자 비밀번호를 입력하세요.');
     if (!pwd) { alert('승인이 취소되었습니다.'); return false; }
     try {
@@ -590,8 +573,12 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: pwd })
       });
-      const result = await res.json();
+      const result = await res.json() as any;
       if (!result.success) { alert('비밀번호가 일치하지 않습니다.'); return false; }
+
+      // Store password for subsequent actions in this session
+      setAdminPassword(pwd);
+      setIsAdmin(true);
       return true;
     } catch (err) {
       alert('인증 서버 통신 오류가 발생했습니다.');
@@ -606,7 +593,10 @@ export default function App() {
     try {
       const res = await fetch('/api/notices', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': adminPassword || ''
+        },
         body: JSON.stringify({
           user: loginName,
           content: suggestedNotice.content,
@@ -636,11 +626,15 @@ export default function App() {
     try {
       const res = await fetch('/api/events', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': adminPassword || ''
+        },
         body: JSON.stringify({
           user: loginName,
           date: suggestedEvent.date,
-          title: suggestedEvent.title
+          title: suggestedEvent.title,
+          timestamp: Date.now()
         })
       });
       if (res.ok) {
@@ -662,11 +656,16 @@ export default function App() {
     try {
       const res = await fetch('/api/votes', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': adminPassword || ''
+        },
         body: JSON.stringify({
           title: suggestedVote.title,
           options: suggestedVote.options,
           createdBy: loginName,
+          createdAt: Date.now(),
+          active: 1,
           isMeetingVote: suggestedVote.isMeetingVote || false,
           meetingLocation: suggestedVote.meetingLocation || null
         })
@@ -741,7 +740,7 @@ export default function App() {
       try {
         const res = await fetch('/api/ledger');
         if (!res.ok) return;
-        const data = await res.json();
+        const data = await res.json() as any;
         if (Array.isArray(data) && data.length > 0) {
           isFromDBRef.current = true; // saveLedger 자동 호출 방지
           setTransactions(calculateBalances(data));
@@ -810,11 +809,11 @@ export default function App() {
 
     if (MEMBERS_LIST.includes(name)) {
       console.log('[Login] Login successful for:', name);
-      
+
       // 김봉정으로 로그인할 때는 관리자 비밀번호 추가 확인
       if (name === '김봉정') {
         const adminPwd = prompt('관리자(김봉정)입니다. 관리자 비밀번호를 입력해주세요.');
-        
+
         if (!adminPwd) {
           alert('로그인이 취소되었습니다.');
           return;
@@ -826,8 +825,8 @@ export default function App() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ password: adminPwd })
           });
-          const result = await res.json();
-          
+          const result = await res.json() as any;
+
           if (!result.success) {
             alert('관리자 비밀번호가 일치하지 않습니다.');
             return;
@@ -976,7 +975,7 @@ export default function App() {
       try {
         const freshRes = await fetch('/api/ledger');
         if (freshRes.ok) {
-          const freshData = await freshRes.json();
+          const freshData = await freshRes.json() as any;
           if (Array.isArray(freshData) && freshData.length > 0) {
             freshTransactions = calculateBalances(freshData);
             isFromDBRef.current = true;
@@ -1004,43 +1003,42 @@ export default function App() {
       let currentProvider = aiProvider;
       let stream;
 
-      try {
-        stream = streamChatResponse(validHistory, text.trim(), currentProvider, summaryContext, loginName || 'Guest');
+      stream = streamChatResponse(validHistory, text.trim(), currentProvider, summaryContext, loginName || 'Guest');
 
-        let fullAnswer = "";
-        for await (const chunk of stream) {
-          fullAnswer += chunk;
-          setChatMessages(prev => prev.map(msg =>
-            msg.id === aiMsgId ? { ...msg, content: fullAnswer } : msg
-          ));
-        }
-
-        await finishResponse(fullAnswer, aiMsgId, updatedMessages);
-        // Fallback Logic: Try Gemini
-        console.warn("Main AI Provider failed, falling back to Gemini...", err);
+      let fullAnswer = "";
+      for await (const chunk of stream) {
+        fullAnswer += chunk;
         setChatMessages(prev => prev.map(msg =>
-          msg.id === aiMsgId ? { ...msg, content: "⚠️ 아이구~ 쓰던 서버가 좀 바쁜가 본데이! 제미나이 엔진으로 바로 전환하겠수다! 잠시만 기다려바예~" } : msg
+          msg.id === aiMsgId ? { ...msg, content: fullAnswer } : msg
         ));
-
-        try {
-          // Dynamic import of geminiService to ensure we use right stream format
-          const { streamChatResponse: streamGeminiResponse } = await import('./services/geminiService');
-          const fallbackStream = streamGeminiResponse(validHistory, text.trim(), 'perplexity', summaryContext, loginName || 'Guest');
-          let fallbackAnswer = "";
-          for await (const chunk of fallbackStream) {
-            fallbackAnswer += chunk;
-            setChatMessages(prev => prev.map(msg =>
-              msg.id === aiMsgId ? { ...msg, content: fallbackAnswer } : msg
-            ));
-          }
-          await finishResponse(fallbackAnswer, aiMsgId, updatedMessages);
-        } catch (fallbackErr: any) {
-          handleChatError(fallbackErr, aiMsgId);
-        }
       }
+
+      await finishResponse(fullAnswer, aiMsgId, updatedMessages);
+      // Fallback logic moved to outer catch.
     } catch (err: any) {
       console.error(err);
       alert(`에러: ${err.message}`);
+      // Gemini fallback handling in outer catch
+      try {
+        const { streamChatResponse: streamGeminiResponse } = await import('./services/geminiService');
+        // Recompute context for Gemini fallback using current state
+        const summaryContextCatch = getPaymentSummaryForAI(transactions, loginName);
+        const validHistoryCatch = [...chatMessages].filter((m, i) => !(i === 0 && m.role === 'assistant'));
+        const fallbackStream = streamGeminiResponse(validHistoryCatch, text.trim(), 'perplexity', summaryContextCatch, loginName || 'Guest');
+        let fallbackAnswer = "";
+        // Determine the AI message id to update (last assistant message if exists)
+        const lastAssistant = chatMessages.filter(m => m.role === 'assistant').slice(-1)[0];
+        const aiMsgIdCatch = lastAssistant?.id ?? (Date.now() + 1);
+        for await (const chunk of fallbackStream) {
+          fallbackAnswer += chunk;
+          setChatMessages(prev => prev.map(msg =>
+            msg.id === aiMsgIdCatch ? { ...msg, content: fallbackAnswer } : msg
+          ));
+        }
+        await finishResponse(fallbackAnswer, aiMsgIdCatch, [...chatMessages]);
+      } catch (fallbackErr: any) {
+        handleChatError(fallbackErr, (chatMessages.filter(m => m.role === 'assistant').slice(-1)[0]?.id ?? Date.now()));
+      }
     } finally {
       setIsTyping(false);
     }
@@ -1048,9 +1046,28 @@ export default function App() {
 
   const finishResponse = async (fullAnswer: string, aiMsgId: number, updatedMessages: ChatMessage[]) => {
     try {
+      // Find ALL JSON blocks in the response that look like actual data (contains specific keys)
+      // Extract everything that looks like a JSON object first
+      const potentialJsonBlocks = fullAnswer.match(/\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/g) || [];
+
+      // Filter the blocks to only those that actually parse and contain our target keys
+      const jsonMatches = potentialJsonBlocks.filter(block => {
+        try {
+          const parsed = JSON.parse(block);
+          return parsed.isTransaction || parsed.isNotice || parsed.isEvent || parsed.isVote;
+        } catch (e) {
+          return false;
+        }
+      });
+
+      // JSON 블록이 없으면 DB 수정 작업이 아니므로 관리자 권한 확인 생략
+      if (!jsonMatches || jsonMatches.length === 0) {
+        return;
+      }
+
       // 먼저 관리자 권한 확인
       if (loginName !== '김봉정') {
-        alert('관리자(김봉정)만 이 작업을 수행할 수 있습니다.');
+        alert('관리자(김봉정)만 데이터 수정 작업을 수행할 수 있습니다.');
         return;
       }
 
@@ -1064,8 +1081,12 @@ export default function App() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ password: pwd })
           });
-          const result = await res.json();
-          return result.success === true;
+          const result = await res.json() as any;
+          if (result.success) {
+            setAdminPassword(pwd);
+            return true;
+          }
+          return false;
         } catch (err) {
           return false;
         }
@@ -1078,13 +1099,11 @@ export default function App() {
         return;
       }
 
-      // Find ALL JSON blocks in the response
-      const jsonMatches = fullAnswer.match(/\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/g);
       if (jsonMatches) {
         for (const jsonStr of jsonMatches) {
           try {
             const parsed = JSON.parse(jsonStr);
-            
+
             // 날짜 형식 변환: YY.MM.DD → YYYY-MM-DD
             const formatDate = (dateStr: string): string => {
               if (!dateStr || !dateStr.includes('.')) return dateStr;
@@ -1108,18 +1127,18 @@ export default function App() {
                 content: mapContent(parsed.content || ''),
                 deposit: parsed.type === 'deposit' ? parsed.amount : 0,
                 withdrawal: parsed.type === 'withdrawal' ? parsed.amount : 0,
-                balance: 0  // balance는 calculateBalances에서 재계산됨
+                balance: 0, // balance는 calculateBalances에서 재계산됨
                 rawContent: '',
                 memo: ''
               };
               // DB에 저장 (동기 balance 계산 후 setTransactions로 자동 재계산)
               try {
-                await saveLedger([tx, ...transactions]);
+                await saveLedger([tx, ...transactions], false, adminPassword);
               } catch (err) {
                 console.error('Transaction save failed:', err);
               }
             }
-            
+
             // isNotice 처리
             if (parsed.isNotice) {
               const noticeData = {
@@ -1132,7 +1151,10 @@ export default function App() {
               try {
                 const res = await fetch('/api/notices', {
                   method: 'POST',
-                  headers: { 'C ontent-Type': 'application/json' },
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': adminPassword || ''
+                  },
                   body: JSON.stringify(noticeData)
                 });
                 if (res.ok) {
@@ -1155,7 +1177,11 @@ export default function App() {
               try {
                 const res = await fetch('/api/events', {
                   method: 'POST',
-                  headers: { { 'C ontent-Type': 'application/json' },\                  body: JSON.stringify(eventData)
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': adminPassword || ''
+                  },
+                  body: JSON.stringify(eventData)
                 });
                 if (res.ok) {
                   alert('일정이 등록되었습니다!');
@@ -1179,9 +1205,11 @@ export default function App() {
               };
               try {
                 const res = await fetch('/api/votes', {
-                  method: 'post',
-                  headers: { 'C ontent-Type': 'application/json' },
-                  type: 'application/json',
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': adminPassword || ''
+                  },
                   body: JSON.stringify(voteData)
                 });
                 if (res.ok) {
@@ -1190,7 +1218,7 @@ export default function App() {
                   alert('투표 생성 실패');
                 }
               } catch (err) {
-                isProcessing = false;
+                console.error('Vote creation failed:', err);
               }
             }
           } catch (innerE) { /* skip non-JSON matches */ }
@@ -1304,60 +1332,93 @@ export default function App() {
         {/* Global Filter Bar - Only for Ledger Tab */}
         {
           activeTab === 'ledger' && (() => {
-            const years = Array.from(new Set(transactions.map(t => '20' + t.date.split('.')[0]))).sort().reverse();
+            const years = Array.from(new Set(transactions.map(t => {
+              const parsed = parseTransactionDate(t.date);
+              return parsed ? String(parsed.year) : '2026';
+            }))).sort().reverse();
             const months = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
             const isFiltered = filterType !== 'all' || filterYear !== 'all' || filterMonth !== 'all' || filterContent !== 'all';
 
             return (
-              <div className="bg-white border-b border-gray-200 px-3 py-2 z-30 sticky top-14 shadow-sm space-y-2">
-                <div className="flex justify-between items-center mb-1">
+              <div className="bg-white border-b border-gray-200 px-3 py-2 z-30 sticky top-14 shadow-sm relative">
+                <div className="flex justify-between items-center mb-2 px-1">
                   <div className="flex items-center gap-1.5">
                     <span className="material-icons-round text-base text-blue-600">filter_list</span>
                     <span className="text-xs font-bold text-gray-800 tracking-tight">상세 필터</span>
                   </div>
-                  {isFiltered && (
-                    <button
-                      onClick={() => { setFilterYear('all'); setFilterMonth('all'); setFilterContent('all'); setFilterType('all'); }}
-                      className="text-[9px] bg-red-100 text-red-600 px-2.5 py-1 rounded-full font-black hover:bg-red-200 transition-colors uppercase tracking-wider"
-                    >
-                      Reset
-                    </button>
-                  )}
-                </div>
-
-                {/* Compact Year & Type Row */}
-                <div className="flex flex-col gap-2">
-                  <div className="flex flex-wrap gap-1.5">
-                    <button onClick={() => setFilterYear('all')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${filterYear === 'all' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white text-gray-500 border-gray-200'}`}>전체</button>
-                    {years.map(year => (
-                      <button key={year} onClick={() => setFilterYear(year)} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${filterYear === year ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white text-gray-500 border-gray-200'}`}>{year}년</button>
-                    ))}
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    <button onClick={() => setFilterMonth('all')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${filterMonth === 'all' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white text-gray-500 border-gray-200'}`}>전체</button>
-                    {months.map(month => (
-                      <button key={month} onClick={() => setFilterMonth(month)} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${filterMonth === month ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white text-gray-500 border-gray-200'}`}>{month}월</button>
-                    ))}
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {['all', 'deposit', 'withdrawal'].map(type => (
-                      <button key={type} onClick={() => setFilterType(type as any)} className={`shrink-0 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${filterType === type ? (type === 'deposit' ? 'bg-emerald-500 text-white border-emerald-500' : type === 'withdrawal' ? 'bg-rose-500 text-white border-rose-500' : 'bg-gray-800 text-white border-gray-800') : 'bg-white text-gray-500 border-gray-200'}`}>
-                        {type === 'all' ? '전체유형' : type === 'deposit' ? '입금' : '출금'}
+                  <div className="flex items-center gap-2">
+                    {/* Compact Type Toggle (Deposit/Withdrawal/All) */}
+                    <div className="flex items-center bg-gray-100 p-0.5 rounded-lg">
+                      {['all', 'deposit', 'withdrawal'].map(type => (
+                        <button key={type} onClick={() => setFilterType(type as any)} className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all ${filterType === type ? (type === 'deposit' ? 'bg-emerald-500 text-white shadow' : type === 'withdrawal' ? 'bg-rose-500 text-white shadow' : 'bg-gray-800 text-white shadow') : 'text-gray-500'}`}>
+                          {type === 'all' ? '전체' : type === 'deposit' ? '입금' : '출금'}
+                        </button>
+                      ))}
+                    </div>
+                    {isFiltered && (
+                      <button
+                        onClick={() => { setFilterYear('all'); setFilterMonth('all'); setFilterContent('all'); setFilterType('all'); setActiveFilterDropdown(null); }}
+                        className="text-[10px] bg-red-100 text-red-600 px-2 py-1 rounded-lg font-black hover:bg-red-200 transition-colors uppercase"
+                      >
+                        Reset
                       </button>
-                    ))}
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    <button onClick={() => setFilterContent('all')} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${filterContent === 'all' ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white text-gray-500 border-gray-200'}`}>전체멤버</button>
-                    {MEMBERS_LIST.map(name => (
-                      <button key={name} onClick={() => setFilterContent(name)} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${filterContent === name ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white text-gray-500 border-gray-200'}`}>{name}</button>
-                    ))}
+                    )}
                   </div>
                 </div>
-              </div>
 
+                {/* 3 Dropdown Buttons Row */}
+                <div className="flex gap-2">
+                  <button onClick={() => setActiveFilterDropdown(activeFilterDropdown === 'year' ? null : 'year')} className={`flex-1 flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold border transition-all ${activeFilterDropdown === 'year' ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-gray-50 border-gray-200 text-gray-700'}`}>
+                    <span>{filterYear === 'all' ? '연도 선택' : `${filterYear}년`}</span>
+                    <span className="material-icons-round text-sm">{activeFilterDropdown === 'year' ? 'expand_less' : 'expand_more'}</span>
+                  </button>
+                  <button onClick={() => setActiveFilterDropdown(activeFilterDropdown === 'month' ? null : 'month')} className={`flex-1 flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold border transition-all ${activeFilterDropdown === 'month' ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-gray-50 border-gray-200 text-gray-700'}`}>
+                    <span>{filterMonth === 'all' ? '월 전체' : `${filterMonth}월`}</span>
+                    <span className="material-icons-round text-sm">{activeFilterDropdown === 'month' ? 'expand_less' : 'expand_more'}</span>
+                  </button>
+                  <button onClick={() => setActiveFilterDropdown(activeFilterDropdown === 'member' ? null : 'member')} className={`flex-1 flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold border transition-all ${activeFilterDropdown === 'member' ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'bg-gray-50 border-gray-200 text-gray-700'}`}>
+                    <span className="truncate max-w-[70px]">{filterContent === 'all' ? '전체회원' : filterContent}</span>
+                    <span className="material-icons-round text-sm">{activeFilterDropdown === 'member' ? 'expand_less' : 'expand_more'}</span>
+                  </button>
+                </div>
+
+                {/* Dropdown Menus */}
+                {activeFilterDropdown && (
+                  <div className="absolute left-0 right-0 top-full mt-1 px-3 z-50">
+                    <div className="bg-white border border-gray-100 shadow-xl rounded-2xl p-2 max-h-[60vh] overflow-y-auto w-full animate-fade-in-down grid gap-1 grid-cols-2">
+                      {activeFilterDropdown === 'year' && (
+                        <>
+                          <button onClick={() => { setFilterYear('all'); setActiveFilterDropdown(null); }} className={`col-span-2 px-3 py-2.5 rounded-xl text-sm font-bold text-center ${filterYear === 'all' ? 'bg-blue-600 text-white' : 'bg-gray-50 text-gray-700 active:bg-gray-100'}`}>전체 연도</button>
+                          {years.map(year => (
+                            <button key={year} onClick={() => { setFilterYear(year); setActiveFilterDropdown(null); }} className={`col-span-1 px-3 py-2.5 rounded-xl text-sm font-bold text-center ${filterYear === year ? 'bg-blue-600 text-white' : 'bg-gray-50 text-gray-700 active:bg-gray-100'}`}>{year}년</button>
+                          ))}
+                        </>
+                      )}
+                      {activeFilterDropdown === 'month' && (
+                        <>
+                          <button onClick={() => { setFilterMonth('all'); setActiveFilterDropdown(null); }} className={`col-span-2 px-3 py-2.5 rounded-xl text-sm font-bold text-center ${filterMonth === 'all' ? 'bg-blue-600 text-white' : 'bg-gray-50 text-gray-700 active:bg-gray-100'}`}>전체 월</button>
+                          {months.map(month => (
+                            <button key={month} onClick={() => { setFilterMonth(month); setActiveFilterDropdown(null); }} className={`col-span-1 px-3 py-2.5 rounded-xl text-sm font-bold text-center ${filterMonth === month ? 'bg-blue-600 text-white' : 'bg-gray-50 text-gray-700 active:bg-gray-100'}`}>{month}월</button>
+                          ))}
+                        </>
+                      )}
+                      {activeFilterDropdown === 'member' && (
+                        <>
+                          <button onClick={() => { setFilterContent('all'); setActiveFilterDropdown(null); }} className={`col-span-2 px-3 py-2.5 rounded-xl text-sm font-bold text-center ${filterContent === 'all' ? 'bg-indigo-600 text-white' : 'bg-gray-50 text-gray-700 active:bg-gray-100'}`}>전체 멤버</button>
+                          {MEMBERS_LIST.map(name => (
+                            <button key={name} onClick={() => { setFilterContent(name); setActiveFilterDropdown(null); }} className={`col-span-1 px-3 py-2.5 rounded-xl text-sm font-bold text-center ${filterContent === name ? 'bg-indigo-600 text-white' : 'bg-gray-50 text-gray-700 active:bg-gray-100'}`}>{name}</button>
+                          ))}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Backdrop overlay for closing dropdown */}
+                {activeFilterDropdown && (
+                  <div className="fixed inset-0 z-40" onClick={() => setActiveFilterDropdown(null)}></div>
+                )}
+              </div>
             );
           })()
         }
@@ -1420,6 +1481,7 @@ export default function App() {
           {activeTab === 'admin' && isAdmin && (
             <AdminPanel
               onUpdateData={handleUpdateData}
+              onShowChatLogs={() => setShowAdminChatLogs(true)}
             />
           )}
 
@@ -1452,16 +1514,28 @@ export default function App() {
                 </button>
               ))}
               {isAdmin && (
-                <button
-                  onClick={() => setActiveTab('admin')}
-                  className="w-full flex items-center gap-4 p-4 bg-white rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all active:scale-[0.98]"
-                >
-                  <div className="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center">
-                    <span className="material-icons-round text-2xl text-gray-600">admin_panel_settings</span>
-                  </div>
-                  <span className="text-sm font-bold text-gray-700">관리자 패널</span>
-                  <span className="material-icons-round text-gray-300 ml-auto">chevron_right</span>
-                </button>
+                <>
+                  <button
+                    onClick={() => setActiveTab('admin')}
+                    className="w-full flex items-center gap-4 p-4 bg-white rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all active:scale-[0.98]"
+                  >
+                    <div className="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center">
+                      <span className="material-icons-round text-2xl text-gray-600">admin_panel_settings</span>
+                    </div>
+                    <span className="text-sm font-bold text-gray-700">관리자 패널</span>
+                    <span className="material-icons-round text-gray-300 ml-auto">chevron_right</span>
+                  </button>
+                  <button
+                    onClick={() => setShowAdminChatLogs(true)}
+                    className="w-full flex items-center gap-4 p-4 bg-white rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all active:scale-[0.98]"
+                  >
+                    <div className="w-12 h-12 bg-indigo-50 rounded-xl flex items-center justify-center">
+                      <span className="material-icons-round text-2xl text-indigo-600">chat</span>
+                    </div>
+                    <span className="text-sm font-bold text-gray-700">심층 채팅 로그</span>
+                    <span className="material-icons-round text-gray-300 ml-auto">chevron_right</span>
+                  </button>
+                </>
               )}
             </div>
           )}
@@ -1580,95 +1654,6 @@ export default function App() {
           )
         }
 
-        {/* AI Transaction Confirmation Modal */}
-        {
-          suggestedTx && (
-            <div className="fixed inset-0 z-[110] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-fade-in">
-              <div className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl animate-scale-in">
-                <div className="text-center mb-6">
-                  <div className="w-16 h-16 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <span className="material-icons-round text-3xl">add_card</span>
-                  </div>
-                  <h3 className="text-xl font-bold text-gray-800">자동 등록 감지</h3>
-                  <p className="text-sm text-gray-500 mt-1">
-                    AI가 입출금 내역을 분석했습니다.<br />
-                    <span className="text-red-500 font-bold">관리자 인증</span> 후 등록됩니다.
-                  </p>
-                </div>
-
-                <div className="bg-gray-50 p-4 rounded-xl space-y-3 mb-6 border border-gray-100">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-500">날짜</span>
-                    <span className="font-bold text-gray-800">{suggestedTx.date}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-500">내용</span>
-                    <span className="font-bold text-gray-800">{mapContent(suggestedTx.content)}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-500">금액</span>
-                    <span className={`font-bold ${suggestedTx.type === 'deposit' ? 'text-blue-600' : 'text-red-500'}`}>
-                      {suggestedTx.type === 'deposit' ? '+' : '-'} {new Intl.NumberFormat('ko-KR').format(suggestedTx.amount)}원
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mb-6">
-                  <input
-                    type="password"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    placeholder="관리자 패스코드 4자리"
-                    className="w-full bg-gray-100 border border-gray-200 rounded-xl px-4 py-3 text-center text-lg font-bold outline-none focus:bg-white focus:border-blue-500 transition-all tracking-widest"
-                    id="ai-auth-password"
-                  />
-                </div>
-
-                <div className="flex gap-3">
-                  <button
-                    onClick={() => setSuggestedTx(null)}
-                    className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold rounded-xl transition-colors"
-                  >
-                    취소
-                  </button>
-                  <button
-                    onClick={async () => {
-                      const pwInput = document.getElementById('ai-auth-password') as HTMLInputElement;
-                      const password = pwInput.value;
-
-                      if (!password) {
-                        alert("비밀번호를 입력해주세요.");
-                        return;
-                      }
-
-                      try {
-                        const res = await fetch('/api/auth', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ password })
-                        });
-                        const result = await res.json();
-
-                        if (result.success) {
-                          handleConfirmTransaction();
-                        } else {
-                          alert("비밀번호가 일치하지 않습니다.");
-                          pwInput.value = '';
-                        }
-                      } catch (e) {
-                        alert("인증 오류가 발생했습니다.");
-                      }
-                    }}
-                    className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-500/30 transition-all active:scale-95"
-                  >
-                    인증 및 등록
-                  </button>
-                </div>
-              </div>
-            </div>
-          )
-        }
-
         {/* AI Notice Confirmation Modal */}
         {suggestedNotice && (
           <div className="fixed inset-0 z-[110] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-fade-in">
@@ -1771,7 +1756,7 @@ export default function App() {
                           method: 'POST',
                           headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({ password: adminPassword })
-                        }).then(r => r.json()).then(result => {
+                        }).then(r => r.json()).then((result: any) => {
                           if (result.success) {
                             setShowAdminAuth(false);
                             setAdminPassword('');
@@ -1803,7 +1788,7 @@ export default function App() {
                           headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({ password: adminPassword })
                         });
-                        const result = await res.json();
+                        const result = await res.json() as any;
                         if (result.success) {
                           setShowAdminAuth(false);
                           setAdminPassword('');
@@ -1961,6 +1946,16 @@ export default function App() {
         {showClaimModal && (
           <ClaimModal
             onClose={() => setShowClaimModal(false)}
+          />
+        )}
+
+        {/* Admin Chat Logs Rendering */}
+        {showAdminChatLogs && (
+          <AdminChatLogs
+            show={showAdminChatLogs}
+            isAdmin={isAdmin}
+            adminPassword={adminPassword || ''}
+            onClose={() => setShowAdminChatLogs(false)}
           />
         )}
 

@@ -6,9 +6,10 @@ interface AdminChatLogsProps {
   show: boolean;
   onClose: () => void;
   isAdmin: boolean;
+  adminPassword?: string | null;
 }
 
-export default function AdminChatLogs({ show, onClose, isAdmin }: AdminChatLogsProps) {
+export default function AdminChatLogs({ show, onClose, isAdmin, adminPassword }: AdminChatLogsProps) {
   const [allChats, setAllChats] = useState<Record<string, ChatMessage[]>>({});
   const [selectedUser, setSelectedUser] = useState<string>('');
   const [error, setError] = useState<string>('');
@@ -17,7 +18,7 @@ export default function AdminChatLogs({ show, onClose, isAdmin }: AdminChatLogsP
     const fetchAllChats = async () => {
       if (show && isAdmin) {
         try {
-          const histories = await getAllChatHistoriesFromServer();
+          const histories = await getAllChatHistoriesFromServer(adminPassword);
           setAllChats(histories);
           setError('');
         } catch (e) {

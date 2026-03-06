@@ -28,8 +28,8 @@ export const calculateBalances = (transactions: Transaction[]): Transaction[] =>
     if (!dateA || !dateB) return b.id - a.id;
 
     const dateDiff = (dateA.year - dateB.year) ||
-                       (dateA.month - dateB.month) ||
-                       (dateA.day - dateB.day);
+      (dateA.month - dateB.month) ||
+      (dateA.day - dateB.day);
 
     if (dateDiff !== 0) return dateDiff;
     return a.id - b.id; // 같은 날짜면 ID 오름차순
@@ -37,8 +37,13 @@ export const calculateBalances = (transactions: Transaction[]): Transaction[] =>
 
   // 누적 잔액 계산
   let runningBalance = 0;
-  const withBalances = sortedAsc.map(tx => {
-    runningBalance = runningBalance + tx.deposit - tx.withdrawal;
+  const withBalances = sortedAsc.map((tx, idx) => {
+    if (idx === 0) {
+      // 초기 잔액 보존 (없을 경우에만 계산)
+      runningBalance = tx.balance || (tx.deposit - tx.withdrawal);
+    } else {
+      runningBalance = runningBalance + tx.deposit - tx.withdrawal;
+    }
     return {
       ...tx,
       balance: runningBalance
@@ -52,8 +57,8 @@ export const calculateBalances = (transactions: Transaction[]): Transaction[] =>
     if (!dateA || !dateB) return b.id - a.id;
 
     const dateDiff = (dateB.year - dateA.year) ||
-                       (dateB.month - dateA.month) ||
-                       (dateB.day - dateA.day);
+      (dateB.month - dateA.month) ||
+      (dateB.day - dateA.day);
 
     if (dateDiff !== 0) return dateDiff;
     return b.id - a.id; // 같은 날짜면 ID 내림차순
@@ -65,7 +70,7 @@ export const calculateBalances = (transactions: Transaction[]): Transaction[] =>
  * @param dateStr - YY.MM.DD 형식의 날짜 문자열
  * @returns { year: number, month: number, day: number } 또는 null (파싱 실패 시)
  */
-const parseTransactionDate = (dateStr: string) => {
+export const parseTransactionDate = (dateStr: string) => {
   try {
     if (!dateStr) return null;
 
@@ -118,16 +123,8 @@ export const calculateUnpaidStatus = (transactions: Transaction[]) => {
 
   const unpaidData: { name: string; shortage: number; labels: string }[] = [];
 
-  // 자동이체를 하는 회원 목록 (미납금 계산에서 제외)
-  const AUTO_TRANSFER_MEMBERS = ['김봉철', '이한욱'];
-
   MEMBERS_LIST.forEach(member => {
     if (member === "기타(부인)") return;
-
-    // 자동이체 회원은 미납금 계산에서 완전히 제외
-    if (AUTO_TRANSFER_MEMBERS.includes(member)) {
-      return;
-    }
 
     const { year: startYear, month: startMonth } = GET_START_DATE(member);
     const fee = MONTHLY_FEE_RULES(member);
@@ -187,16 +184,14 @@ export const getMemberMonthlyHistory = (transactions: Transaction[], memberName:
   let m = 1;
 
   while (y < currentYear || (y === currentYear && m <= currentMonth)) {
-    // Format YY.MM
     const yearShort = String(y).slice(2);
     const monthStr = String(m).padStart(2, '0');
-    const datePrefix = `${yearShort}.${monthStr}`;
 
-    const monthTxs = transactions.filter(t =>
-      t.content === memberName &&
-      t.deposit > 0 &&
-      t.date.startsWith(datePrefix)
-    );
+    const monthTxs = transactions.filter(t => {
+      if (t.content !== memberName || t.deposit <= 0) return false;
+      const parsed = parseTransactionDate(t.date);
+      return parsed && parsed.year === y && parsed.month === m;
+    });
 
     const monthDeposit = monthTxs.reduce((sum, t) => sum + t.deposit, 0);
 

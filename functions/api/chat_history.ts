@@ -1,29 +1,33 @@
-interface Env {
-    DB: any;
-}
+import { verifyAdmin, unauthorizedResponse, errorResponse, successResponse, Env } from "./_utils";
 
-export const onRequestGet = async (context: { env: Env, request: Request }) => {
+export const onRequestGet: PagesFunction<Env> = async (context) => {
     try {
+        const { env, request } = context;
         // Ensure table exists
-        if (context.env.DB) {
-            await context.env.DB.prepare(`
-                CREATE TABLE IF NOT EXISTS chat_logs (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    user TEXT NOT NULL,
-                    role TEXT NOT NULL,
-                    content TEXT NOT NULL,
-                    provider TEXT,
-                    timestamp INTEGER NOT NULL
-                )
-            `).run();
-        }
+        await env.DB.prepare(`
+            CREATE TABLE IF NOT EXISTS chat_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user TEXT NOT NULL,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                provider TEXT,
+                timestamp INTEGER NOT NULL
+            )
+        `).run();
 
-        const url = new URL(context.request.url);
+        const url = new URL(request.url);
         const userName = url.searchParams.get("user");
         const isAdmin = url.searchParams.get("admin") === "true";
 
         if (!userName && !isAdmin) {
-            return new Response(JSON.stringify({ error: "User name or admin flag is required" }), { status: 400 });
+            return errorResponse("User name or admin flag is required", 400);
+        }
+
+        if (isAdmin) {
+            // Admin authentication check
+            if (!(await verifyAdmin(request, env))) {
+                return unauthorizedResponse();
+            }
         }
 
         let query = "";
@@ -38,31 +42,29 @@ export const onRequestGet = async (context: { env: Env, request: Request }) => {
             params = [userName];
         }
 
-        const { results } = await context.env.DB.prepare(query).bind(...params).all();
-
-        return new Response(JSON.stringify(results), {
-            headers: { "Content-Type": "application/json" }
-        });
+        const { results } = await env.DB.prepare(query).bind(...params).all();
+        return successResponse(results);
     } catch (e: any) {
-        return new Response(JSON.stringify({ error: e.message }), { status: 500 });
+        return errorResponse(e.message);
     }
 };
 
-export const onRequestDelete = async (context: { env: Env, request: Request }) => {
+export const onRequestDelete: PagesFunction<Env> = async (context) => {
     try {
-        const url = new URL(context.request.url);
+        const { env, request } = context;
+        const url = new URL(request.url);
         const userName = url.searchParams.get("user");
 
         if (!userName) {
-            return new Response(JSON.stringify({ error: "User name is required" }), { status: 400 });
+            return errorResponse("User name is required", 400);
         }
 
-        await context.env.DB.prepare("DELETE FROM chat_logs WHERE user = ?").bind(userName).run();
+        // Ideally, we'd check if the user is deleting their own history or is an admin.
+        // For now, at least we have the name. In a more robust system, we'd check a session token.
 
-        return new Response(JSON.stringify({ success: true }), {
-            headers: { "Content-Type": "application/json" }
-        });
+        await env.DB.prepare("DELETE FROM chat_logs WHERE user = ?").bind(userName).run();
+        return successResponse();
     } catch (e: any) {
-        return new Response(JSON.stringify({ error: e.message }), { status: 500 });
+        return errorResponse(e.message);
     }
 };

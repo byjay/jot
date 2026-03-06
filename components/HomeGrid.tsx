@@ -58,14 +58,14 @@ export default function HomeGrid({
     ];
 
     return (
-        <div className="p-5 space-y-8 animate-fade-in relative">
+        <div className="p-5 space-y-8 animate-fade-in relative max-w-7xl mx-auto p-3 sm:p-4 md:p-6">
             {/* Main Big Cards */}
             <div>
                 <div className="flex justify-between items-end mb-4 px-1">
                     <h2 className="text-lg font-extrabold text-gray-800">자주 쓰는 메뉴</h2>
                     <span className="text-[10px] text-gray-400 font-medium">최종입금내역업데이트기준일: {transactions.length > 0 ? transactions[0].date : '-'}</span>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {mainItems.map((item) => (
                         <button
                             key={item.id}
@@ -90,13 +90,13 @@ export default function HomeGrid({
             {/* Sub Apps Grid */}
             <div>
                 <h2 className="text-lg font-extrabold text-gray-800 mb-4 px-1">생활 편의</h2>
-                <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3 md:gap-4">
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 sm:gap-3 md:gap-4">
                     {subApps.map((app) => (
-                        <button key={app.id} onClick={app.action} className="flex flex-col items-center gap-2 group">
-                            <div className={`w-14 h-14 ${app.bg} rounded-2xl flex items-center justify-center transition-transform group-active:scale-90 shadow-sm border border-black/5`}>
-                                <span className={`material-icons-round text-2xl ${app.color}`}>{app.icon}</span>
+                        <button key={app.id} onClick={app.action} className="flex flex-col items-center gap-1.5 group">
+                            <div className={`w-12 h-12 ${app.bg} rounded-2xl flex items-center justify-center transition-transform group-active:scale-95 shadow-sm border border-black/5`}>
+                                <span className={`material-icons-round ${app.color} text-2xl`}>{app.icon}</span>
                             </div>
-                            <span className="text-xs font-medium text-gray-600">{app.label}</span>
+                            <span className="text-[10px] sm:text-xs font-bold text-gray-600 tracking-tight">{app.label}</span>
                         </button>
                     ))}
                 </div>
@@ -108,14 +108,6 @@ export default function HomeGrid({
                 </div>
             </div>
 
-            {/* Banner */}
-            <div className="bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl p-4 text-white shadow-lg shadow-blue-500/20 flex items-center justify-between">
-                <div>
-                    <span className="text-[10px] font-bold bg-white/20 px-1.5 py-0.5 rounded mb-1 inline-block">NOTICE</span>
-                    <p className="font-bold text-sm">이번 달 모임 공지 확인하기</p>
-                </div>
-                <span className="material-icons-round">arrow_forward</span>
-            </div>
 
         </div>
     );
