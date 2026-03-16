@@ -17,8 +17,8 @@ import CalendarView from './components/CalendarView';
 import AdminChatLogs from './components/AdminChatLogs';
 import AppInstallGuide from './components/AppInstallGuide';
 
-// Build Version: 2026.03.16.1010
-const BUILD_VERSION = '2026.03.16.1010';
+// Build Version: 2026.03.16.1022
+const BUILD_VERSION = '2026.03.16.1022';
 
 const WeatherInline = ({ city }: { city: string }) => {
   const [data, setData] = useState<any>(null);
@@ -134,7 +134,7 @@ export default function App() {
   const [isTyping, setIsTyping] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [copiedMessageId, setCopiedMessageId] = useState<number | null>(null);
-  const [aiProvider, setAiProvider] = useState<'perplexity' | 'groq'>('perplexity');
+  const [aiProvider, setAiProvider] = useState<'perplexity' | 'groq'>('groq');
 
   // Input Focus Refs
   const chatInputRef = useRef<HTMLInputElement>(null);
