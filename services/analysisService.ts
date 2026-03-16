@@ -32,7 +32,23 @@ export const calculateBalances = (transactions: Transaction[]): Transaction[] =>
       (dateA.day - dateB.day);
 
     if (dateDiff !== 0) return dateDiff;
-    return a.id - b.id; // 같은 날짜면 ID 오름차순
+
+    // 🔥 중요: 날짜가 같을 때 엑셀의 id(No)는 1, 2, 3... 식으로 최신이 번호가 작음. (과거가 번호가 큼)
+    // 반면 타임스탬프 등 앱에서 기록한건 밀리초이므로 최신이 큰 id를 가짐.
+    const aIsExcel = a.id < 1000000;
+    const bIsExcel = b.id < 1000000;
+
+    // 둘 다 엑셀 No. 이면 엑셀은 작은게 최신(1번이 최신). 즉 오름차순(과거->최신)으로 가려면 id가 큰게 먼저 와야 함
+    if (aIsExcel && bIsExcel) return b.id - a.id;
+
+    // 둘 다 타임스탬프면 타임스탬프는 작은게 과거(먼저 와야함)
+    if (!aIsExcel && !bIsExcel) return a.id - b.id;
+
+    // 엑셀(과거 데이터 마이그레이션)과 타임스탬프(새로앱에서작성)가 섞인 경우, 당연히 엑셀 데이터가 수동작성건보다 더 과거에 일어난 일일 확률이 높음.
+    if (aIsExcel && !bIsExcel) return -1;
+    if (!aIsExcel && bIsExcel) return 1;
+
+    return a.id - b.id; // Fallback
   });
 
   // 누적 잔액 계산
@@ -42,7 +58,12 @@ export const calculateBalances = (transactions: Transaction[]): Transaction[] =>
       // 초기 잔액 보존 (없을 경우에만 계산)
       runningBalance = tx.balance || (tx.deposit - tx.withdrawal);
     } else {
-      runningBalance = runningBalance + tx.deposit - tx.withdrawal;
+      // 엑셀에서 넘어온 정확한 잔고값이 0이 아니라면, 앱 로직의 임의 누적계산을 덮어쓰고 엑셀 원본(진짜 잔고)을 동기화!
+      if (tx.balance > 0 && Math.abs(tx.balance - (runningBalance + tx.deposit - tx.withdrawal)) > 0) {
+        runningBalance = tx.balance;
+      } else {
+        runningBalance = runningBalance + tx.deposit - tx.withdrawal;
+      }
     }
     return {
       ...tx,
@@ -61,7 +82,20 @@ export const calculateBalances = (transactions: Transaction[]): Transaction[] =>
       (dateB.day - dateA.day);
 
     if (dateDiff !== 0) return dateDiff;
-    return b.id - a.id; // 같은 날짜면 ID 내림차순
+
+    const aIsExcel = a.id < 1000000;
+    const bIsExcel = b.id < 1000000;
+
+    // 내림차순(최신이 먼저): 둘 다 엑셀이면 No.가 작은게 최신이므로 a.id - b.id
+    if (aIsExcel && bIsExcel) return a.id - b.id;
+    // 둘 다 타임스탬프면 큰게 최신이므로 b.id - a.id
+    if (!aIsExcel && !bIsExcel) return b.id - a.id;
+
+    // 섞였을 때 (타임스탬프가 최신이니까 먼저 옴)
+    if (aIsExcel && !bIsExcel) return 1;
+    if (!aIsExcel && bIsExcel) return -1;
+
+    return b.id - a.id; // Fallback
   });
 };
 
@@ -136,10 +170,19 @@ export const calculateUnpaidStatus = (transactions: Transaction[]) => {
     }
     const expectedAmount = expectedMonths * fee;
 
-    // 회원별 입금 내역 총합 (전체 기간)
+    // 마이그레이션 이전(2026년 1월까지) 기납부액 자동 계산 (엑셀 데이터 부재 보완)
+    let basePaidMonths = 0;
+    const migrationYear = 2026;
+    const migrationMonth = 1;
+    if (migrationYear > startYear || (migrationYear === startYear && migrationMonth >= startMonth)) {
+      basePaidMonths = (migrationYear - startYear) * 12 + (migrationMonth - startMonth) + 1;
+    }
+    const basePaidAmount = basePaidMonths * fee;
+
+    // 회원별 입금 내역 총합 (엑셀 전체 기간) + 마이그레이션 이전 인정 기납부액
     const totalDeposit = transactions
       .filter(t => t.content === member && t.deposit > 0)
-      .reduce((sum, t) => sum + t.deposit, 0);
+      .reduce((sum, t) => sum + t.deposit, 0) + basePaidAmount;
 
     // 미납금 계산 (전체 기간)
     const totalShortage = Math.max(0, expectedAmount - totalDeposit);
@@ -453,12 +496,23 @@ export const getPaymentSummaryForAI = (transactions: Transaction[], currentMembe
   // 회원별 실제 납부 합계 (AI가 정확한 납부 이력 파악하도록)
   const membersToCheck = MEMBERS_LIST.filter(m => m !== '기타(부인)');
   summary += `### [회원별 납부 합계 (전체 기간)]\n`;
-  summary += `| 이름 | 납부 총액 | 월 회비 |\n| :--- | :--- | :--- |\n`;
+  summary += `| 이름 | 전체 납부 총액 | 월 회비 |\n| :--- | :--- | :--- |\n`;
   membersToCheck.forEach(member => {
+    const { year: startYear, month: startMonth } = GET_START_DATE(member);
     const fee = MONTHLY_FEE_RULES(member);
+
+    let basePaidMonths = 0;
+    const migrationYear = 2026;
+    const migrationMonth = 1;
+    if (migrationYear > startYear || (migrationYear === startYear && migrationMonth >= startMonth)) {
+      basePaidMonths = (migrationYear - startYear) * 12 + (migrationMonth - startMonth) + 1;
+    }
+    const basePaidAmount = basePaidMonths * fee;
+
     const totalDeposit = transactions
       .filter(t => t.content === member && t.deposit > 0)
-      .reduce((sum, t) => sum + t.deposit, 0);
+      .reduce((sum, t) => sum + t.deposit, 0) + basePaidAmount;
+
     summary += `| ${member} | ₩${totalDeposit.toLocaleString()} | ₩${fee.toLocaleString()} |\n`;
   });
 
@@ -472,14 +526,14 @@ export const getPaymentSummaryForAI = (transactions: Transaction[], currentMembe
     summary += `전원 완납 상태입니다.\n`;
   }
 
-  summary += `\n### [최신 거래 20건 (가장 위가 최신)]\n`;
-  summary += `| 날짜 | 항목 | 구분 | 금액 | 잔액 |\n| :--- | :--- | :--- | :--- | :--- |\n`;
+  summary += `\n### [최신 거래 50건 (가장 위가 최신)]\n`;
+  summary += `| 날짜 | 항목 | 구분 | 금액 | 잔액 | 메모 |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n`;
 
-  const recent20 = sortedByDateDesc.slice(0, 20);
-  recent20.forEach(t => {
+  const recent50 = sortedByDateDesc.slice(0, 50);
+  recent50.forEach(t => {
     const type = t.deposit > 0 ? '입금' : '출금';
     const amount = t.deposit > 0 ? t.deposit : t.withdrawal;
-    summary += `| ${t.date} | ${t.content} | ${type} | ₩${amount.toLocaleString()} | ₩${t.balance.toLocaleString()} |\n`;
+    summary += `| ${t.date} | ${t.content} | ${type} | ₩${amount.toLocaleString()} | ₩${t.balance.toLocaleString()} | ${t.memo || ''} |\n`;
   });
 
   return summary;
