@@ -30,3 +30,22 @@ android/.gradle
 .env.local
 .env.production
 # Test files with API keys
+
+# 빌드 출력물 중복
+dist_final/
+
+# 백업 파일
+old_*.tsx
+*_backup.*
+*_copy.*
+
+# 수정 스크립트
+*_fix.py
+*_cleanup.py
+*_repair.py
+*_surgery.py
+
+# 임시 문서
+chk.md
+FINAL_COMPREHENSIVE_REPORT.md
+gitlog.txt
