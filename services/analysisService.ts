@@ -503,7 +503,7 @@ export const getPaymentSummaryForAI = (transactions: Transaction[], currentMembe
 
     let basePaidMonths = 0;
     const migrationYear = 2026;
-    const migrationMonth = 1;
+    const migrationMonth = 2;
     if (migrationYear > startYear || (migrationYear === startYear && migrationMonth >= startMonth)) {
       basePaidMonths = (migrationYear - startYear) * 12 + (migrationMonth - startMonth) + 1;
     }
