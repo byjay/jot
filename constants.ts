@@ -1,8 +1,7 @@
-import { Transaction } from './types';
+﻿import { Transaction } from './types';
 
 // Initial data processed from the provided historical records (2022.12 ~ 2026.02)
 export const INITIAL_DATA: Transaction[] = [
-  { id: 250, date: '26.02.13', rawContent: '곽상태', content: '곽상태', withdrawal: 0, deposit: 20000, balance: 2209372, memo: '모바일' },
   { id: 249, date: '26.02.06', rawContent: '황상호', content: '황상호', withdrawal: 0, deposit: 30000, balance: 2189372, memo: '' },
   { id: 248, date: '26.02.03', rawContent: '이한욱', content: '이한욱', withdrawal: 0, deposit: 30000, balance: 2159372, memo: '' },
   { id: 247, date: '26.01.28', rawContent: '김봉철', content: '김봉철', withdrawal: 0, deposit: 30000, balance: 2129372, memo: '' },

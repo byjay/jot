@@ -141,19 +141,16 @@ export const parseTransactionDate = (dateStr: string) => {
 
 // Configurable start dates per member
 const GET_START_DATE = (name: string) => {
-  // 곽상태: 2025년 1월부터 계산
+  // 전체 데이터가 2022.12부터 있으므로 2023년 1월을 기준으로 전수 계산
   if (name === '곽상태') return { year: 2025, month: 1 };
-  // 그 외(김봉철 등): 2023년 1월부터 전체 반영
   return { year: 2023, month: 1 };
 };
 
 // 1. Calculate Total Unpaid (Cumulative Shortage for Popup)
 export const calculateUnpaidStatus = (transactions: Transaction[]) => {
-  // 오늘 날짜를 기준으로 계산
   const now = new Date();
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth() + 1;
-  const currentDay = now.getDate();
 
   const unpaidData: { name: string; shortage: number; labels: string }[] = [];
 
@@ -163,40 +160,31 @@ export const calculateUnpaidStatus = (transactions: Transaction[]) => {
     const { year: startYear, month: startMonth } = GET_START_DATE(member);
     const fee = MONTHLY_FEE_RULES(member);
 
-    // 기대 납부액 계산 (시작일부터 오늘까지)
+    // 1. 기대 납부액 계산 (시작일부터 이번 달까지)
     let expectedMonths = 0;
-    if (currentYear >= startYear && currentMonth >= startMonth) {
+    if (currentYear > startYear || (currentYear === startYear && currentMonth >= startMonth)) {
       expectedMonths = (currentYear - startYear) * 12 + (currentMonth - startMonth) + 1;
     }
     const expectedAmount = expectedMonths * fee;
 
-    // 마이그레이션 이전(2026년 2월까지) 기납부액 자동 계산 (엑셀 데이터 부재 보완)
-    let basePaidMonths = 0;
-    const migrationYear = 2026;
-    const migrationMonth = 2;
-    if (migrationYear > startYear || (migrationYear === startYear && migrationMonth >= startMonth)) {
-      basePaidMonths = (migrationYear - startYear) * 12 + (migrationMonth - startMonth) + 1;
-    }
-    const basePaidAmount = basePaidMonths * fee;
-
-    // 회원별 입금 내역 총합 (엑셀 전체 기간) + 마이그레이션 이전 인정 기납부액
+    // 2. 실제 납부액 총합 ( transactions 내역만 사용 )
     const totalDeposit = transactions
       .filter(t => t.content === member && t.deposit > 0)
-      .reduce((sum, t) => sum + t.deposit, 0) + basePaidAmount;
+      .reduce((sum, t) => sum + t.deposit, 0);
 
-    // 미납금 계산 (전체 기간)
-    const totalShortage = Math.max(0, expectedAmount - totalDeposit);
+    // 3. 미납금 계산
+    const totalShortage = expectedAmount - totalDeposit;
 
-    // 미납금 표시
     if (totalShortage > 0) {
-      const unpaidMonthCount = Math.ceil(totalShortage / fee);
-      const label = unpaidMonthCount === 1 ? '당월분' : `${unpaidMonthCount}개월분 미납`;
-
-      unpaidData.push({
-        name: member,
-        shortage: totalShortage,
-        labels: label
-      });
+      const unpaidMonthCount = Math.floor(totalShortage / fee);
+      if (unpaidMonthCount > 0) {
+          const label = unpaidMonthCount === 1 ? '당월분' : `${unpaidMonthCount}개월분 미납`;
+          unpaidData.push({
+            name: member,
+            shortage: totalShortage,
+            labels: label
+          });
+      }
     }
   });
 
