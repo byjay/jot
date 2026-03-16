@@ -170,10 +170,10 @@ export const calculateUnpaidStatus = (transactions: Transaction[]) => {
     }
     const expectedAmount = expectedMonths * fee;
 
-    // 마이그레이션 이전(2026년 1월까지) 기납부액 자동 계산 (엑셀 데이터 부재 보완)
+    // 마이그레이션 이전(2026년 2월까지) 기납부액 자동 계산 (엑셀 데이터 부재 보완)
     let basePaidMonths = 0;
     const migrationYear = 2026;
-    const migrationMonth = 1;
+    const migrationMonth = 2;
     if (migrationYear > startYear || (migrationYear === startYear && migrationMonth >= startMonth)) {
       basePaidMonths = (migrationYear - startYear) * 12 + (migrationMonth - startMonth) + 1;
     }

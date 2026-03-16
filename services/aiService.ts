@@ -8,7 +8,7 @@ const KST_OFFSET = 9 * 60 * 60 * 1000;
 export async function* streamChatResponse(
     history: any[],
     text: string,
-    provider: 'perplexity' | 'groq' = 'perplexity',
+    provider: 'groq' | 'perplexity' = 'groq',
     context: string = "",
     userName: string = 'Unknown'
 ) {
@@ -37,6 +37,10 @@ export async function* streamChatResponse(
    - 김봉정이 로그인했을 때만 진행한다.
    - 다른 회원이 요청하면 "관리자(김봉정)만 이 작업을 수행할 수 있습니다"라고 알린다.
    - 절대 요청을 진행하지 말 것.
+
+[미래 날짜 등록 금지 (필수)]
+- 거래(Transaction)를 등록할 때 날짜가 오늘(${kstString.split(' ')[0]}) 이후라면 등록하지 말고 경고해라.
+- "미래 날짜의 거래는 등록할 수 없습니다"라고 대답해라.
 
 [모임 지식]
 - 정기 모임: 1년에 보통 3~4번 정도 모인다.

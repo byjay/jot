@@ -1,4 +1,3 @@
-// Build Version: 2026.02.13.0412
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { INITIAL_DATA } from './constants';
 import type { Transaction, Notice, Receipt, ChatMessage, Event } from './types';
@@ -18,8 +17,8 @@ import CalendarView from './components/CalendarView';
 import AdminChatLogs from './components/AdminChatLogs';
 import AppInstallGuide from './components/AppInstallGuide';
 
-// Build Version: 2026.02.25.0858
-const BUILD_VERSION = '2026.02.25.0858';
+// Build Version: 2026.03.16.1010
+const BUILD_VERSION = '2026.03.16.1010';
 
 const WeatherInline = ({ city }: { city: string }) => {
   const [data, setData] = useState<any>(null);
@@ -1121,9 +1120,19 @@ export default function App() {
 
             // isTransaction 처리
             if (parsed.isTransaction) {
+              const txDateStr = formatDate(parsed.date || new Date().toISOString().slice(0, 10));
+              const txDateObj = new Date(txDateStr);
+              const todayObj = new Date();
+              todayObj.setHours(0, 0, 0, 0);
+
+              if (txDateObj > todayObj) {
+                alert(`미래 날짜(${txDateStr})의 거래는 등록할 수 없습니다.`);
+                return;
+              }
+
               const tx: Transaction = {
                 id: Date.now(),
-                date: formatDate(parsed.date || new Date().toISOString().slice(0, 10)),
+                date: txDateStr,
                 content: mapContent(parsed.content || ''),
                 deposit: parsed.type === 'deposit' ? parsed.amount : 0,
                 withdrawal: parsed.type === 'withdrawal' ? parsed.amount : 0,
