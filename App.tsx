@@ -1015,29 +1015,7 @@ export default function App() {
       await finishResponse(fullAnswer, aiMsgId, updatedMessages);
       // Fallback logic moved to outer catch.
     } catch (err: any) {
-      console.error(err);
-      alert(`에러: ${err.message}`);
-      // Gemini fallback handling in outer catch
-      try {
-        const { streamChatResponse: streamGeminiResponse } = await import('./services/geminiService');
-        // Recompute context for Gemini fallback using current state
-        const summaryContextCatch = getPaymentSummaryForAI(transactions, loginName);
-        const validHistoryCatch = [...chatMessages].filter((m, i) => !(i === 0 && m.role === 'assistant'));
-        const fallbackStream = streamGeminiResponse(validHistoryCatch, text.trim(), 'perplexity', summaryContextCatch, loginName || 'Guest');
-        let fallbackAnswer = "";
-        // Determine the AI message id to update (last assistant message if exists)
-        const lastAssistant = chatMessages.filter(m => m.role === 'assistant').slice(-1)[0];
-        const aiMsgIdCatch = lastAssistant?.id ?? (Date.now() + 1);
-        for await (const chunk of fallbackStream) {
-          fallbackAnswer += chunk;
-          setChatMessages(prev => prev.map(msg =>
-            msg.id === aiMsgIdCatch ? { ...msg, content: fallbackAnswer } : msg
-          ));
-        }
-        await finishResponse(fallbackAnswer, aiMsgIdCatch, [...chatMessages]);
-      } catch (fallbackErr: any) {
-        handleChatError(fallbackErr, (chatMessages.filter(m => m.role === 'assistant').slice(-1)[0]?.id ?? Date.now()));
-      }
+      handleChatError(err, (chatMessages.filter(m => m.role === 'assistant').slice(-1)[0]?.id ?? Date.now()));
     } finally {
       setIsTyping(false);
     }
