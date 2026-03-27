@@ -594,6 +594,11 @@ export default function App() {
     }
   };
 
+  const hasExplicitWriteIntent = (message: string): boolean => {
+    const compact = message.replace(/\s+/g, '').toLowerCase();
+    return /(업데이트|반영|저장|등록|추가|입력|적용|수정|삭제|생성|장부에넣|장부넣|업로드)/.test(compact);
+  };
+
   const verifyAdminPassword = async (): Promise<boolean> => {
     if (loginName !== '김봉정') {
       alert('관리자(김봉정)만 이 작업을 수행할 수 있습니다.');
@@ -1038,12 +1043,13 @@ export default function App() {
 
       const importedTransactions = detectLedgerTransactionsFromChat(text.trim());
       if (importedTransactions.length > 0) {
-        const verifiedPassword = await getVerifiedAdminPassword({
+        const shouldWriteLedger = hasExplicitWriteIntent(text.trim());
+        const verifiedPassword = shouldWriteLedger ? await getVerifiedAdminPassword({
           forcePrompt: true,
           promptMessage: 'AI 채팅에서 입출금 엑셀 내역으로 장부를 업데이트하려면 관리자 비밀번호를 다시 입력해주세요.'
-        });
+        }) : null;
 
-        if (!verifiedPassword) {
+        if (shouldWriteLedger && !verifiedPassword) {
           setChatMessages(prev => [...prev, {
             id: Date.now() + 1,
             role: 'assistant',
@@ -1057,7 +1063,7 @@ export default function App() {
         const skippedFutureCount = importedTransactions.length - validTransactions.length;
         const { merged, added, duplicates } = mergeTransactionsWithoutDuplicates(freshTransactions, validTransactions);
 
-        if (added.length > 0) {
+        if (shouldWriteLedger && added.length > 0) {
           isFromDBRef.current = true;
           setTransactions(merged);
           await saveLedger(merged, false, verifiedPassword);
@@ -1085,6 +1091,11 @@ export default function App() {
 
         assistantLines.push(`- 장부 총 건수: ${merged.length}건`);
         assistantLines.push(`- 최신 기준일: ${merged[0]?.date || '-'}`);
+        if (!shouldWriteLedger) {
+          assistantLines.push('- 검토만 진행했고 장부에는 아직 반영하지 않았습니다.');
+          assistantLines.push('- "장부 업데이트", "반영", "저장", "등록"처럼 실제 반영 요청이 있을 때만 비밀번호를 묻고 저장합니다.');
+        }
+
         assistantLines.push('');
         assistantLines.push('```json');
         assistantLines.push(JSON.stringify(previewTransactions, null, 2));
@@ -1127,7 +1138,7 @@ export default function App() {
         ));
       }
 
-      await finishResponse(fullAnswer, aiMsgId, updatedMessages);
+      await finishResponse(fullAnswer, aiMsgId, updatedMessages, text.trim());
       // Fallback logic moved to outer catch.
     } catch (err: any) {
       handleChatError(err, (chatMessages.filter(m => m.role === 'assistant').slice(-1)[0]?.id ?? Date.now()));
@@ -1136,7 +1147,7 @@ export default function App() {
     }
   };
 
-  const finishResponse = async (fullAnswer: string, aiMsgId: number, updatedMessages: ChatMessage[]) => {
+  const finishResponse = async (fullAnswer: string, aiMsgId: number, updatedMessages: ChatMessage[], userPrompt: string) => {
     try {
       // Find ALL JSON blocks in the response that look like actual data (contains specific keys)
       // Extract everything that looks like a JSON object first
@@ -1154,6 +1165,10 @@ export default function App() {
 
       // JSON 블록이 없으면 DB 수정 작업이 아니므로 관리자 권한 확인 생략
       if (!jsonMatches || jsonMatches.length === 0) {
+        return;
+      }
+
+      if (!hasExplicitWriteIntent(userPrompt)) {
         return;
       }
 
