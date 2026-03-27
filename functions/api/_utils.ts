@@ -2,6 +2,7 @@
 export interface Env {
     DB: D1Database;
     ADMIN_PASSWORD?: string;
+    KAKAO_REST_API_KEY?: string;
     VITE_PERPLEXITY_API_KEY?: string;
     PERPLEXITY_API_KEY?: string;
     VITE_GROQ_API_KEY?: string;

@@ -2,6 +2,7 @@
 import { getReceipts, saveReceipts } from '../services/storage';
 import { Notice, Receipt, Vote, VoteOption } from '../types';
 import { analyzeReceiptWithAI } from '../services/aiService';
+import { resolveLoginMemberName } from '../services/memberAccess';
 import VoteComponent from './VoteComponent';
 
 interface CommunityProps {
@@ -16,8 +17,8 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
   const [currentUser, setCurrentUser] = useState('익명');
 
   useEffect(() => {
-    const savedUser = sessionStorage.getItem('memberName') || '익명';
-    setCurrentUser(savedUser);
+    const savedUser = resolveLoginMemberName(sessionStorage.getItem('memberName'));
+    setCurrentUser(savedUser || '익명');
     setIsAdmin(savedUser === '김봉정');
   }, []);
 

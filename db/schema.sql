@@ -1,4 +1,4 @@
--- notices 테이블 생성
+﻿-- notices ?뚯씠釉??앹꽦
 CREATE TABLE IF NOT EXISTS notices (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user TEXT NOT NULL,
@@ -11,22 +11,22 @@ CREATE TABLE IF NOT EXISTS notices (
     meetingLocation TEXT
 );
 
--- claims 테이블 생성 (청구 및 영수증 관리)
+-- claims ?뚯씠釉??앹꽦 (泥?뎄 諛??곸닔利?愿由?
 CREATE TABLE IF NOT EXISTS claims (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user TEXT NOT NULL,       -- 청구 대상 (기본: 김봉정)
-    content TEXT NOT NULL,    -- 내역
-    amount INTEGER NOT NULL,  -- 금액
-    receipt_url TEXT,         -- 영수증 이미지 (Base64 등)
-    status TEXT DEFAULT 'PENDING',  -- PENDING (청구함), COMPLETED (입금완료)
+    user TEXT NOT NULL,       -- 泥?뎄 ???(湲곕낯: 源遊됱젙)
+    content TEXT NOT NULL,    -- ?댁뿭
+    amount INTEGER NOT NULL,  -- 湲덉븸
+    receipt_url TEXT,         -- ?곸닔利??대?吏 (Base64 ??
+    status TEXT DEFAULT 'PENDING',  -- PENDING (泥?뎄??, COMPLETED (?낃툑?꾨즺)
     created_at INTEGER NOT NULL,
-    expired_at INTEGER NOT NULL     -- 3개월 후 만료일 (자동 삭제용)
+    expired_at INTEGER NOT NULL     -- 3媛쒖썡 ??留뚮즺??(?먮룞 ??젣??
 );
 
--- 초기 데이터 예시 (선택사항)
--- INSERT INTO notices (user, content, date, timestamp) VALUES ('관리자', '시스템이 가동되었습니다.', '25.02.11', 1739240000000);
+-- 珥덇린 ?곗씠???덉떆 (?좏깮?ы빆)
+-- INSERT INTO notices (user, content, date, timestamp) VALUES ('愿由ъ옄', '?쒖뒪?쒖씠 媛?숇릺?덉뒿?덈떎.', '25.02.11', 1739240000000);
 
--- events 테이블 생성 (일정)
+-- events ?뚯씠釉??앹꽦 (?쇱젙)
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user TEXT NOT NULL,
@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS events (
     timestamp INTEGER NOT NULL
 );
 
--- votes 테이블 생성 (투표)
+-- votes ?뚯씠釉??앹꽦 (?ы몴)
 CREATE TABLE IF NOT EXISTS votes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL,
@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS votes (
     meetingLocation TEXT
 );
 
--- vote_options 테이블 생성 (투표 옵션)
+-- vote_options ?뚯씠釉??앹꽦 (?ы몴 ?듭뀡)
 CREATE TABLE IF NOT EXISTS vote_options (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     voteId INTEGER NOT NULL,
@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS vote_options (
     FOREIGN KEY (voteId) REFERENCES votes(id)
 );
 
--- vote_records 테이블 생성 (투표 기록)
+-- vote_records ?뚯씠釉??앹꽦 (?ы몴 湲곕줉)
 CREATE TABLE IF NOT EXISTS vote_records (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     voteId INTEGER NOT NULL,
@@ -63,4 +63,15 @@ CREATE TABLE IF NOT EXISTS vote_records (
     timestamp INTEGER NOT NULL,
     FOREIGN KEY (voteId) REFERENCES votes(id),
     FOREIGN KEY (optionId) REFERENCES vote_options(id)
+);
+
+CREATE TABLE IF NOT EXISTS kakao_tokens (
+    member_name TEXT PRIMARY KEY,
+    access_token TEXT NOT NULL,
+    refresh_token TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    refresh_expires_at INTEGER NOT NULL,
+    kakao_id INTEGER DEFAULT 0,
+    nickname TEXT DEFAULT '',
+    updated_at INTEGER NOT NULL
 );

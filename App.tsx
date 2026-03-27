@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+﻿import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { INITIAL_DATA } from './constants';
 import type { Transaction, Notice, Receipt, ChatMessage, Event } from './types';
 import { processExcelData, mapContent, getTransactionMergeKey } from './services/dataService';
@@ -7,6 +7,8 @@ import { MEMBERS_LIST, calculateUnpaidStatus, getPaymentSummaryForAI, NICKNAME_M
 import { streamChatResponse, analyzeReceiptWithAI } from './services/aiService';
 import { getLedger, saveLedger, getNotices, getEvents, saveEvents } from './services/storage';
 import { loadChatHistory, saveChatHistory, clearChatHistory } from './services/chatStorage';
+import { isAdminMemberName, resolveLoginMemberName } from './services/memberAccess';
+import { initKakaoSDK, kakaoLogin, saveKakaoToken } from './services/kakaoService';
 import Dashboard from './components/Dashboard';
 import Statistics from './components/Statistics';
 import Community from './components/Community';
@@ -186,6 +188,7 @@ export default function App() {
   const [activeFilterDropdown, setActiveFilterDropdown] = useState<'year' | 'month' | 'member' | null>(null);
   const [loginName, setLoginName] = useState('');
   const [loginError, setLoginError] = useState('');
+  const [isKakaoLoading, setIsKakaoLoading] = useState(false);
 
   // Notification Modal State
   const [showNotification, setShowNotification] = useState(false);
@@ -884,11 +887,11 @@ export default function App() {
   useEffect(() => {
     const initializeApp = async () => {
       // 1. Session Check
-      const savedUser = sessionStorage.getItem('memberName');
-      if (savedUser && MEMBERS_LIST.includes(savedUser)) {
+      const savedUser = resolveLoginMemberName(sessionStorage.getItem('memberName'));
+      if (savedUser) {
         setIsLoggedIn(true);
         setLoginName(savedUser);
-        setIsAdmin(savedUser === '김봉정');
+        setIsAdmin(isAdminMemberName(savedUser));
 
         // 2. Load User's Chat History
         const userChatHistory = await loadChatHistory(savedUser);
@@ -999,54 +1002,41 @@ export default function App() {
   }, [isLoggedIn, loginName, isLoadingLedger, isNoticesLoaded, transactions, notices]);
 
   const handleLogin = async () => {
-    const name = loginName.trim();
-    console.log('[Login] Attempting login with name:', `"${name}"`);
-    console.log('[Login] MEMBERS_LIST:', MEMBERS_LIST);
-    console.log('[Login] Is in list:', MEMBERS_LIST.includes(name));
+    const memberName = resolveLoginMemberName(loginName);
+    if (!memberName) {
+      setLoginError('현재 회원 명단에 있는 실명만 로그인할 수 있습니다.');
+      return;
+    }
 
-    if (MEMBERS_LIST.includes(name)) {
-      console.log('[Login] Login successful for:', name);
+    if (!initKakaoSDK()) {
+      setLoginError('카카오 로그인 설정이 아직 완료되지 않았습니다.');
+      return;
+    }
 
-      // 김봉정으로 로그인할 때는 관리자 비밀번호 추가 확인
-      if (name === '김봉정') {
-        const adminPwd = prompt('관리자(김봉정)입니다. 관리자 비밀번호를 입력해주세요.');
+    setIsKakaoLoading(true);
+    setLoginError('');
 
-        if (!adminPwd) {
-          alert('로그인이 취소되었습니다.');
-          return;
-        }
+    try {
+      const token = await kakaoLogin();
 
-        try {
-          const res = await fetch('/api/auth', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ password: adminPwd })
-          });
-          const result = await res.json() as any;
-
-          if (!result.success) {
-            alert('관리자 비밀번호가 일치하지 않습니다.');
-            return;
-          }
-          setAdminPassword(adminPwd);
-        } catch (err) {
-          alert('비밀번호 확인 중 오류가 발생했습니다.');
-          return;
-        }
-      }
-
+      await saveKakaoToken(memberName, token);
+      const userChatHistory = await loadChatHistory(memberName);
       setIsLoggedIn(true);
-      sessionStorage.setItem('memberName', name);
+      setLoginName(memberName);
+      setChatMessages(userChatHistory);
+      sessionStorage.setItem('memberName', memberName);
       setLoginError('');
       loginNotificationCheckedRef.current = false;
-
-      const adminStatus = name === '김봉정';
-      setIsAdmin(adminStatus);
-      console.log('[Login] Admin status:', adminStatus);
-
-    } else {
-      console.log('[Login] Login failed - not in list');
-      setLoginError('등록된 회원이 아닙니다.');
+      setIsAdmin(isAdminMemberName(memberName));
+    } catch (error: any) {
+      const lowered = String(error?.message || '').toLowerCase();
+      setLoginError(
+        lowered.includes('cancel')
+          ? '카카오 인증이 취소되었습니다.'
+          : error?.message || '카카오 인증 중 오류가 발생했습니다.'
+      );
+    } finally {
+      setIsKakaoLoading(false);
     }
   };
 
@@ -1128,23 +1118,29 @@ export default function App() {
             <span className="material-icons-round text-4xl text-blue-600">lock_open</span>
           </div>
           <h1 className="text-2xl font-extrabold text-gray-800 mb-2 tracking-tight">사이좋계</h1>
-          <p className="text-gray-400 text-xs mb-8">안전한 서비스 이용을 위해 이름을 입력해주세요</p>
+          <p className="text-gray-400 text-xs mb-6 leading-relaxed">
+            현재 회원 명단에 있는 실명을 입력한 뒤
+            <br />
+            카카오 인증 동의를 완료해야 로그인됩니다
+          </p>
 
           <input
             type="text"
             value={loginName}
             onChange={(e) => setLoginName(e.target.value)}
-            placeholder="이름을 입력하세요"
+            placeholder="실명을 입력하세요"
             className="w-full bg-blue-50 border-2 border-transparent focus:border-blue-500 focus:bg-white rounded-2xl px-4 py-4 text-gray-800 text-center mb-3 font-bold text-lg outline-none transition-all placeholder:font-normal placeholder:text-gray-400"
             onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
+            disabled={isKakaoLoading}
           />
           {loginError && <p className="text-red-500 text-xs mb-4 font-medium">{loginError}</p>}
 
           <button
             onClick={handleLogin}
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-2xl shadow-lg shadow-blue-500/30 transition-all active:scale-95 text-lg"
+            disabled={isKakaoLoading}
+            className="w-full bg-yellow-300 hover:bg-yellow-400 disabled:cursor-not-allowed disabled:bg-yellow-100 text-yellow-950 font-bold py-4 rounded-2xl shadow-lg shadow-yellow-300/40 transition-all active:scale-95 text-lg"
           >
-            시작하기
+            {isKakaoLoading ? '카카오 인증 중...' : '카카오 인증 동의 후 로그인'}
           </button>
         </div>
       </div>
