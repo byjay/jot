@@ -21,6 +21,19 @@ export const NICKNAME_MAP: Record<string, string> = {
   이한욱: '하누기'
 };
 
+export const normalizeMemberName = (name?: string | null) =>
+  String(name ?? '').trim().replace(/\s+/g, '');
+
+export const resolveRegisteredMemberName = (name?: string | null) => {
+  const normalized = normalizeMemberName(name);
+  if (!normalized) return null;
+
+  return MEMBERS_LIST.find((member) => normalizeMemberName(member) === normalized) ?? null;
+};
+
+export const isRegisteredMemberName = (name?: string | null) =>
+  resolveRegisteredMemberName(name) !== null;
+
 const BASIC_AI_LEDGER_RULES = [
   '- 월 회비는 기본 30,000원이며 곽상태는 20,000원이다.',
   '- 10,000원 입금은 우선 월 납부 성격의 정규지입 후보로 해석하되, 다른 근거가 있으면 그 근거를 우선한다.',
