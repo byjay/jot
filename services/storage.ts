@@ -1,5 +1,6 @@
 import { Transaction, Notice, Receipt, Event } from '../types';
 import { INITIAL_DATA } from '../constants';
+import { getTransactionMergeKey } from './dataService';
 
 // Cloudflare 배포 시, 실제 데이터 공유를 위해서는 
 // 이 파일을 Cloudflare Worker API와 통신하도록 수정해야 합니다.
@@ -12,26 +13,51 @@ const STORAGE_KEYS = {
   EVENTS: 'jot_events'
 };
 
+const sortTransactionsDesc = (left: Transaction, right: Transaction) => {
+  if (left.date === right.date) {
+    return right.id - left.id;
+  }
+
+  return right.date.localeCompare(left.date);
+};
+
+const mergeLedgerTransactions = (...groups: Transaction[][]): Transaction[] => {
+  const merged = new Map<string, Transaction>();
+
+  for (const group of groups) {
+    for (const transaction of group) {
+      merged.set(getTransactionMergeKey(transaction), transaction);
+    }
+  }
+
+  return Array.from(merged.values()).sort(sortTransactionsDesc);
+};
+
 // === LEDGER ===
 export const getLedger = async (): Promise<Transaction[]> => {
+  const localData = localStorage.getItem(STORAGE_KEYS.LEDGER);
+  const localLedger: Transaction[] = localData ? JSON.parse(localData) : [];
+
   try {
     const res = await fetch('/api/ledger');
     if (!res.ok) throw new Error("Failed to fetch ledger");
     const data = await res.json() as Transaction[];
+    const mergedLedger = mergeLedgerTransactions(INITIAL_DATA, data, localLedger);
 
     // If DB is empty, try to migrate from localStorage or use INITIAL_DATA
     if (data.length === 0) {
-      const localData = localStorage.getItem(STORAGE_KEYS.LEDGER);
-      const toMigrate = localData ? JSON.parse(localData) : INITIAL_DATA;
+      const toMigrate = mergedLedger.length > 0 ? mergedLedger : INITIAL_DATA;
       await saveLedger(toMigrate, true);
       return toMigrate;
     }
 
-    return data;
+    localStorage.setItem(STORAGE_KEYS.LEDGER, JSON.stringify(mergedLedger));
+    return mergedLedger;
   } catch (err) {
     console.error("Ledger fetch error:", err);
-    const data = localStorage.getItem(STORAGE_KEYS.LEDGER);
-    return data ? JSON.parse(data) : INITIAL_DATA;
+    const mergedLedger = mergeLedgerTransactions(INITIAL_DATA, localLedger);
+    localStorage.setItem(STORAGE_KEYS.LEDGER, JSON.stringify(mergedLedger));
+    return mergedLedger;
   }
 };
 

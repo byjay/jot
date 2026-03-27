@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { INITIAL_DATA } from './constants';
 import type { Transaction, Notice, Receipt, ChatMessage, Event } from './types';
-import { processExcelData, mapContent } from './services/dataService';
+import { processExcelData, mapContent, getTransactionMergeKey } from './services/dataService';
 import { MEMBERS_LIST, calculateUnpaidStatus, getPaymentSummaryForAI, NICKNAME_MAP, calculateBalances, parseTransactionDate } from './services/analysisService';
 import { streamChatResponse, analyzeReceiptWithAI } from './services/aiService';
 import { getLedger, saveLedger, getNotices, getEvents, saveEvents } from './services/storage';
@@ -737,9 +737,7 @@ export default function App() {
 
     const refreshLedger = async () => {
       try {
-        const res = await fetch('/api/ledger');
-        if (!res.ok) return;
-        const data = await res.json() as any;
+        const data = await getLedger();
         if (Array.isArray(data) && data.length > 0) {
           isFromDBRef.current = true; // saveLedger 자동 호출 방지
           setTransactions(calculateBalances(data));
@@ -875,20 +873,23 @@ export default function App() {
         return;
       }
 
-      // 기존 데이터 보존하면서 병합
-      const existingIds = new Set(transactions.map(t => t.id));
+      const mergedByKey = new Map<string, Transaction>();
 
-      // 1) 기존 데이터 중 새로운 데이터로 업데이트해야 할 것들 (동일 ID)
-      const updatedExisting = transactions.map(t => {
-        const newTx = newTransactions.find(n => n.id === t.id);
-        return newTx || t;
+      for (const transaction of transactions) {
+        mergedByKey.set(getTransactionMergeKey(transaction), transaction);
+      }
+
+      for (const transaction of newTransactions) {
+        mergedByKey.set(getTransactionMergeKey(transaction), transaction);
+      }
+
+      const merged = Array.from(mergedByKey.values()).sort((a, b) => {
+        if (a.date === b.date) {
+          return b.id - a.id;
+        }
+
+        return b.date.localeCompare(a.date);
       });
-
-      // 2) 새로운 데이터만 (기존에 없는 ID)
-      const uniqueNewTxs = newTransactions.filter(t => !existingIds.has(t.id));
-
-      // 3) 병합 후 정렬
-      const merged = [...updatedExisting, ...uniqueNewTxs].sort((a, b) => b.id - a.id);
 
       setTransactions(merged);
       await saveLedger(merged);

@@ -102,6 +102,75 @@ const parseMoney = (raw: string): number => {
   return parseInt(clean, 10) || 0;
 };
 
+const normalizeKeyPart = (value: string | number | undefined): string => {
+  return String(value ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+};
+
+const buildTimestampSeed = (rawDate: string): string => {
+  const trimmed = rawDate.trim();
+  const match = trimmed.match(
+    /(\d{2,4})[.\-/](\d{1,2})[.\-/](\d{1,2})(?:\s+(\d{1,2})(?::(\d{1,2}))?(?::(\d{1,2}))?)?/
+  );
+
+  if (!match) return '';
+
+  let [, year, month, day, hour = '0', minute = '0', second = '0'] = match;
+  if (year.length === 2) {
+    year = `20${year}`;
+  }
+
+  return `${year}${month.padStart(2, '0')}${day.padStart(2, '0')}${hour.padStart(2, '0')}${minute.padStart(2, '0')}${second.padStart(2, '0')}`;
+};
+
+const hashStringToInt = (value: string): number => {
+  let hash = 0;
+
+  for (const char of value) {
+    hash = (hash * 31 + char.charCodeAt(0)) % 100000;
+  }
+
+  return hash;
+};
+
+export const getTransactionMergeKey = (
+  transaction: Pick<Transaction, 'date' | 'rawContent' | 'withdrawal' | 'deposit' | 'balance' | 'memo'>
+): string => {
+  return [
+    normalizeKeyPart(transaction.date),
+    normalizeKeyPart(transaction.rawContent),
+    transaction.withdrawal ?? 0,
+    transaction.deposit ?? 0,
+    transaction.balance ?? 0,
+    normalizeKeyPart(transaction.memo ?? '')
+  ].join('|');
+};
+
+const buildStableTransactionId = (
+  rawDate: string,
+  rawContent: string,
+  withdrawal: number,
+  deposit: number,
+  balance: number
+): number => {
+  const normalizedDate = parseDate(rawDate) || rawDate.trim();
+  const mergeKey = getTransactionMergeKey({
+    date: normalizedDate,
+    rawContent: rawContent.trim(),
+    withdrawal,
+    deposit,
+    balance
+  });
+  const timestampSeed = buildTimestampSeed(rawDate);
+  const hashSeed = String(hashStringToInt(`${mergeKey}|${rawDate}`)).padStart(5, '0');
+  const numericId = Number(`${timestampSeed || '10000000000000'}${hashSeed}`);
+
+  if (Number.isSafeInteger(numericId) && numericId > 0) {
+    return numericId;
+  }
+
+  return hashStringToInt(`${mergeKey}|fallback`) + 1000000000;
+};
+
 export const processExcelData = (pastedData: string): Transaction[] => {
   const lines = pastedData.trim().split('\n');
   const transactions: Transaction[] = [];
@@ -173,7 +242,10 @@ export const processExcelData = (pastedData: string): Transaction[] => {
     const rawContent = contentRaw || "";
     const mappedContent = mapContent(rawContent);
 
-    const id = parseFloat(idRaw) || Date.now() + Math.random();
+    const hasExplicitStableId = !isNewTableFormat && !isScreenshotFormat && /^\d+(\.\d+)?$/.test(idRaw.trim());
+    const id = hasExplicitStableId
+      ? parseFloat(idRaw)
+      : buildStableTransactionId(dateRaw, rawContent, withdrawal, deposit, balance);
 
     transactions.push({
       id,

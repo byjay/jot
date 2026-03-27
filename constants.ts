@@ -1,7 +1,21 @@
 ﻿import { Transaction } from './types';
 
-// Initial data processed from the provided historical records (2022.12 ~ 2026.02)
+// Initial data processed from the provided historical records (2022.12 ~ 2026.03)
 export const INITIAL_DATA: Transaction[] = [
+  { id: 263, date: '26.03.27', rawContent: '김봉정계비', content: '김봉정', withdrawal: 0, deposit: 30000, balance: 2629569, memo: '' },
+  { id: 262, date: '26.03.25', rawContent: '김봉철(성찬)', content: '김봉철', withdrawal: 0, deposit: 30000, balance: 2599569, memo: '' },
+  { id: 261, date: '26.03.25', rawContent: '이금자', content: '배정길', withdrawal: 0, deposit: 30000, balance: 2569569, memo: '' },
+  { id: 260, date: '26.03.25', rawContent: '이해경', content: '이해경', withdrawal: 0, deposit: 30000, balance: 2539569, memo: '' },
+  { id: 259, date: '26.03.21', rawContent: '예금결산이자', content: '@이자', withdrawal: 0, deposit: 99, balance: 2509569, memo: '' },
+  { id: 258, date: '26.03.20', rawContent: '곽상태', content: '곽상태', withdrawal: 0, deposit: 20000, balance: 2509470, memo: '' },
+  { id: 257, date: '26.03.07', rawContent: '황상호', content: '황상호', withdrawal: 0, deposit: 30000, balance: 2489470, memo: '' },
+  { id: 256, date: '26.03.03', rawContent: '이한욱', content: '이한욱', withdrawal: 0, deposit: 30000, balance: 2459470, memo: '' },
+  { id: 255, date: '26.02.27', rawContent: '김봉정계비', content: '김봉정', withdrawal: 0, deposit: 30000, balance: 2429470, memo: '' },
+  { id: 254, date: '26.02.26', rawContent: '김봉철(성찬)', content: '김봉철', withdrawal: 0, deposit: 130000, balance: 2399470, memo: '' },
+  { id: 253, date: '26.02.25', rawContent: '이금자', content: '배정길', withdrawal: 0, deposit: 30000, balance: 2269470, memo: '' },
+  { id: 252, date: '26.02.25', rawContent: '이해경', content: '이해경', withdrawal: 0, deposit: 30000, balance: 2239470, memo: '' },
+  { id: 251, date: '26.02.21', rawContent: '예금결산이자', content: '@이자', withdrawal: 0, deposit: 98, balance: 2209470, memo: '' },
+  { id: 250, date: '26.02.13', rawContent: '곽상태', content: '곽상태', withdrawal: 0, deposit: 20000, balance: 2209372, memo: '' },
   { id: 249, date: '26.02.06', rawContent: '황상호', content: '황상호', withdrawal: 0, deposit: 30000, balance: 2189372, memo: '' },
   { id: 248, date: '26.02.03', rawContent: '이한욱', content: '이한욱', withdrawal: 0, deposit: 30000, balance: 2159372, memo: '' },
   { id: 247, date: '26.01.28', rawContent: '김봉철', content: '김봉철', withdrawal: 0, deposit: 30000, balance: 2129372, memo: '' },

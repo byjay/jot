@@ -11,7 +11,7 @@
     "start": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "bash scripts/cloudflare-deploy-api.sh",
+    "deploy": "npm run build && npx wrangler pages deploy dist --project-name jot-8pj",
     "test": "bash scripts/test-deployment.sh"
   },
   "dependencies": {
