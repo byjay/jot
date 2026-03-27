@@ -11,7 +11,7 @@
     "start": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "npm run build && npx wrangler pages deploy dist --project-name jot-8pj",
+    "deploy": "npm run build && npx wrangler pages deploy dist --project-name jot",
     "test": "bash scripts/test-deployment.sh"
   },
   "dependencies": {
