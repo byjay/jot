@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { INITIAL_DATA } from './constants';
 import type { Transaction, Notice, Receipt, ChatMessage, Event } from './types';
 import { processExcelData, mapContent, getTransactionMergeKey } from './services/dataService';
+import { detectLedgerTransactionsFromChat, extractTransactionsFromAiPayload, isFutureLedgerDate, mergeTransactionsWithoutDuplicates } from './services/aiLedgerImport';
 import { MEMBERS_LIST, calculateUnpaidStatus, getPaymentSummaryForAI, NICKNAME_MAP, calculateBalances, parseTransactionDate } from './services/analysisService';
 import { streamChatResponse, analyzeReceiptWithAI } from './services/aiService';
 import { getLedger, saveLedger, getNotices, getEvents, saveEvents } from './services/storage';
@@ -553,6 +554,46 @@ export default function App() {
   }, [chatMessages, isTyping, showChat]);
 
   // --- AI Admin Action: Verify Password Helper ---
+  const getVerifiedAdminPassword = async (
+    options?: { forcePrompt?: boolean; promptMessage?: string }
+  ): Promise<string | null> => {
+    if (loginName !== '김봉정') {
+      alert('관리자(김봉정)만 이 작업을 수행할 수 있습니다.');
+      return null;
+    }
+
+    if (!options?.forcePrompt && adminPassword) {
+      return adminPassword;
+    }
+
+    const password = prompt(options?.promptMessage || '데이터베이스 수정 권한 확인을 위해 관리자 비밀번호를 입력해주세요.');
+    if (!password) {
+      alert('확인이 취소되었습니다.');
+      return null;
+    }
+
+    try {
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password })
+      });
+      const result = await res.json() as any;
+
+      if (!result.success) {
+        alert('비밀번호가 일치하지 않습니다.');
+        return null;
+      }
+
+      setAdminPassword(password);
+      setIsAdmin(true);
+      return password;
+    } catch (error) {
+      alert('인증 서버 통신 오류가 발생했습니다.');
+      return null;
+    }
+  };
+
   const verifyAdminPassword = async (): Promise<boolean> => {
     if (loginName !== '김봉정') {
       alert('관리자(김봉정)만 이 작업을 수행할 수 있습니다.');
@@ -588,13 +629,14 @@ export default function App() {
   // --- AI Admin Action: Confirm Notice ---
   const handleConfirmNotice = async () => {
     if (!suggestedNotice) return;
-    if (!(await verifyAdminPassword())) return;
+    const verifiedPassword = await getVerifiedAdminPassword();
+    if (!verifiedPassword) return;
     try {
       const res = await fetch('/api/notices', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': adminPassword || ''
+          'Authorization': verifiedPassword
         },
         body: JSON.stringify({
           user: loginName,
@@ -621,13 +663,14 @@ export default function App() {
   // --- AI Admin Action: Confirm Event ---
   const handleConfirmEvent = async () => {
     if (!suggestedEvent) return;
-    if (!(await verifyAdminPassword())) return;
+    const verifiedPassword = await getVerifiedAdminPassword();
+    if (!verifiedPassword) return;
     try {
       const res = await fetch('/api/events', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': adminPassword || ''
+          'Authorization': verifiedPassword
         },
         body: JSON.stringify({
           user: loginName,
@@ -651,13 +694,14 @@ export default function App() {
   // --- AI Admin Action: Confirm Vote ---
   const handleConfirmVote = async () => {
     if (!suggestedVote) return;
-    if (!(await verifyAdminPassword())) return;
+    const verifiedPassword = await getVerifiedAdminPassword();
+    if (!verifiedPassword) return;
     try {
       const res = await fetch('/api/votes', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': adminPassword || ''
+          'Authorization': verifiedPassword
         },
         body: JSON.stringify({
           title: suggestedVote.title,
@@ -828,6 +872,7 @@ export default function App() {
             alert('관리자 비밀번호가 일치하지 않습니다.');
             return;
           }
+          setAdminPassword(adminPwd);
         } catch (err) {
           alert('비밀번호 확인 중 오류가 발생했습니다.');
           return;
@@ -891,8 +936,13 @@ export default function App() {
         return b.date.localeCompare(a.date);
       });
 
+      const verifiedPassword = await getVerifiedAdminPassword();
+      if (!verifiedPassword) {
+        return;
+      }
+
       setTransactions(merged);
-      await saveLedger(merged);
+      await saveLedger(merged, false, verifiedPassword);
 
       // 최신 거래 날짜 및 시간 표시
       const latestTx = merged[0];
@@ -985,6 +1035,70 @@ export default function App() {
       } catch (fetchErr) {
         console.warn('Fresh ledger fetch failed, using cached state:', fetchErr);
       }
+
+      const importedTransactions = detectLedgerTransactionsFromChat(text.trim());
+      if (importedTransactions.length > 0) {
+        const verifiedPassword = await getVerifiedAdminPassword({
+          forcePrompt: true,
+          promptMessage: 'AI 채팅에서 입출금 엑셀 내역으로 장부를 업데이트하려면 관리자 비밀번호를 다시 입력해주세요.'
+        });
+
+        if (!verifiedPassword) {
+          setChatMessages(prev => [...prev, {
+            id: Date.now() + 1,
+            role: 'assistant',
+            content: '관리자 비밀번호 확인이 취소되어 장부 업데이트를 진행하지 않았습니다.',
+            timestamp: new Date().toLocaleTimeString()
+          }]);
+          return;
+        }
+
+        const validTransactions = importedTransactions.filter(tx => !isFutureLedgerDate(tx.date));
+        const skippedFutureCount = importedTransactions.length - validTransactions.length;
+        const { merged, added, duplicates } = mergeTransactionsWithoutDuplicates(freshTransactions, validTransactions);
+
+        if (added.length > 0) {
+          isFromDBRef.current = true;
+          setTransactions(merged);
+          await saveLedger(merged, false, verifiedPassword);
+        }
+
+        const previewTransactions = (added.length > 0 ? added : validTransactions).slice(0, 10).map(tx => ({
+          date: tx.date,
+          member: tx.content,
+          rawContent: tx.rawContent,
+          deposit: tx.deposit,
+          withdrawal: tx.withdrawal,
+          memo: tx.memo || ''
+        }));
+
+        const assistantLines = [
+          '엑셀 입출금 내역을 검토했습니다.',
+          `- 파싱 성공: ${importedTransactions.length}건`,
+          `- 신규 반영: ${added.length}건`,
+          `- 중복 유지: ${duplicates.length}건`
+        ];
+
+        if (skippedFutureCount > 0) {
+          assistantLines.push(`- 미래 날짜 제외: ${skippedFutureCount}건`);
+        }
+
+        assistantLines.push(`- 장부 총 건수: ${merged.length}건`);
+        assistantLines.push(`- 최신 기준일: ${merged[0]?.date || '-'}`);
+        assistantLines.push('');
+        assistantLines.push('```json');
+        assistantLines.push(JSON.stringify(previewTransactions, null, 2));
+        assistantLines.push('```');
+
+        setChatMessages(prev => [...prev, {
+          id: Date.now() + 2,
+          role: 'assistant',
+          content: assistantLines.join('\n'),
+          timestamp: new Date().toLocaleTimeString()
+        }]);
+        return;
+      }
+
       const summaryContext = getPaymentSummaryForAI(freshTransactions, loginName);
 
       const aiMsgId = Date.now() + 1;
@@ -1032,7 +1146,7 @@ export default function App() {
       const jsonMatches = potentialJsonBlocks.filter(block => {
         try {
           const parsed = JSON.parse(block);
-          return parsed.isTransaction || parsed.isNotice || parsed.isEvent || parsed.isVote;
+          return parsed.isTransaction || parsed.isLedgerBatch || Array.isArray(parsed.transactions) || parsed.isNotice || parsed.isEvent || parsed.isVote;
         } catch (e) {
           return false;
         }
@@ -1071,8 +1185,11 @@ export default function App() {
       };
 
       // 관리자 권한 확인 후 JSON 처리
-      const isAdminVerified = await verifyAdminPasswordForAI();
-      if (!isAdminVerified) {
+      const verifiedPassword = await getVerifiedAdminPassword({
+        forcePrompt: true,
+        promptMessage: 'AI가 추출한 JSON으로 장부를 수정하려면 관리자 비밀번호를 다시 입력해주세요.'
+      });
+      if (!verifiedPassword) {
         alert('관리자 비밀번호가 일치하지 않습니다. 데이터 수정이 취소되었습니다.');
         return;
       }
@@ -1098,7 +1215,38 @@ export default function App() {
             };
 
             // isTransaction 처리
+            const extractedTransactions = extractTransactionsFromAiPayload(parsed, Date.now());
+            if (!parsed.isTransaction && extractedTransactions.length > 0) {
+              const validTransactions = extractedTransactions.filter(tx => !isFutureLedgerDate(tx.date));
+              if (validTransactions.length !== extractedTransactions.length) {
+                alert('誘몃옒 ?좎쭨 嫄곕옒?뒗 ?깅줉???섏? ?딆뒿?덈떎.');
+              }
+
+              const { merged, added } = mergeTransactionsWithoutDuplicates(transactions, validTransactions);
+              if (added.length > 0) {
+                isFromDBRef.current = true;
+                setTransactions(merged);
+                await saveLedger(merged, false, verifiedPassword);
+              }
+              continue;
+            }
+
             if (parsed.isTransaction) {
+              if (extractedTransactions.length > 0) {
+                const validTransactions = extractedTransactions.filter(tx => !isFutureLedgerDate(tx.date));
+                if (validTransactions.length !== extractedTransactions.length) {
+                  alert('誘몃옒 ?좎쭨 嫄곕옒?뒗 ?깅줉???섏? ?딆뒿?덈떎.');
+                }
+
+                const { merged, added } = mergeTransactionsWithoutDuplicates(transactions, validTransactions);
+                if (added.length > 0) {
+                  isFromDBRef.current = true;
+                  setTransactions(merged);
+                  await saveLedger(merged, false, verifiedPassword);
+                }
+                continue;
+              }
+
               const txDateStr = formatDate(parsed.date || new Date().toISOString().slice(0, 10));
               const txDateObj = new Date(txDateStr);
               const todayObj = new Date();
@@ -1121,7 +1269,7 @@ export default function App() {
               };
               // DB에 저장 (동기 balance 계산 후 setTransactions로 자동 재계산)
               try {
-                await saveLedger([tx, ...transactions], false, adminPassword);
+                await saveLedger([tx, ...transactions], false, verifiedPassword);
               } catch (err) {
                 console.error('Transaction save failed:', err);
               }
@@ -1141,7 +1289,7 @@ export default function App() {
                   method: 'POST',
                   headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': adminPassword || ''
+                    'Authorization': verifiedPassword
                   },
                   body: JSON.stringify(noticeData)
                 });
@@ -1167,7 +1315,7 @@ export default function App() {
                   method: 'POST',
                   headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': adminPassword || ''
+                    'Authorization': verifiedPassword
                   },
                   body: JSON.stringify(eventData)
                 });
@@ -1196,7 +1344,7 @@ export default function App() {
                   method: 'POST',
                   headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': adminPassword || ''
+                    'Authorization': verifiedPassword
                   },
                   body: JSON.stringify(voteData)
                 });

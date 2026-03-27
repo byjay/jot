@@ -5,6 +5,15 @@
 
 const KST_OFFSET = 9 * 60 * 60 * 1000;
 
+const BASIC_LEDGER_FEEDBACK_RULES = `
+[기본 장부 해석 규칙]
+- 10,000원 입금은 우선 월납 성격의 정규지입 후보로 본다. 단, 장부에 다른 근거가 있으면 장부를 우선한다.
+- 회원별 월 회비와 같거나 그 배수인 입금은 기본적으로 정규지입 또는 월납으로 먼저 설명한다.
+- 정규지출, 정규모임, 숙소비, 식비처럼 정기성 지출로 보이는 항목은 세부 내역을 추측하지 말고 "관리자에게 지출 내역 확인을 요청해주세요"라고 안내한다.
+- 사용자가 엑셀 거래내역처럼 여러 줄 장부를 붙여넣으면 단건 JSON이 아니라 {"isLedgerBatch": true, "transactions": [...]} 형태로 한 번에 정리한다.
+- 기본 사실 위주로 짧고 분명하게 답하고, 장부에 없는 내용은 지어내지 않는다.
+`;
+
 export async function* streamChatResponse(
     history: any[],
     text: string,
@@ -111,6 +120,7 @@ export async function* streamChatResponse(
 
 [장부 데이터]
 - 데이터의 최상단이 가장 최신 거래다. 날짜(YY.MM.DD)를 잘 확인해라.
+${BASIC_LEDGER_FEEDBACK_RULES}
 ${context}
 
 [날씨 정보 제공]

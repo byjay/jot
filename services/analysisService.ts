@@ -10,6 +10,13 @@ const MONTHLY_FEE_RULES = (name: string) => name === '곽상태' ? 20000 : 30000
 // NICKNAME_MAP 재export
 export { NICKNAME_MAP };
 
+const BASIC_AI_LEDGER_RULES = [
+  '- 월 회비 기준은 대부분 30,000원이고, 곽상태는 20,000원이다.',
+  '- 10,000원 입금은 우선 월납 성격의 정규지입 후보로 해석한다. 다만 장부에 다른 근거가 있으면 장부를 우선한다.',
+  '- 회원별 기준 회비와 같거나 그 배수인 입금은 정규지입 또는 월납으로 먼저 설명한다.',
+  '- 정규지출, 정규모임, 숙소비, 식비 같은 정기성 지출은 세부 내역을 추측하지 말고 관리자에게 지출 내역 확인을 요청하도록 안내한다.'
+];
+
 /**
  * 잔액 동적 계산 함수
  * 날짜 오름차순으로 정렬 후 입금-출금 누적 계산
@@ -522,6 +529,11 @@ export const getPaymentSummaryForAI = (transactions: Transaction[], currentMembe
     const type = t.deposit > 0 ? '입금' : '출금';
     const amount = t.deposit > 0 ? t.deposit : t.withdrawal;
     summary += `| ${t.date} | ${t.content} | ${type} | ₩${amount.toLocaleString()} | ₩${t.balance.toLocaleString()} | ${t.memo || ''} |\n`;
+  });
+
+  summary += `\n### [AI 기본 해석 규칙]\n`;
+  BASIC_AI_LEDGER_RULES.forEach(rule => {
+    summary += `${rule}\n`;
   });
 
   return summary;
