@@ -1019,6 +1019,27 @@ export default function App() {
     try {
       const token = await kakaoLogin();
 
+      if (isAdminMemberName(memberName)) {
+        const adminPwd = prompt('관리자 김봉정으로 로그인하려면 관리자 비밀번호를 입력해주세요.');
+        if (!adminPwd) {
+          setLoginError('관리자 비밀번호 확인이 취소되었습니다.');
+          return;
+        }
+
+        const res = await fetch('/api/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: adminPwd })
+        });
+        const result = await res.json() as any;
+        if (!result.success) {
+          setLoginError('관리자 비밀번호가 일치하지 않습니다.');
+          return;
+        }
+
+        setAdminPassword(adminPwd);
+      }
+
       await saveKakaoToken(memberName, token);
       const userChatHistory = await loadChatHistory(memberName);
       setIsLoggedIn(true);
