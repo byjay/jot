@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Transaction } from '../types';
-import { calculateUnpaidStatus, getMemberMonthlyHistory, MEMBERS_LIST, parseTransactionDate } from '../services/analysisService';
+import { calculateUnpaidStatus, getMemberMonthlyHistory, MEMBERS_LIST, parseTransactionDate } from '../services/memberLedgerService';
 
 interface DashboardProps {
   transactions: Transaction[];

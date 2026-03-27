@@ -21,12 +21,34 @@ const sortTransactionsDesc = (left: Transaction, right: Transaction) => {
   return right.date.localeCompare(left.date);
 };
 
+const preferLedgerTransaction = (current: Transaction, incoming: Transaction) => {
+  const currentMemo = String(current.memo || '').trim();
+  const incomingMemo = String(incoming.memo || '').trim();
+
+  if (!currentMemo && incomingMemo) {
+    return incoming;
+  }
+
+  if (!current.balance && incoming.balance) {
+    return incoming;
+  }
+
+  return incoming.id >= current.id ? incoming : current;
+};
+
 const mergeLedgerTransactions = (...groups: Transaction[][]): Transaction[] => {
   const merged = new Map<string, Transaction>();
 
   for (const group of groups) {
     for (const transaction of group) {
-      merged.set(getTransactionMergeKey(transaction), transaction);
+      const key = getTransactionMergeKey(transaction);
+      const existing = merged.get(key);
+      if (!existing) {
+        merged.set(key, transaction);
+        continue;
+      }
+
+      merged.set(key, preferLedgerTransaction(existing, transaction));
     }
   }
 
@@ -42,20 +64,20 @@ export const getLedger = async (): Promise<Transaction[]> => {
     const res = await fetch('/api/ledger');
     if (!res.ok) throw new Error("Failed to fetch ledger");
     const data = await res.json() as Transaction[];
-    const mergedLedger = mergeLedgerTransactions(INITIAL_DATA, data, localLedger);
 
     // If DB is empty, try to migrate from localStorage or use INITIAL_DATA
     if (data.length === 0) {
-      const toMigrate = mergedLedger.length > 0 ? mergedLedger : INITIAL_DATA;
+      const toMigrate = mergeLedgerTransactions(localLedger, INITIAL_DATA);
       await saveLedger(toMigrate, true);
       return toMigrate;
     }
 
-    localStorage.setItem(STORAGE_KEYS.LEDGER, JSON.stringify(mergedLedger));
-    return mergedLedger;
+    const canonicalLedger = mergeLedgerTransactions(data);
+    localStorage.setItem(STORAGE_KEYS.LEDGER, JSON.stringify(canonicalLedger));
+    return canonicalLedger;
   } catch (err) {
     console.error("Ledger fetch error:", err);
-    const mergedLedger = mergeLedgerTransactions(INITIAL_DATA, localLedger);
+    const mergedLedger = mergeLedgerTransactions(localLedger, INITIAL_DATA);
     localStorage.setItem(STORAGE_KEYS.LEDGER, JSON.stringify(mergedLedger));
     return mergedLedger;
   }
@@ -63,9 +85,13 @@ export const getLedger = async (): Promise<Transaction[]> => {
 
 export const saveLedger = async (transactions: Transaction[] | Transaction, migration: boolean = false, adminPassword?: string | null) => {
   try {
+    const normalizedTransactions = Array.isArray(transactions)
+      ? mergeLedgerTransactions(transactions)
+      : transactions;
+
     const payload = migration
-      ? { transactions, migration: true }
-      : (Array.isArray(transactions) ? { transactions: transactions, migration: true } : transactions);
+      ? { transactions: normalizedTransactions, migration: true }
+      : (Array.isArray(normalizedTransactions) ? { transactions: normalizedTransactions, migration: true } : normalizedTransactions);
 
     const res = await fetch('/api/ledger', {
       method: 'POST',
@@ -78,14 +104,14 @@ export const saveLedger = async (transactions: Transaction[] | Transaction, migr
 
     if (res.ok) {
       // Sync back to localStorage as backup
-      if (Array.isArray(transactions)) {
-        localStorage.setItem(STORAGE_KEYS.LEDGER, JSON.stringify(transactions));
+      if (Array.isArray(normalizedTransactions)) {
+        localStorage.setItem(STORAGE_KEYS.LEDGER, JSON.stringify(normalizedTransactions));
       }
     }
   } catch (err) {
     console.error("Ledger save error:", err);
     if (Array.isArray(transactions)) {
-      localStorage.setItem(STORAGE_KEYS.LEDGER, JSON.stringify(transactions));
+      localStorage.setItem(STORAGE_KEYS.LEDGER, JSON.stringify(mergeLedgerTransactions(transactions)));
     }
   }
 };

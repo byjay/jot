@@ -133,14 +133,17 @@ const hashStringToInt = (value: string): number => {
 };
 
 export const getTransactionMergeKey = (
-  transaction: Pick<Transaction, 'date' | 'rawContent' | 'withdrawal' | 'deposit' | 'balance' | 'memo'>
+  transaction: Pick<Transaction, 'date' | 'content' | 'rawContent' | 'withdrawal' | 'deposit' | 'memo'>
 ): string => {
+  const normalizedDate = parseDate(String(transaction.date ?? '')) || normalizeKeyPart(transaction.date);
+  const sourceContent = String(transaction.content || transaction.rawContent || '').trim();
+  const canonicalContent = mapContent(sourceContent);
+
   return [
-    normalizeKeyPart(transaction.date),
-    normalizeKeyPart(transaction.rawContent),
+    normalizeKeyPart(normalizedDate),
+    normalizeKeyPart(canonicalContent),
     transaction.withdrawal ?? 0,
     transaction.deposit ?? 0,
-    transaction.balance ?? 0,
     normalizeKeyPart(transaction.memo ?? '')
   ].join('|');
 };
@@ -155,10 +158,11 @@ const buildStableTransactionId = (
   const normalizedDate = parseDate(rawDate) || rawDate.trim();
   const mergeKey = getTransactionMergeKey({
     date: normalizedDate,
+    content: mapContent(rawContent.trim()),
     rawContent: rawContent.trim(),
     withdrawal,
     deposit,
-    balance
+    memo: ''
   });
   const timestampSeed = buildTimestampSeed(rawDate);
   const hashSeed = String(hashStringToInt(`${mergeKey}|${rawDate}`)).padStart(5, '0');

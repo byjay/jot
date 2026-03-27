@@ -126,11 +126,14 @@ export const mergeTransactionsWithoutDuplicates = (
   const duplicates: Transaction[] = [];
   const added: Transaction[] = [];
 
-  for (const transaction of existing) {
-    mergedByKey.set(getTransactionMergeKey(transaction), transaction);
+  for (const transaction of [...existing].sort(sortTransactionsDesc)) {
+    const mergeKey = getTransactionMergeKey(transaction);
+    if (!mergedByKey.has(mergeKey)) {
+      mergedByKey.set(mergeKey, transaction);
+    }
   }
 
-  for (const transaction of incoming) {
+  for (const transaction of [...incoming].sort(sortTransactionsDesc)) {
     const mergeKey = getTransactionMergeKey(transaction);
     if (mergedByKey.has(mergeKey)) {
       duplicates.push(transaction);

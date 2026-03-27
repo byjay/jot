@@ -3,7 +3,7 @@ import { INITIAL_DATA } from './constants';
 import type { Transaction, Notice, Receipt, ChatMessage, Event } from './types';
 import { processExcelData, mapContent, getTransactionMergeKey } from './services/dataService';
 import { detectLedgerTransactionsFromChat, extractTransactionsFromAiPayload, isFutureLedgerDate, mergeTransactionsWithoutDuplicates } from './services/aiLedgerImport';
-import { MEMBERS_LIST, calculateUnpaidStatus, getPaymentSummaryForAI, NICKNAME_MAP, calculateBalances, parseTransactionDate } from './services/analysisService';
+import { MEMBERS_LIST, calculateUnpaidStatus, getPaymentSummaryForAI, NICKNAME_MAP, calculateBalances, parseTransactionDate } from './services/memberLedgerService';
 import { streamChatResponse, analyzeReceiptWithAI } from './services/aiService';
 import { getLedger, saveLedger, getNotices, getEvents, saveEvents } from './services/storage';
 import { loadChatHistory, saveChatHistory, clearChatHistory } from './services/chatStorage';
@@ -19,7 +19,7 @@ import AdminChatLogs from './components/AdminChatLogs';
 import AppInstallGuide from './components/AppInstallGuide';
 
 // Build Version: 2026.03.16.1550
-const BUILD_VERSION = '2026.03.16.1550';
+const BUILD_VERSION = '2026.03.27.0805';
 
 const WeatherInline = ({ city }: { city: string }) => {
   const [data, setData] = useState<any>(null);
@@ -50,6 +50,76 @@ const WeatherInline = ({ city }: { city: string }) => {
       <div>
         <p className="text-xs font-bold text-gray-800">{data.location} 날씨</p>
         <p className="text-[10px] text-gray-500">{data.fullText}</p>
+      </div>
+    </div>
+  );
+};
+
+const buildMapLinks = (address: string) => {
+  const encoded = encodeURIComponent(address);
+  return {
+    kakao: `https://map.kakao.com/?q=${encoded}`,
+    naver: `https://map.naver.com/v5/search/${encoded}`,
+    google: `https://www.google.com/maps/search/?api=1&query=${encoded}`
+  };
+};
+
+const LinkPreviewCard = ({ title, url }: { title: string; url: string }) => {
+  let hostname = url;
+  try {
+    hostname = new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    hostname = url;
+  }
+
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      className="block my-2 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-sm transition hover:border-sky-200 hover:bg-sky-50/60"
+    >
+      <div className="flex items-start gap-3">
+        <div className="mt-0.5 flex h-10 w-10 items-center justify-center rounded-2xl bg-sky-100 text-sky-600">
+          <span className="material-icons-round text-xl">link</span>
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-black text-slate-800">{title}</p>
+          <p className="mt-1 truncate text-[11px] font-semibold uppercase tracking-wider text-slate-400">{hostname}</p>
+          <p className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-sky-600">
+            미리보기 열기
+            <span className="material-icons-round text-sm">open_in_new</span>
+          </p>
+        </div>
+      </div>
+    </a>
+  );
+};
+
+const AddressPreviewCard = ({ title, address }: { title: string; address: string }) => {
+  const links = buildMapLinks(address);
+
+  return (
+    <div className="my-2 rounded-[22px] border border-amber-100 bg-gradient-to-br from-amber-50 via-white to-orange-50 p-4 shadow-sm">
+      <div className="flex items-start gap-3">
+        <div className="mt-0.5 flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-100 text-amber-600">
+          <span className="material-icons-round text-xl">place</span>
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-black text-slate-800">{title}</p>
+          <p className="mt-1 whitespace-pre-wrap text-xs font-medium leading-relaxed text-slate-600">{address}</p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <a href={links.kakao} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full bg-yellow-300 px-3 py-1.5 text-[11px] font-black text-yellow-950">
+          카카오맵
+        </a>
+        <a href={links.naver} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full bg-emerald-500 px-3 py-1.5 text-[11px] font-black text-white">
+          네이버지도
+        </a>
+        <a href={links.google} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-[11px] font-black text-white">
+          구글지도
+        </a>
       </div>
     </div>
   );
@@ -124,6 +194,8 @@ export default function App() {
     notices?: Notice[],
     events?: Event[]
   }>({});
+  const loginNotificationCheckedRef = useRef(false);
+  const [isNoticesLoaded, setIsNoticesLoaded] = useState(false);
 
   // Admin State
   const [isAdmin, setIsAdmin] = useState(false);
@@ -348,6 +420,8 @@ export default function App() {
       }
     } catch (e) {
       console.error("Failed to fetch notices", e);
+    } finally {
+      setIsNoticesLoaded(true);
     }
   };
 
@@ -468,13 +542,34 @@ export default function App() {
       }
 
       // Bold text: **text**
+      const renderLinks = (value: string, keyPrefix: string) => {
+        const urlParts = value.split(/(https?:\/\/[^\s]+)/g);
+        return urlParts.map((part, partIndex) => {
+          if (/^https?:\/\/[^\s]+$/.test(part)) {
+            return (
+              <a
+                key={`${keyPrefix}-${partIndex}`}
+                href={part}
+                target="_blank"
+                rel="noreferrer"
+                className="break-all font-bold text-sky-600 underline underline-offset-2"
+              >
+                {part}
+              </a>
+            );
+          }
+
+          return <React.Fragment key={`${keyPrefix}-${partIndex}`}>{part}</React.Fragment>;
+        });
+      };
+
       const formatLine = (l: string) => {
         const parts = l.split(/(\*\*[^*]+\*\*)/g);
         return parts.map((part, pi) => {
           if (part.startsWith('**') && part.endsWith('**')) {
-            return <strong key={pi} className="font-bold">{part.slice(2, -2)}</strong>;
+            return <strong key={pi} className="font-bold">{renderLinks(part.slice(2, -2), `bold-${i}-${pi}`)}</strong>;
           }
-          return part;
+          return <React.Fragment key={pi}>{renderLinks(part, `text-${i}-${pi}`)}</React.Fragment>;
         });
       };
 
@@ -501,11 +596,59 @@ export default function App() {
         continue;
       }
 
+      if (line.includes('[[ADDRESS_PREVIEW|')) {
+        const parts = line.split('|');
+        const title = parts[1]?.trim() || '장소 미리보기';
+        const address = parts[2]?.replace(']]', '').trim() || '';
+        if (address) {
+          elements.push(<AddressPreviewCard key={`address-${i}`} title={title} address={address} />);
+        }
+        i++;
+        continue;
+      }
+
+      if (line.includes('[[LINK_PREVIEW|')) {
+        const parts = line.split('|');
+        const title = parts[1]?.trim() || '링크 미리보기';
+        const url = parts[2]?.replace(']]', '').trim() || '';
+        if (url) {
+          elements.push(<LinkPreviewCard key={`link-preview-${i}`} title={title} url={url} />);
+        }
+        i++;
+        continue;
+      }
+
       // Weather Search Tag: [[WEATHER_SEARCH|City]]
       if (line.includes('[[WEATHER_SEARCH|')) {
         const parts = line.split('|');
         const city = parts[1].replace(']]', '').trim();
         elements.push(<WeatherInline key={`weather-${i}`} city={city} />);
+        i++;
+        continue;
+      }
+
+      const addressMatch = line.match(/(?:주소|장소)\s*[:：]\s*(.+)$/);
+      if (addressMatch) {
+        const address = addressMatch[1].trim();
+        elements.push(
+          <div key={`address-line-${i}`}>
+            <div>{formatLine(line)}</div>
+            <AddressPreviewCard title="주소 미리보기" address={address} />
+          </div>
+        );
+        i++;
+        continue;
+      }
+
+      const urlMatch = line.match(/https?:\/\/[^\s]+/);
+      if (urlMatch) {
+        const url = urlMatch[0];
+        elements.push(
+          <div key={`url-line-${i}`}>
+            <div>{formatLine(line)}</div>
+            <LinkPreviewCard title="링크 미리보기" url={url} />
+          </div>
+        );
         i++;
         continue;
       }
@@ -847,6 +990,14 @@ export default function App() {
     }
   };
 
+  useEffect(() => {
+    if (!isLoggedIn || !loginName || isLoadingLedger || !isNoticesLoaded) return;
+    if (loginNotificationCheckedRef.current) return;
+
+    loginNotificationCheckedRef.current = true;
+    checkLoginNotifications(loginName);
+  }, [isLoggedIn, loginName, isLoadingLedger, isNoticesLoaded, transactions, notices]);
+
   const handleLogin = async () => {
     const name = loginName.trim();
     console.log('[Login] Attempting login with name:', `"${name}"`);
@@ -887,12 +1038,12 @@ export default function App() {
       setIsLoggedIn(true);
       sessionStorage.setItem('memberName', name);
       setLoginError('');
+      loginNotificationCheckedRef.current = false;
 
       const adminStatus = name === '김봉정';
       setIsAdmin(adminStatus);
       console.log('[Login] Admin status:', adminStatus);
 
-      checkLoginNotifications(name);
     } else {
       console.log('[Login] Login failed - not in list');
       setLoginError('등록된 회원이 아닙니다.');
@@ -903,6 +1054,7 @@ export default function App() {
     setIsLoggedIn(false);
     setIsAdmin(false);
     sessionStorage.removeItem('memberName');
+    loginNotificationCheckedRef.current = false;
 
     // 현재 사용자의 채팅 내용 삭제
     if (loginName) {
