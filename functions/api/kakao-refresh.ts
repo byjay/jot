@@ -15,9 +15,16 @@ const ensureKakaoTokenTable = async (env: Env) => {
       refresh_expires_at INTEGER NOT NULL,
       kakao_id INTEGER DEFAULT 0,
       nickname TEXT DEFAULT '',
+      account_name TEXT DEFAULT '',
+      name_verified INTEGER DEFAULT 0,
+      agreed_at INTEGER DEFAULT 0,
       updated_at INTEGER NOT NULL
     )
   `).run();
+
+  await env.DB.prepare(`ALTER TABLE kakao_tokens ADD COLUMN account_name TEXT DEFAULT ''`).run().catch(() => undefined);
+  await env.DB.prepare(`ALTER TABLE kakao_tokens ADD COLUMN name_verified INTEGER DEFAULT 0`).run().catch(() => undefined);
+  await env.DB.prepare(`ALTER TABLE kakao_tokens ADD COLUMN agreed_at INTEGER DEFAULT 0`).run().catch(() => undefined);
 };
 
 export const onRequestPost: PagesFunction<Env> = async (context) => {
@@ -59,7 +66,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const tokenData = await tokenResponse.json() as any;
     const existing = await env.DB.prepare(
-      'SELECT kakao_id, nickname FROM kakao_tokens WHERE member_name = ?'
+      'SELECT kakao_id, nickname, account_name, name_verified, agreed_at FROM kakao_tokens WHERE member_name = ?'
     ).bind(resolvedMemberName).first() as any;
 
     const refreshedToken = {
@@ -70,7 +77,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         ? Date.now() + (Number(tokenData.refresh_token_expires_in) * 1000)
         : Date.now() + (60 * 24 * 60 * 60 * 1000),
       kakao_id: Number(existing?.kakao_id || 0),
-      nickname: String(existing?.nickname || '')
+      nickname: String(existing?.nickname || ''),
+      account_name: String(existing?.account_name || ''),
+      name_verified: Boolean(Number(existing?.name_verified || 0)),
+      agreed_at: Number(existing?.agreed_at || 0)
     };
 
     await env.DB.prepare(`
@@ -82,8 +92,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         refresh_expires_at,
         kakao_id,
         nickname,
+        account_name,
+        name_verified,
+        agreed_at,
         updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       resolvedMemberName,
       refreshedToken.access_token,
@@ -92,6 +105,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       refreshedToken.refresh_expires_at,
       refreshedToken.kakao_id,
       refreshedToken.nickname,
+      refreshedToken.account_name,
+      refreshedToken.name_verified ? 1 : 0,
+      refreshedToken.agreed_at,
       Date.now()
     ).run();
 

@@ -73,5 +73,8 @@ CREATE TABLE IF NOT EXISTS kakao_tokens (
     refresh_expires_at INTEGER NOT NULL,
     kakao_id INTEGER DEFAULT 0,
     nickname TEXT DEFAULT '',
+    account_name TEXT DEFAULT '',
+    name_verified INTEGER DEFAULT 0,
+    agreed_at INTEGER DEFAULT 0,
     updated_at INTEGER NOT NULL
 );

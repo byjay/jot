@@ -1,9 +1,12 @@
 import { errorResponse, successResponse, type Env as BaseEnv } from './_utils';
-import { resolveLoginMemberName } from '../../services/memberAccess';
+import { normalizeMemberName, resolveLoginMemberName } from '../../services/memberAccess';
 
 interface Env extends BaseEnv {
   KAKAO_REST_API_KEY?: string;
 }
+
+const isSameMemberName = (expected: string, actual?: string | null) =>
+  Boolean(actual) && normalizeMemberName(expected) === normalizeMemberName(String(actual));
 
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
@@ -64,6 +67,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const userInfo = await userResponse.json() as any;
+    const accountName = String(userInfo?.kakao_account?.name || '').trim();
+
+    if (!accountName) {
+      return errorResponse('카카오 계정의 이름 동의 정보가 없습니다. 카카오 디벨로퍼스에서 이름 동의항목을 활성화하고 다시 인증해주세요.', 403);
+    }
+
+    if (!isSameMemberName(resolvedMemberName, accountName)) {
+      return errorResponse(`입력한 회원 이름(${resolvedMemberName})과 카카오 실명(${accountName})이 일치하지 않습니다.`, 403);
+    }
+
     return successResponse({
       memberName: resolvedMemberName,
       token: {
@@ -75,6 +88,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           : Date.now() + (60 * 24 * 60 * 60 * 1000),
         kakao_id: Number(userInfo?.id || 0),
         nickname: String(userInfo?.kakao_account?.profile?.nickname || ''),
+        account_name: accountName,
+        name_verified: true,
+        agreed_at: Date.now(),
       },
     });
   } catch (error: any) {

@@ -5,6 +5,9 @@ export interface KakaoToken {
   refresh_expires_at: number;
   kakao_id: number;
   nickname?: string;
+  account_name?: string;
+  name_verified?: boolean;
+  agreed_at?: number;
 }
 
 interface KakaoExchangeResponse {
@@ -65,7 +68,7 @@ export const clearPendingKakaoMemberName = () => {
   sessionStorage.removeItem(PENDING_KAKAO_MEMBER_KEY);
 };
 
-export const startKakaoLogin = (memberName: string, scope = 'profile_nickname,talk_message') => {
+export const startKakaoLogin = (memberName: string, scope = 'profile_nickname,talk_message,name') => {
   const Kakao = getKakaoSdk();
 
   if (!Kakao || !Kakao.isInitialized()) {
@@ -163,4 +166,7 @@ export const buildKakaoTokenFromResponse = (tokenData: any, userInfo: any): Kaka
     Date.now() + ((Number(tokenData.refresh_token_expires_in || 0) * 1000) || DEFAULT_REFRESH_TOKEN_TTL_MS),
   kakao_id: Number(userInfo?.id || 0),
   nickname: String(userInfo?.kakao_account?.profile?.nickname || ''),
+  account_name: String(userInfo?.kakao_account?.name || ''),
+  name_verified: Boolean(userInfo?.kakao_account?.name),
+  agreed_at: Date.now(),
 });

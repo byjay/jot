@@ -10,7 +10,7 @@ export const LOGIN_MEMBER_NAMES = [
 
 export type LoginMemberName = (typeof LOGIN_MEMBER_NAMES)[number];
 
-const normalizeMemberName = (value: string) => value.replace(/\s+/g, '').trim();
+export const normalizeMemberName = (value: string) => value.replace(/\s+/g, '').trim();
 
 export const resolveLoginMemberName = (value?: string | null): LoginMemberName | null => {
   if (!value) {

@@ -15,9 +15,16 @@ const ensureKakaoTokenTable = async (env: Env) => {
       refresh_expires_at INTEGER NOT NULL,
       kakao_id INTEGER DEFAULT 0,
       nickname TEXT DEFAULT '',
+      account_name TEXT DEFAULT '',
+      name_verified INTEGER DEFAULT 0,
+      agreed_at INTEGER DEFAULT 0,
       updated_at INTEGER NOT NULL
     )
   `).run();
+
+  await env.DB.prepare(`ALTER TABLE kakao_tokens ADD COLUMN account_name TEXT DEFAULT ''`).run().catch(() => undefined);
+  await env.DB.prepare(`ALTER TABLE kakao_tokens ADD COLUMN name_verified INTEGER DEFAULT 0`).run().catch(() => undefined);
+  await env.DB.prepare(`ALTER TABLE kakao_tokens ADD COLUMN agreed_at INTEGER DEFAULT 0`).run().catch(() => undefined);
 };
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
@@ -31,7 +38,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     await ensureKakaoTokenTable(env);
 
     const { results } = await env.DB.prepare(
-      'SELECT member_name, kakao_id, nickname, expires_at, refresh_expires_at, updated_at FROM kakao_tokens ORDER BY member_name ASC'
+      'SELECT member_name, kakao_id, nickname, account_name, name_verified, agreed_at, expires_at, refresh_expires_at, updated_at FROM kakao_tokens ORDER BY member_name ASC'
     ).all();
 
     return successResponse(results);
@@ -54,6 +61,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return errorResponse('Missing Kakao token', 400);
     }
 
+    if (!token?.name_verified || !token?.account_name) {
+      return errorResponse('카카오 실명 확인이 완료된 회원만 저장할 수 있습니다.', 400);
+    }
+
     await ensureKakaoTokenTable(env);
 
     const existingMember = await env.DB.prepare(
@@ -61,7 +72,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     ).bind(resolvedMemberName).first() as any;
 
     if (existingMember?.kakao_id && Number(existingMember.kakao_id) !== Number(token.kakao_id || 0)) {
-      return errorResponse('이미 다른 카카오 계정이 연결된 회원입니다.', 409);
+      return errorResponse('이미 다른 카카오 계정으로 연결된 회원입니다.', 409);
     }
 
     if (token?.kakao_id) {
@@ -70,7 +81,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       ).bind(Number(token.kakao_id), resolvedMemberName).first() as any;
 
       if (existingOwner?.member_name) {
-        return errorResponse('이 카카오 계정은 다른 회원에게 이미 연결되어 있습니다.', 409);
+        return errorResponse('이 카카오 계정은 이미 다른 회원에게 연결되어 있습니다.', 409);
       }
     }
 
@@ -83,8 +94,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         refresh_expires_at,
         kakao_id,
         nickname,
+        account_name,
+        name_verified,
+        agreed_at,
         updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       resolvedMemberName,
       String(token.access_token),
@@ -93,6 +107,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       Number(token.refresh_expires_at || 0),
       Number(token.kakao_id || 0),
       String(token.nickname || ''),
+      String(token.account_name || ''),
+      Number(token.name_verified ? 1 : 0),
+      Number(token.agreed_at || Date.now()),
       Date.now()
     ).run();
 
