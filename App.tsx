@@ -1054,7 +1054,7 @@ export default function App() {
         error === 'access_denied'
           ? '카카오 인증이 취소되었습니다.'
           : error === 'invalid_scope'
-            ? '카카오 이름 동의항목 또는 카카오톡 메시지 권한 설정이 빠져 있습니다. 카카오 디벨로퍼스 설정을 확인해주세요.'
+            ? '카카오 로그인 동의항목 설정이 빠져 있습니다. 카카오 디벨로퍼스 설정을 확인해주세요.'
           : `카카오 인증 실패: ${errorText}`
       );
       restoreUrl();
@@ -1228,7 +1228,7 @@ export default function App() {
           <p className="text-gray-400 text-xs mb-6 leading-relaxed">
             현재 회원 명단에 있는 실명을 입력한 뒤
             <br />
-            카카오 인증 창에서 본인 이름 동의까지 완료해야 로그인됩니다
+            카카오 인증 창에서 로그인과 동의를 완료하면 바로 사용할 수 있습니다
           </p>
 
           <input

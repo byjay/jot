@@ -137,7 +137,7 @@ export async function sendKakaoFeedNotification(
   await ensureKakaoTokensTable(env);
 
   const tokenRows = await env.DB.prepare(
-    'SELECT * FROM kakao_tokens WHERE name_verified = 1 AND (expires_at > ? OR refresh_expires_at > ?) ORDER BY member_name ASC'
+    'SELECT * FROM kakao_tokens WHERE expires_at > ? OR refresh_expires_at > ? ORDER BY member_name ASC'
   ).bind(Date.now(), Date.now()).all() as any;
 
   const success: string[] = [];
