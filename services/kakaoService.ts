@@ -80,7 +80,7 @@ export const startKakaoLogin = (memberName: string, scope = 'profile_nickname,ta
   Kakao.Auth.authorize({
     redirectUri: getKakaoRedirectUri(),
     state: memberName,
-    prompt: 'select_account',
+    prompt: 'login',
     scope,
   });
 };
