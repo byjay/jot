@@ -22,8 +22,9 @@
     var userAgent = navigator.userAgent.toLowerCase();
     var isKakaoTalk = /kakaotalk/i.test(userAgent);
     var isInAppBrowser = /instagram|fban|fbav/i.test(userAgent);
+    var isKakaoAuthCallback = /[?&](code|error)=/.test(window.location.search);
 
-    if (isKakaoTalk) {
+    if (isKakaoTalk && !isKakaoAuthCallback) {
       // KakaoTalk specific redirect
       var currentUrl = encodeURIComponent(window.location.href);
       window.location.href = 'kakaotalk://web/openExternal?url=' + currentUrl;

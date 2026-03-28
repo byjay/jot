@@ -7,6 +7,11 @@ export interface KakaoToken {
   nickname?: string;
 }
 
+interface KakaoExchangeResponse {
+  memberName: string;
+  token: KakaoToken;
+}
+
 declare global {
   interface Window {
     Kakao?: any;
@@ -15,11 +20,28 @@ declare global {
 
 const DEFAULT_REFRESH_TOKEN_TTL_MS = 60 * 24 * 60 * 60 * 1000;
 const DEFAULT_KAKAO_JS_KEY = 'aebce0e0c388398aae84518367ee1310';
+const PENDING_KAKAO_MEMBER_KEY = 'jot_pending_kakao_member';
+const STABLE_PAGES_ORIGIN = 'https://jot-8pj.pages.dev';
+const STABLE_PRODUCTION_ORIGIN = 'https://jot.blogreet.com';
 
 const getKakaoSdk = () => window.Kakao;
 
 const getKakaoJsKey = (jsKeyOverride?: string) =>
   jsKeyOverride?.trim() || import.meta.env.VITE_KAKAO_JS_KEY?.trim() || DEFAULT_KAKAO_JS_KEY;
+
+export const getKakaoRedirectUri = () => {
+  const { origin, hostname } = window.location;
+
+  if (hostname === 'jot.blogreet.com') {
+    return `${STABLE_PRODUCTION_ORIGIN}/`;
+  }
+
+  if (/\.jot-8pj\.pages\.dev$/i.test(hostname) && hostname !== 'jot-8pj.pages.dev') {
+    return `${STABLE_PAGES_ORIGIN}/`;
+  }
+
+  return `${origin}/`;
+};
 
 export const initKakaoSDK = (jsKeyOverride?: string) => {
   const Kakao = getKakaoSdk();
@@ -36,44 +58,74 @@ export const initKakaoSDK = (jsKeyOverride?: string) => {
   return Kakao.isInitialized();
 };
 
-export const kakaoLogin = (scope = 'profile_nickname,talk_message'): Promise<KakaoToken> =>
-  new Promise((resolve, reject) => {
-    const Kakao = getKakaoSdk();
+export const getPendingKakaoMemberName = () => sessionStorage.getItem(PENDING_KAKAO_MEMBER_KEY);
 
-    if (!Kakao || !Kakao.isInitialized()) {
-      reject(new Error('카카오 로그인 준비가 아직 완료되지 않았습니다.'));
-      return;
-    }
+export const clearPendingKakaoMemberName = () => {
+  sessionStorage.removeItem(PENDING_KAKAO_MEMBER_KEY);
+};
 
-    Kakao.Auth.login({
-      scope,
-      success: async (authObj: any) => {
-        try {
-          const userInfo = await new Promise<any>((resolveUser, rejectUser) => {
-            Kakao.API.request({
-              url: '/v2/user/me',
-              success: resolveUser,
-              fail: rejectUser,
-            });
-          });
+export const startKakaoLogin = (memberName: string, scope = 'profile_nickname,talk_message') => {
+  const Kakao = getKakaoSdk();
 
-          resolve({
-            access_token: String(authObj.access_token || ''),
-            refresh_token: String(authObj.refresh_token || ''),
-            expires_at: Date.now() + (Number(authObj.expires_in || 0) * 1000),
-            refresh_expires_at: Date.now() + ((Number(authObj.refresh_token_expires_in || 0) * 1000) || DEFAULT_REFRESH_TOKEN_TTL_MS),
-            kakao_id: Number(userInfo?.id || 0),
-            nickname: String(userInfo?.kakao_account?.profile?.nickname || ''),
-          });
-        } catch (error) {
-          reject(error);
-        }
-      },
-      fail: (error: any) => {
-        reject(error instanceof Error ? error : new Error('카카오 인증이 취소되었습니다.'));
-      },
-    });
+  if (!Kakao || !Kakao.isInitialized()) {
+    throw new Error('카카오 로그인 준비가 아직 완료되지 않았습니다.');
+  }
+
+  if (typeof Kakao.Auth?.authorize !== 'function') {
+    throw new Error('카카오 인증 창을 열 수 없습니다. SDK 설정을 확인해주세요.');
+  }
+
+  sessionStorage.setItem(PENDING_KAKAO_MEMBER_KEY, memberName);
+
+  Kakao.Auth.authorize({
+    redirectUri: getKakaoRedirectUri(),
+    state: memberName,
+    prompt: 'select_account',
+    scope,
   });
+};
+
+export const readKakaoCallbackParams = () => {
+  const params = new URLSearchParams(window.location.search);
+  return {
+    code: params.get('code'),
+    state: params.get('state'),
+    error: params.get('error'),
+    errorDescription: params.get('error_description'),
+  };
+};
+
+export const clearKakaoCallbackParams = () => {
+  const nextUrl = `${window.location.origin}${window.location.pathname}${window.location.hash}`;
+  window.history.replaceState({}, document.title, nextUrl);
+};
+
+export const exchangeKakaoCode = async (code: string, memberName: string, redirectUri = getKakaoRedirectUri()) => {
+  const response = await fetch('/api/kakao-exchange', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, memberName, redirectUri }),
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    memberName?: string;
+    token?: KakaoToken;
+  };
+
+  if (!response.ok || !payload.token || !payload.memberName) {
+    throw new Error(payload.error || '카카오 인증 정보를 가져오지 못했습니다.');
+  }
+
+  return payload as KakaoExchangeResponse;
+};
+
+export const setKakaoAccessToken = (accessToken: string) => {
+  const Kakao = getKakaoSdk();
+  if (Kakao?.Auth?.setAccessToken) {
+    Kakao.Auth.setAccessToken(accessToken);
+  }
+};
 
 export const kakaoLogout = (): Promise<void> =>
   new Promise((resolve) => {
@@ -101,3 +153,13 @@ export const saveKakaoToken = async (memberName: string, token: KakaoToken) => {
 
   return payload;
 };
+
+export const buildKakaoTokenFromResponse = (tokenData: any, userInfo: any): KakaoToken => ({
+  access_token: String(tokenData.access_token || ''),
+  refresh_token: String(tokenData.refresh_token || ''),
+  expires_at: Date.now() + (Number(tokenData.expires_in || 0) * 1000),
+  refresh_expires_at:
+    Date.now() + ((Number(tokenData.refresh_token_expires_in || 0) * 1000) || DEFAULT_REFRESH_TOKEN_TTL_MS),
+  kakao_id: Number(userInfo?.id || 0),
+  nickname: String(userInfo?.kakao_account?.profile?.nickname || ''),
+});

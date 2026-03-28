@@ -1,0 +1,83 @@
+import { errorResponse, successResponse, type Env as BaseEnv } from './_utils';
+import { resolveLoginMemberName } from '../../services/memberAccess';
+
+interface Env extends BaseEnv {
+  KAKAO_REST_API_KEY?: string;
+}
+
+export const onRequestPost: PagesFunction<Env> = async (context) => {
+  try {
+    const { request, env } = context;
+    const { code, memberName, redirectUri } = await request.json() as {
+      code?: string;
+      memberName?: string;
+      redirectUri?: string;
+    };
+
+    const resolvedMemberName = resolveLoginMemberName(memberName);
+    if (!resolvedMemberName) {
+      return errorResponse('현재 회원 명단에 없는 이름입니다.', 400);
+    }
+
+    if (!code || !redirectUri) {
+      return errorResponse('카카오 인가 코드가 없습니다.', 400);
+    }
+
+    if (!env.KAKAO_REST_API_KEY) {
+      return errorResponse('KAKAO_REST_API_KEY가 설정되지 않았습니다.', 500);
+    }
+
+    const requestOrigin = new URL(request.url).origin;
+    const callbackOrigin = new URL(redirectUri).origin;
+    if (requestOrigin !== callbackOrigin) {
+      return errorResponse('잘못된 redirectUri 입니다.', 400);
+    }
+
+    const tokenResponse = await fetch('https://kauth.kakao.com/oauth/token', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        client_id: env.KAKAO_REST_API_KEY,
+        redirect_uri: redirectUri,
+        code,
+      }),
+    });
+
+    if (!tokenResponse.ok) {
+      const details = await tokenResponse.text();
+      return errorResponse(`카카오 토큰 교환 실패: ${details}`, 401);
+    }
+
+    const tokenData = await tokenResponse.json() as any;
+    const userResponse = await fetch('https://kapi.kakao.com/v2/user/me', {
+      headers: {
+        Authorization: `Bearer ${tokenData.access_token}`,
+      },
+    });
+
+    if (!userResponse.ok) {
+      const details = await userResponse.text();
+      return errorResponse(`카카오 사용자 조회 실패: ${details}`, 401);
+    }
+
+    const userInfo = await userResponse.json() as any;
+    return successResponse({
+      memberName: resolvedMemberName,
+      token: {
+        access_token: String(tokenData.access_token || ''),
+        refresh_token: String(tokenData.refresh_token || ''),
+        expires_at: Date.now() + (Number(tokenData.expires_in || 0) * 1000),
+        refresh_expires_at: tokenData.refresh_token_expires_in
+          ? Date.now() + (Number(tokenData.refresh_token_expires_in) * 1000)
+          : Date.now() + (60 * 24 * 60 * 60 * 1000),
+        kakao_id: Number(userInfo?.id || 0),
+        nickname: String(userInfo?.kakao_account?.profile?.nickname || ''),
+      },
+    });
+  } catch (error: any) {
+    return errorResponse(error.message || '카카오 인증 처리 중 오류가 발생했습니다.');
+  }
+};
