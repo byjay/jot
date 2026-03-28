@@ -8,18 +8,6 @@ import { streamChatResponse, analyzeReceiptWithAI } from './services/aiService';
 import { getLedger, saveLedger, getNotices, getEvents, saveEvents } from './services/storage';
 import { loadChatHistory, saveChatHistory, clearChatHistory } from './services/chatStorage';
 import { isAdminMemberName, resolveLoginMemberName } from './services/memberAccess';
-import {
-  clearKakaoCallbackParams,
-  clearPendingKakaoMemberName,
-  exchangeKakaoCode,
-  getPendingKakaoMemberName,
-  initKakaoSDK,
-  kakaoLogout,
-  readKakaoCallbackParams,
-  saveKakaoToken,
-  setKakaoAccessToken,
-  startKakaoLogin,
-} from './services/kakaoService';
 import Dashboard from './components/Dashboard';
 import Statistics from './components/Statistics';
 import Community from './components/Community';
@@ -32,7 +20,7 @@ import AdminChatLogs from './components/AdminChatLogs';
 import AppInstallGuide from './components/AppInstallGuide';
 
 // Build Version: 2026.03.16.1550
-const BUILD_VERSION = '2026.03.28.1145';
+const BUILD_VERSION = '2026.03.28.1645';
 
 const WeatherInline = ({ city }: { city: string }) => {
   const [data, setData] = useState<any>(null);
@@ -164,10 +152,6 @@ export default function App() {
     }
   }, []);
 
-  useEffect(() => {
-    initKakaoSDK();
-  }, []);
-
   // Navigation State
   const [activeTab, setActiveTab] = useState<'home' | 'ledger' | 'stats' | 'community' | 'admin' | 'all'>('home');
 
@@ -214,8 +198,6 @@ export default function App() {
   const [activeFilterDropdown, setActiveFilterDropdown] = useState<'year' | 'month' | 'member' | null>(null);
   const [loginName, setLoginName] = useState('');
   const [loginError, setLoginError] = useState('');
-  const [isKakaoLoading, setIsKakaoLoading] = useState(false);
-  const [isProcessingKakaoCallback, setIsProcessingKakaoCallback] = useState(false);
 
   // Notification Modal State
   const [showNotification, setShowNotification] = useState(false);
@@ -1037,120 +1019,27 @@ export default function App() {
     checkLoginNotifications(loginName);
   }, [isLoggedIn, loginName, isLoadingLedger, isNoticesLoaded, transactions, notices]);
 
-  useEffect(() => {
-    const { code, state, error, errorDescription } = readKakaoCallbackParams();
-    if (!code && !error) {
-      return;
-    }
-
-    const restoreUrl = () => {
-      clearKakaoCallbackParams();
-      clearPendingKakaoMemberName();
-    };
-
-    if (error) {
-      const errorText = String(errorDescription || error);
-      setLoginError(
-        error === 'access_denied'
-          ? '카카오 인증이 취소되었습니다.'
-          : error === 'invalid_scope'
-            ? '카카오 로그인 동의항목 설정이 빠져 있습니다. 카카오 디벨로퍼스 설정을 확인해주세요.'
-          : `카카오 인증 실패: ${errorText}`
-      );
-      restoreUrl();
-      return;
-    }
-
-    const pendingMemberName = resolveLoginMemberName(state || getPendingKakaoMemberName());
-    if (!pendingMemberName) {
-      setLoginError('인증할 회원 이름을 다시 확인해주세요.');
-      restoreUrl();
-      return;
-    }
-
-    let cancelled = false;
-
-    const completeKakaoLogin = async () => {
-      setIsKakaoLoading(true);
-      setIsProcessingKakaoCallback(true);
-      setLoginError('');
-
-      try {
-        initKakaoSDK();
-        const result = await exchangeKakaoCode(code, pendingMemberName);
-        setKakaoAccessToken(result.token.access_token);
-        await saveKakaoToken(result.memberName, result.token);
-
-        const userChatHistory = await loadChatHistory(result.memberName);
-        if (cancelled) {
-          return;
-        }
-
-        setIsLoggedIn(true);
-        setLoginName(result.memberName);
-        setChatMessages(userChatHistory);
-        sessionStorage.setItem('memberName', result.memberName);
-        loginNotificationCheckedRef.current = false;
-        setIsAdmin(isAdminMemberName(result.memberName));
-      } catch (callbackError: any) {
-        if (!cancelled) {
-          setLoginError(callbackError?.message || '카카오 인증 처리 중 오류가 발생했습니다.');
-        }
-      } finally {
-        if (!cancelled) {
-          setIsKakaoLoading(false);
-          setIsProcessingKakaoCallback(false);
-        }
-        restoreUrl();
-      }
-    };
-
-    void completeKakaoLogin();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const handleLogin = async () => {
     const memberName = resolveLoginMemberName(loginName);
     if (!memberName) {
       setLoginError('현재 회원 명단에 있는 실명만 로그인할 수 있습니다.');
       return;
     }
-
-    if (!initKakaoSDK()) {
-      setLoginError('카카오 로그인 설정이 아직 완료되지 않았습니다.');
-      return;
-    }
-
-    setIsKakaoLoading(true);
     setLoginError('');
 
-    try {
-      startKakaoLogin(memberName);
-    } catch (error: any) {
-      const lowered = String(error?.message || '').toLowerCase();
-      setLoginError(
-        lowered.includes('cancel')
-          ? '카카오 인증이 취소되었습니다.'
-          : error?.message || '카카오 인증 중 오류가 발생했습니다.'
-      );
-      setIsKakaoLoading(false);
-      return;
-    } finally {
-      if (!isProcessingKakaoCallback) {
-        setIsKakaoLoading(false);
-      }
-    }
+    const userChatHistory = await loadChatHistory(memberName);
+    setIsLoggedIn(true);
+    setLoginName(memberName);
+    setIsAdmin(isAdminMemberName(memberName));
+    setChatMessages(userChatHistory);
+    sessionStorage.setItem('memberName', memberName);
+    loginNotificationCheckedRef.current = false;
   };
 
-  const handleLogout = async () => {
-    await kakaoLogout().catch(() => undefined);
+  const handleLogout = () => {
     setIsLoggedIn(false);
     setIsAdmin(false);
     sessionStorage.removeItem('memberName');
-    clearPendingKakaoMemberName();
     loginNotificationCheckedRef.current = false;
 
     // 현재 사용자의 채팅 내용 삭제
@@ -1226,9 +1115,9 @@ export default function App() {
           </div>
           <h1 className="text-2xl font-extrabold text-gray-800 mb-2 tracking-tight">사이좋계</h1>
           <p className="text-gray-400 text-xs mb-6 leading-relaxed">
-            현재 회원 명단에 있는 실명을 입력한 뒤
+            현재 회원 명단에 있는 이름을 입력하면
             <br />
-            카카오 인증 창에서 로그인과 동의를 완료하면 바로 사용할 수 있습니다
+            바로 장부와 공지 화면으로 들어갑니다
           </p>
 
           <input
@@ -1238,16 +1127,14 @@ export default function App() {
             placeholder="실명을 입력하세요"
             className="w-full bg-blue-50 border-2 border-transparent focus:border-blue-500 focus:bg-white rounded-2xl px-4 py-4 text-gray-800 text-center mb-3 font-bold text-lg outline-none transition-all placeholder:font-normal placeholder:text-gray-400"
             onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
-            disabled={isKakaoLoading}
           />
           {loginError && <p className="text-red-500 text-xs mb-4 font-medium">{loginError}</p>}
 
           <button
             onClick={handleLogin}
-            disabled={isKakaoLoading}
-            className="w-full bg-yellow-300 hover:bg-yellow-400 disabled:cursor-not-allowed disabled:bg-yellow-100 text-yellow-950 font-bold py-4 rounded-2xl shadow-lg shadow-yellow-300/40 transition-all active:scale-95 text-lg"
+            className="w-full bg-yellow-300 hover:bg-yellow-400 text-yellow-950 font-bold py-4 rounded-2xl shadow-lg shadow-yellow-300/40 transition-all active:scale-95 text-lg"
           >
-            {isProcessingKakaoCallback ? '카카오 인증 확인 중...' : isKakaoLoading ? '카카오 인증 창 여는 중...' : '카카오 인증 동의 후 로그인'}
+            입장하기
           </button>
         </div>
       </div>
