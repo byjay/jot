@@ -68,7 +68,13 @@ export const clearPendingKakaoMemberName = () => {
   sessionStorage.removeItem(PENDING_KAKAO_MEMBER_KEY);
 };
 
-export const startKakaoLogin = (memberName: string, scope = 'profile_nickname,talk_message,name') => {
+export const startKakaoLogin = (
+  memberName: string,
+  options?: {
+    scope?: string;
+    loginHint?: string;
+  }
+) => {
   const Kakao = getKakaoSdk();
 
   if (!Kakao || !Kakao.isInitialized()) {
@@ -81,12 +87,21 @@ export const startKakaoLogin = (memberName: string, scope = 'profile_nickname,ta
 
   sessionStorage.setItem(PENDING_KAKAO_MEMBER_KEY, memberName);
 
-  Kakao.Auth.authorize({
+  const authorizeOptions: Record<string, string> = {
     redirectUri: getKakaoRedirectUri(),
     state: memberName,
     prompt: 'login',
-    scope,
-  });
+  };
+
+  if (options?.scope?.trim()) {
+    authorizeOptions.scope = options.scope.trim();
+  }
+
+  if (options?.loginHint?.trim()) {
+    authorizeOptions.login_hint = options.loginHint.trim();
+  }
+
+  Kakao.Auth.authorize(authorizeOptions);
 };
 
 export const readKakaoCallbackParams = () => {
