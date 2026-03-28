@@ -138,6 +138,17 @@ const AddressPreviewCard = ({ title, address }: { title: string; address: string
   );
 };
 
+const formatKakaoNotificationSummary = (label: string, payload: any) => {
+  const successCount = Array.isArray(payload?.notification?.success) ? payload.notification.success.length : 0;
+  const failedCount = Array.isArray(payload?.notification?.failed) ? payload.notification.failed.length : 0;
+
+  if (!payload?.notification) {
+    return `${label}이 등록되었습니다.`;
+  }
+
+  return `${label}이 등록되었습니다.\n카카오 알림 성공 ${successCount}명, 실패 ${failedCount}명`;
+};
+
 export default function App() {
   // Version Check & Cache Bust on Mount
   useEffect(() => {
@@ -404,10 +415,16 @@ export default function App() {
   }, []);
 
   const handleRegisterEvent = async (date: string, title: string) => {
+    const verifiedPassword = await getVerifiedAdminPassword();
+    if (!verifiedPassword) return;
+
     try {
       const res = await fetch('/api/events', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': verifiedPassword
+        },
         body: JSON.stringify({
           user: loginName || '익명',
           date,
@@ -416,7 +433,8 @@ export default function App() {
       });
 
       if (res.ok) {
-        alert(`${date} ${title} 일정이 등록되었습니다.`);
+        const result = await res.json().catch(() => ({}));
+        alert(formatKakaoNotificationSummary(`${date} ${title} 일정`, result));
         fetchEvents();
         setShowChat(false);
       } else {
@@ -816,7 +834,8 @@ export default function App() {
         })
       });
       if (res.ok) {
-        alert('공지사항이 등록되었습니다!');
+        const result = await res.json().catch(() => ({}));
+        alert(formatKakaoNotificationSummary('공지사항', result));
         fetchNotices();
       } else {
         alert('공지 등록 실패');
@@ -847,7 +866,8 @@ export default function App() {
         })
       });
       if (res.ok) {
-        alert('일정이 등록되었습니다!');
+        const result = await res.json().catch(() => ({}));
+        alert(formatKakaoNotificationSummary('일정', result));
         fetchEvents();
       } else {
         alert('일정 등록 실패');
@@ -1544,7 +1564,8 @@ export default function App() {
                   body: JSON.stringify(noticeData)
                 });
                 if (res.ok) {
-                  alert('공지사항이 등록되었습니다!');
+                  const result = await res.json().catch(() => ({}));
+                  alert(formatKakaoNotificationSummary('공지사항', result));
                   fetchNotices();
                 }
               } catch (err) {
@@ -1570,7 +1591,8 @@ export default function App() {
                   body: JSON.stringify(eventData)
                 });
                 if (res.ok) {
-                  alert('일정이 등록되었습니다!');
+                  const result = await res.json().catch(() => ({}));
+                  alert(formatKakaoNotificationSummary('일정', result));
                   fetchEvents();
                 }
               } catch (err) {

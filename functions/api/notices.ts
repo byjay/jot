@@ -1,4 +1,5 @@
 import { verifyAdmin, unauthorizedResponse, errorResponse, successResponse, Env } from "./_utils";
+import { sendNoticeCreatedNotification } from "./kakaoNotifyHelpers";
 
 export const onRequestGet = async (context: any) => {
     try {
@@ -28,7 +29,20 @@ export const onRequestPost = async (context: any) => {
             "INSERT INTO notices (user, content, date, timestamp, type, meetingDate, meetingTime, meetingLocation) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
         ).bind(user, content, date, timestamp, type || 'general', meetingDate || null, meetingTime || null, meetingLocation || null).run();
 
-        return successResponse();
+        const notification = await sendNoticeCreatedNotification(env, {
+            user,
+            content,
+            date,
+            type: type || 'general',
+            meetingDate: meetingDate || null,
+            meetingTime: meetingTime || null,
+            meetingLocation: meetingLocation || null,
+        }).catch((error: any) => ({
+            success: [],
+            failed: [error?.message || '카카오 알림 발송 실패']
+        }));
+
+        return successResponse({ success: true, notification });
     } catch (e: any) {
         return errorResponse(e.message);
     }

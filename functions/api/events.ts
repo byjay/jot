@@ -1,4 +1,5 @@
 import { verifyAdmin, unauthorizedResponse, errorResponse, successResponse, Env } from "./_utils";
+import { sendEventCreatedNotification } from "./kakaoNotifyHelpers";
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
     try {
@@ -26,7 +27,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         await env.DB.prepare(
             "INSERT INTO events (user, date, title, timestamp) VALUES (?, ?, ?, ?)"
         ).bind(user, date, title, timestamp).run();
-        return successResponse();
+
+        const notification = await sendEventCreatedNotification(env, {
+            user,
+            date,
+            title,
+        }).catch((error: any) => ({
+            success: [],
+            failed: [error?.message || '카카오 알림 발송 실패']
+        }));
+
+        return successResponse({ success: true, notification });
     } catch (e: any) {
         return errorResponse(e.message);
     }
