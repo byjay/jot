@@ -23,6 +23,7 @@ const DEFAULT_KAKAO_JS_KEY = 'aebce0e0c388398aae84518367ee1310';
 const PENDING_KAKAO_MEMBER_KEY = 'jot_pending_kakao_member';
 const STABLE_PAGES_ORIGIN = 'https://jot-8pj.pages.dev';
 const STABLE_PRODUCTION_ORIGIN = 'https://jot.blogreet.com';
+const KAKAO_CALLBACK_PATH = '/auth/kakao/callback';
 
 const getKakaoSdk = () => window.Kakao;
 
@@ -33,14 +34,14 @@ export const getKakaoRedirectUri = () => {
   const { origin, hostname } = window.location;
 
   if (hostname === 'jot.blogreet.com') {
-    return `${STABLE_PRODUCTION_ORIGIN}/`;
+    return `${STABLE_PRODUCTION_ORIGIN}${KAKAO_CALLBACK_PATH}`;
   }
 
   if (/\.jot-8pj\.pages\.dev$/i.test(hostname) && hostname !== 'jot-8pj.pages.dev') {
-    return `${STABLE_PAGES_ORIGIN}/`;
+    return `${STABLE_PAGES_ORIGIN}${KAKAO_CALLBACK_PATH}`;
   }
 
-  return `${origin}/`;
+  return `${origin}${KAKAO_CALLBACK_PATH}`;
 };
 
 export const initKakaoSDK = (jsKeyOverride?: string) => {
@@ -96,7 +97,7 @@ export const readKakaoCallbackParams = () => {
 };
 
 export const clearKakaoCallbackParams = () => {
-  const nextUrl = `${window.location.origin}${window.location.pathname}${window.location.hash}`;
+  const nextUrl = `${window.location.origin}/${window.location.hash}`;
   window.history.replaceState({}, document.title, nextUrl);
 };
 
