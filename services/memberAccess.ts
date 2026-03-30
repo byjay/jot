@@ -1,7 +1,7 @@
 export const LOGIN_MEMBER_NAMES = [
   '\uAE40\uBD09\uCCA0',
   '\uAE40\uBD09\uC815',
-  '\uBC30\uC815\uAE30',
+  '\uBC30\uC815\uAE38',
   '\uC774\uD61C\uACBD',
   '\uD669\uC0C1\uD638',
   '\uACFD\uC0C1\uD0DC',

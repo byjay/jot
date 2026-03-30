@@ -12,7 +12,7 @@ export const mapContent = (raw: string): string => {
   // 2. 회원명 매핑 (괄호, 추가 표기 등 포함해서 매핑)
   const nameMappings: Record<string, string> = {
     // 기본 회원명
-    "배정김": "배정길",
+    "배정길": "배정길",
     "배정길(이금자)": "배정길",
     "배정길(입금자)": "배정길",
 
