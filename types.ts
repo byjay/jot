@@ -1,11 +1,11 @@
 export interface Transaction {
   id: number;
-  date: string;       // YY.MM.DD
-  rawContent: string; // Original content from Excel
-  content: string;    // Mapped content
-  withdrawal: number; // 찾으신금액
-  deposit: number;    // 맡기신금액
-  balance: number;    // 거래후 잔액
+  date: string; // YY.MM.DD
+  rawContent: string;
+  content: string;
+  withdrawal: number;
+  deposit: number;
+  balance: number;
   memo?: string;
 }
 
@@ -37,14 +37,14 @@ export interface Vote {
   createdAt: number;
   deadline?: number;
   active: boolean;
-  isMeetingVote: boolean; // 모임 일정 투표 여부
+  isMeetingVote: boolean;
   meetingLocation?: string;
 }
 
 export interface VoteOption {
   id: string;
   label: string;
-  voters: string[]; // member names
+  voters: string[];
 }
 
 export interface VoteResult {
@@ -71,18 +71,60 @@ export interface Meeting {
   created: string;
 }
 
+export interface ReceiptAnalysis {
+  amount: number;
+  items: string;
+  purchaseDate: string;
+  category: string;
+  merchant?: string;
+  ocrText?: string;
+}
+
+export interface ReceiptMemory {
+  id: number;
+  amount: number;
+  items: string;
+  purchaseDate: string;
+  category: string;
+  note?: string;
+  rememberedAt: string;
+}
+
 export interface Receipt {
   id: number;
   name: string;
   user: string;
   date: string;
   dataUrl: string;
-  // AI Extracted fields
   amount?: number;
   items?: string;
   purchaseDate?: string;
   category?: string;
   analyzed?: boolean;
+  merchant?: string;
+}
+
+export interface ClaimDraft {
+  content: string;
+  amount: number;
+  receiptUrl?: string;
+  sourceLabel?: string;
+  receiptAnalysis?: ReceiptAnalysis | null;
+  syncToLedger?: boolean;
+  ledgerDate?: string;
+  ledgerMemo?: string;
+}
+
+export interface ChatAttachment {
+  kind: 'receipt' | 'image' | 'file';
+  name: string;
+  mimeType?: string;
+  dataUrl?: string;
+  textContent?: string;
+  summary?: string;
+  size?: number;
+  analysis?: ReceiptAnalysis;
+  remember: boolean;
 }
 
 export interface ChatMessage {
@@ -90,4 +132,11 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   timestamp: string;
+  displayContent?: string;
+  imageUrl?: string;
+  imageName?: string;
+  attachmentType?: 'receipt';
+  receiptAnalysis?: ReceiptAnalysis | null;
+  receiptRemembered?: boolean;
+  attachment?: ChatAttachment;
 }

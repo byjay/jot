@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Transaction } from '../types';
 import { calculateUnpaidStatus, getMemberMonthlyHistory, MEMBERS_LIST, parseTransactionDate } from '../services/memberLedgerService';
+import { getLedgerTransactionSubtitle, getLedgerTransactionTitle } from '../services/ledgerDisplay';
 
 interface DashboardProps {
   transactions: Transaction[];
@@ -177,6 +178,8 @@ export default function Dashboard({
                     const isSystem = t.content.startsWith('@') || t.content.startsWith('!');
                     const parsedDate = parseTransactionDate(t.date);
                     const day = parsedDate ? String(parsedDate.day).padStart(2, '0') : '';
+                    const displayTitle = getLedgerTransactionTitle(t);
+                    const displaySubtitle = getLedgerTransactionSubtitle(t);
                     return (
                       <div key={t.id} className="flex items-center justify-between px-4 py-1.5 hover:bg-gray-50 transition-colors relative group border-b border-gray-50 last:border-0">
                         <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -184,17 +187,17 @@ export default function Dashboard({
                           <span className="text-[11px] font-bold text-gray-400 w-4 shrink-0">{day}</span>
 
                           <div className="flex items-center gap-2 min-w-0 flex-1">
-                            <span className={`text-[13px] font-bold truncate ${isSystem ? 'text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded-md' : 'text-gray-800'}`}>
-                              {t.content === '!경조사' && t.memo ? t.memo : t.content}
+                            <span className={`text-[13px] font-bold leading-tight whitespace-normal break-all ${isSystem ? 'text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded-md' : 'text-gray-800'}`}>
+                              {displayTitle}
                             </span>
 
                             {/* Thin vertical line */}
                             <div className="h-2.5 w-[1px] bg-gray-200 shrink-0"></div>
 
                             {/* Raw content or memo - compact */}
-                            {(t.content !== t.rawContent || t.memo) && (
+                            {displaySubtitle && (
                               <span className="text-[10px] text-gray-400 truncate max-w-[80px] font-medium">
-                                {t.memo || t.rawContent}
+                                {displaySubtitle}
                               </span>
                             )}
                           </div>

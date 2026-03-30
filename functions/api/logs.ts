@@ -1,8 +1,33 @@
 import { verifyAdmin, unauthorizedResponse, errorResponse, successResponse, Env } from "./_utils";
 
+const ensureLogTables = async (env: Env) => {
+    await env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS activity_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user TEXT NOT NULL,
+            action TEXT NOT NULL,
+            metadata TEXT,
+            timestamp INTEGER NOT NULL
+        )
+    `).run();
+
+    await env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS chat_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user TEXT NOT NULL,
+            role TEXT NOT NULL,
+            content TEXT NOT NULL,
+            provider TEXT,
+            timestamp INTEGER NOT NULL
+        )
+    `).run();
+};
+
 export const onRequest = async (context: any) => {
     const { request, env } = context;
     const url = new URL(request.url);
+
+    await ensureLogTables(env);
 
     // GET: Fetch logs (Admin only, except for presence)
     if (request.method === "GET") {
@@ -12,12 +37,16 @@ export const onRequest = async (context: any) => {
         if (type === "presence") {
             try {
                 const tenMinutesAgo = Date.now() - (10 * 60 * 1000);
+                const resetRow = await env.DB.prepare(
+                    "SELECT MAX(timestamp) AS resetAt FROM activity_logs WHERE action = ?"
+                ).bind("FORCE_LOGOUT_ALL").first();
                 const activeUsers = await env.DB.prepare(
-                    "SELECT DISTINCT user FROM activity_logs WHERE timestamp > ? ORDER BY timestamp DESC"
-                ).bind(tenMinutesAgo).all();
+                    "SELECT DISTINCT user FROM activity_logs WHERE action = ? AND timestamp > ? ORDER BY timestamp DESC"
+                ).bind("presence", tenMinutesAgo).all();
 
                 return successResponse({
-                    users: activeUsers.results.map((r: any) => r.user)
+                    users: activeUsers.results.map((r: any) => r.user),
+                    resetAt: Number(resetRow?.resetAt || 0)
                 });
             } catch (e: any) {
                 return errorResponse(e.message);
@@ -55,6 +84,30 @@ export const onRequest = async (context: any) => {
             ).bind(user, action, metadata ? JSON.stringify(metadata) : null, Date.now()).run();
 
             return successResponse();
+        } catch (e: any) {
+            return errorResponse(e.message);
+        }
+    }
+
+    if (request.method === "DELETE") {
+        if (!(await verifyAdmin(request, env))) {
+            return unauthorizedResponse();
+        }
+
+        if (url.searchParams.get("type") !== "presence") {
+            return errorResponse("Unsupported reset type", 400);
+        }
+
+        try {
+            const resetAt = Date.now();
+            await env.DB.batch([
+                env.DB.prepare("DELETE FROM activity_logs WHERE action = ?").bind("presence"),
+                env.DB.prepare(
+                    "INSERT INTO activity_logs (user, action, metadata, timestamp) VALUES (?, ?, ?, ?)"
+                ).bind("ADMIN", "FORCE_LOGOUT_ALL", JSON.stringify({ type: "presence-reset" }), resetAt)
+            ]);
+
+            return successResponse({ success: true, resetAt });
         } catch (e: any) {
             return errorResponse(e.message);
         }

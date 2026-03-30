@@ -8,18 +8,38 @@ interface CalendarViewProps {
     events: Event[];
     onClose: () => void;
     currentUser: string;
+    isAdmin: boolean;
+    getVerifiedAdminPassword: (options?: { forcePrompt?: boolean; promptMessage?: string }) => Promise<string | null>;
     onRefreshEvents: () => void;
 }
 
-export default function CalendarView({ transactions, notices, events, onClose, currentUser, onRefreshEvents }: CalendarViewProps) {
+export default function CalendarView({
+    transactions,
+    notices,
+    events,
+    onClose,
+    currentUser,
+    isAdmin,
+    getVerifiedAdminPassword,
+    onRefreshEvents
+}: CalendarViewProps) {
     const [currentDate, setCurrentDate] = useState(new Date());
     const [selectedDay, setSelectedDay] = useState<number | null>(new Date().getDate());
-    const isAdmin = currentUser === '김봉정';
 
     const handleDeleteEvent = async (eventId: number) => {
+        const verifiedPassword = await getVerifiedAdminPassword({
+            forcePrompt: true,
+            promptMessage: '일정을 삭제하려면 관리자 비밀번호를 입력해주세요.'
+        });
+        if (!verifiedPassword) return;
         if (!confirm('이 이벤트를 삭제하시겠습니까?')) return;
         try {
-            const res = await fetch(`/api/events?id=${eventId}`, { method: 'DELETE' });
+            const res = await fetch(`/api/events?id=${eventId}`, {
+                method: 'DELETE',
+                headers: {
+                    Authorization: verifiedPassword
+                }
+            });
             if (res.ok) {
                 alert('삭제되었습니다.');
                 onRefreshEvents();
@@ -80,9 +100,21 @@ export default function CalendarView({ transactions, notices, events, onClose, c
     const [isSaving, setIsSaving] = useState(false);
 
     const handleAddEvent = async () => {
+        if (!isAdmin) {
+            alert('관리자(김봉정)만 일정을 등록할 수 있습니다.');
+            return;
+        }
         if (!selectedDay) return;
         if (!newEventTitle.trim()) {
             alert('이벤트 내용을 입력해주세요.');
+            return;
+        }
+
+        const verifiedPassword = await getVerifiedAdminPassword({
+            forcePrompt: true,
+            promptMessage: '일정을 등록하려면 관리자 비밀번호를 입력해주세요.'
+        });
+        if (!verifiedPassword) {
             return;
         }
 
@@ -91,7 +123,10 @@ export default function CalendarView({ transactions, notices, events, onClose, c
             const dateStr = `${year}.${String(month + 1).padStart(2, '0')}.${String(selectedDay).padStart(2, '0')}`;
             const res = await fetch('/api/events', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: verifiedPassword
+                },
                 body: JSON.stringify({
                     date: dateStr,
                     title: newEventTitle,
@@ -176,7 +211,7 @@ export default function CalendarView({ transactions, notices, events, onClose, c
                 </div>
 
                 {/* Event Addition Form */}
-                {selectedDay && (
+                {selectedDay && isAdmin && (
                     <div className="bg-white rounded-3xl p-5 shadow-sm border border-gray-100 animate-fade-in">
                         <label className="text-xs font-bold text-gray-400 mb-3 block">{month + 1}월 {selectedDay}일 일정 추가</label>
                         <div className="flex gap-2">
@@ -196,6 +231,13 @@ export default function CalendarView({ transactions, notices, events, onClose, c
                                 <span className="material-icons-round">add</span>
                             </button>
                         </div>
+                    </div>
+                )}
+
+                {selectedDay && !isAdmin && (
+                    <div className="bg-white rounded-3xl p-5 shadow-sm border border-gray-100 animate-fade-in">
+                        <p className="text-sm font-bold text-gray-700">일정 등록은 관리자 김봉정만 할 수 있습니다.</p>
+                        <p className="mt-2 text-xs text-gray-400">회원은 일정과 공지, 장부 기록을 조회만 할 수 있습니다.</p>
                     </div>
                 )}
 
@@ -260,7 +302,7 @@ export default function CalendarView({ transactions, notices, events, onClose, c
                                 return (
                                     <div key={tx.id} className="bg-white rounded-3xl p-5 border border-gray-100 flex justify-between items-center shadow-sm">
                                         <div className="flex flex-col gap-1 min-w-0 mr-4">
-                                            <span className="text-sm font-black text-gray-800 truncate">{tx.content}</span>
+                                            <span className="text-sm font-black text-gray-800 leading-tight whitespace-normal break-all">{tx.content}</span>
                                             <div className="flex items-center gap-1.5">
                                                 <span className={`text-[9px] font-black px-2 py-0.5 rounded-md ${isDeposit ? 'bg-blue-50 text-blue-600' : 'bg-red-50 text-red-600'}`}>
                                                     {isDeposit ? '입금' : '지출'}

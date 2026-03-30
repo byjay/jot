@@ -13,6 +13,87 @@ const STORAGE_KEYS = {
   EVENTS: 'jot_events'
 };
 
+const LEDGER_MEMBER_NAMES = [
+  '\uAE40\uBD09\uCCA0',
+  '\uAE40\uBD09\uC815',
+  '\uBC30\uC815\uAE30',
+  '\uC774\uD61C\uACBD',
+  '\uD669\uC0C1\uD638',
+  '\uACFD\uC0C1\uD0DC',
+  '\uC774\uD55C\uC6B1'
+];
+
+const REGULAR_MEETING_LABEL = '!\uC815\uADDC\uBAA8\uC784';
+const CONDOLENCE_LABEL = '!\uACBD\uC870\uC0AC';
+const REGULAR_FEE_MEMO = '\uC815\uADDC\uC9C0\uC785';
+
+const normalizeText = (value?: string | null) =>
+  String(value ?? '').replace(/\s+/g, '').trim();
+
+const detectMemberName = (value?: string | null) => {
+  const normalizedValue = normalizeText(value);
+  if (!normalizedValue) {
+    return null;
+  }
+
+  return LEDGER_MEMBER_NAMES.find((name) => {
+    const normalizedName = normalizeText(name);
+    return normalizedValue === normalizedName || normalizedValue.includes(normalizedName);
+  }) ?? null;
+};
+
+const normalizeLedgerContent = (transaction: Transaction) => {
+  const content = String(transaction.content ?? '').trim();
+  const rawContent = String(transaction.rawContent ?? '').trim();
+  const memo = String(transaction.memo ?? '').trim();
+  const joined = `${content} ${rawContent} ${memo}`;
+
+  const memberName = detectMemberName(rawContent) || detectMemberName(content);
+  if (memberName) {
+    return memberName;
+  }
+
+  if (joined.includes('\uACBD\uC870') || joined.includes('\uBD80\uCE5C\uC0C1') || joined.includes('\uBAA8\uCE5C\uC0C1') || joined.includes('\uAC1C\uC5C5') || joined.includes('\uC9D1\uB4E4\uC774')) {
+    return CONDOLENCE_LABEL;
+  }
+
+  if (joined.includes('\uC815\uADDC') || joined.includes('\uBAA8\uC784') || joined.includes('\uC219\uC18C\uBE44') || joined.includes('\uD39C\uC158\uBE44') || joined.includes('\uC2DD\uBE44')) {
+    return REGULAR_MEETING_LABEL;
+  }
+
+  if (content.includes('\uFFFD') && rawContent) {
+    return rawContent;
+  }
+
+  return content;
+};
+
+const normalizeLedgerTransactions = (transactions: Transaction[]) =>
+  transactions.map((transaction) => {
+    const normalizedContent = normalizeLedgerContent(transaction);
+    const rawContent = String(transaction.rawContent ?? '').trim();
+    const currentMemo = String(transaction.memo ?? '').trim();
+    const memberName = detectMemberName(rawContent) || detectMemberName(normalizedContent);
+    const shouldMarkRegularFee = Boolean(
+      memberName &&
+      transaction.deposit > 0 &&
+      (
+        rawContent.includes('\uACC4\uBE44') ||
+        rawContent.includes('\uD68C\uBE44') ||
+        rawContent.includes('\uB0A9\uBD80') ||
+        rawContent.includes('\uC785\uAE08') ||
+        rawContent.includes('\uC1A1\uAE08') ||
+        (!currentMemo && [10000, 20000, 30000].includes(Number(transaction.deposit || 0)))
+      )
+    );
+
+    return {
+      ...transaction,
+      content: normalizedContent,
+      memo: shouldMarkRegularFee ? REGULAR_FEE_MEMO : transaction.memo
+    };
+  });
+
 const sortTransactionsDesc = (left: Transaction, right: Transaction) => {
   if (left.date === right.date) {
     return right.id - left.id;
@@ -52,7 +133,7 @@ const mergeLedgerTransactions = (...groups: Transaction[][]): Transaction[] => {
     }
   }
 
-  return Array.from(merged.values()).sort(sortTransactionsDesc);
+  return normalizeLedgerTransactions(Array.from(merged.values())).sort(sortTransactionsDesc);
 };
 
 // === LEDGER ===
@@ -131,17 +212,193 @@ export const saveNotices = async (notices: Notice[]) => {
 };
 
 // === RECEIPTS ===
-export const getReceipts = (): Receipt[] => {
+const normalizeReceiptRecord = (receipt: Receipt): Receipt => ({
+  id: Number(receipt.id || Date.now()),
+  name: String(receipt.name || '').trim(),
+  user: String(receipt.user || '').trim(),
+  date: String(receipt.date || '').trim(),
+  dataUrl: String(receipt.dataUrl || '').trim(),
+  amount: Number(receipt.amount || 0),
+  items: String(receipt.items || '').trim(),
+  purchaseDate: String(receipt.purchaseDate || '').trim(),
+  category: String(receipt.category || '기타').trim() || '기타',
+  analyzed: Boolean(receipt.analyzed),
+  merchant: String(receipt.merchant || '').trim(),
+});
+
+const getReceiptIdentity = (receipt: Receipt) => {
+  const normalized = normalizeReceiptRecord(receipt);
+  if (normalized.dataUrl) {
+    return `${normalized.user}::${normalized.dataUrl}`;
+  }
+
+  return `${normalized.user}::${normalized.name}::${normalized.purchaseDate || normalized.date}`;
+};
+
+const preferReceiptRecord = (current: Receipt, incoming: Receipt) => {
+  if (!current.dataUrl && incoming.dataUrl) {
+    return incoming;
+  }
+
+  if (!current.analyzed && incoming.analyzed) {
+    return incoming;
+  }
+
+  if (!current.amount && incoming.amount) {
+    return incoming;
+  }
+
+  if (String(current.items || '').length < String(incoming.items || '').length) {
+    return incoming;
+  }
+
+  return incoming.id >= current.id ? incoming : current;
+};
+
+const dedupeReceipts = (receipts: Receipt[]) => {
+  const deduped = new Map<string, Receipt>();
+
+  for (const receipt of receipts.map(normalizeReceiptRecord)) {
+    const key = getReceiptIdentity(receipt);
+    const existing = deduped.get(key);
+    if (!existing) {
+      deduped.set(key, receipt);
+      continue;
+    }
+
+    deduped.set(key, preferReceiptRecord(existing, receipt));
+  }
+
+  return Array.from(deduped.values()).sort((left, right) => right.id - left.id);
+};
+
+const mergeReceipts = (...groups: Receipt[][]) => dedupeReceipts(groups.flat());
+
+const fetchReceiptsFromServer = async (): Promise<Receipt[]> => {
+  const res = await fetch('/api/receipts');
+  if (!res.ok) {
+    throw new Error('Failed to fetch receipts');
+  }
+
+  const payload = await res.json() as Receipt[] | { data?: Receipt[] };
+  return dedupeReceipts(Array.isArray(payload) ? payload : (payload.data || []));
+};
+
+const readLocalReceipts = (): Receipt[] => {
   try {
     const data = localStorage.getItem(STORAGE_KEYS.RECEIPTS);
-    return data ? JSON.parse(data) : [];
+    return data ? dedupeReceipts(JSON.parse(data) as Receipt[]) : [];
   } catch {
     return [];
   }
 };
 
+export const getReceipts = async (): Promise<Receipt[]> => {
+  const localReceipts = readLocalReceipts();
+
+  try {
+    const remoteReceipts = await fetchReceiptsFromServer();
+    const receipts = mergeReceipts(remoteReceipts, localReceipts);
+    localStorage.setItem(STORAGE_KEYS.RECEIPTS, JSON.stringify(receipts));
+    return receipts;
+  } catch (error) {
+    console.error('Receipt fetch error:', error);
+    return localReceipts;
+  }
+};
+
+export const saveReceipt = async (receipt: Receipt): Promise<Receipt[]> => {
+  const normalizedReceipt = normalizeReceiptRecord(receipt);
+  const optimisticReceipts = mergeReceipts(readLocalReceipts(), [normalizedReceipt]);
+  localStorage.setItem(STORAGE_KEYS.RECEIPTS, JSON.stringify(optimisticReceipts));
+
+  try {
+    const res = await fetch('/api/receipts', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(normalizedReceipt),
+    });
+
+    if (!res.ok) {
+      throw new Error('Failed to save receipt');
+    }
+
+    const syncedReceipts = mergeReceipts(await getReceipts(), optimisticReceipts);
+    localStorage.setItem(STORAGE_KEYS.RECEIPTS, JSON.stringify(syncedReceipts));
+    return syncedReceipts;
+  } catch (error) {
+    console.error('Receipt save error:', error);
+    throw error;
+  }
+};
+
+export const updateReceipt = async (receipt: Receipt, adminPassword: string): Promise<Receipt[]> => {
+  const normalizedReceipt = normalizeReceiptRecord(receipt);
+  const localReceipts = readLocalReceipts().filter((entry) => entry.id !== normalizedReceipt.id);
+  const optimisticReceipts = mergeReceipts(localReceipts, [normalizedReceipt]);
+  localStorage.setItem(STORAGE_KEYS.RECEIPTS, JSON.stringify(optimisticReceipts));
+
+  try {
+    const res = await fetch('/api/receipts', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: adminPassword || '',
+      },
+      body: JSON.stringify(normalizedReceipt),
+    });
+
+    if (!res.ok) {
+      throw new Error('Failed to update receipt');
+    }
+
+    const syncedReceipts = mergeReceipts(await getReceipts(), optimisticReceipts);
+    localStorage.setItem(STORAGE_KEYS.RECEIPTS, JSON.stringify(syncedReceipts));
+    return syncedReceipts;
+  } catch (error) {
+    console.error('Receipt update error:', error);
+    throw error;
+  }
+};
+
 export const saveReceipts = async (receipts: Receipt[]) => {
-  localStorage.setItem(STORAGE_KEYS.RECEIPTS, JSON.stringify(receipts));
+  const pendingReceipts = mergeReceipts(readLocalReceipts(), receipts);
+  localStorage.setItem(STORAGE_KEYS.RECEIPTS, JSON.stringify(pendingReceipts));
+
+  try {
+    const serverReceipts = await fetchReceiptsFromServer().catch(() => []);
+    const knownKeys = new Set(serverReceipts.map(getReceiptIdentity));
+
+    for (const receipt of pendingReceipts) {
+      const key = getReceiptIdentity(receipt);
+      if (knownKeys.has(key)) {
+        continue;
+      }
+
+      const res = await fetch('/api/receipts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(normalizeReceiptRecord(receipt)),
+      });
+
+      if (!res.ok) {
+        throw new Error('Failed to save receipt');
+      }
+
+      knownKeys.add(key);
+    }
+
+    const syncedReceipts = mergeReceipts(await getReceipts(), pendingReceipts);
+    localStorage.setItem(STORAGE_KEYS.RECEIPTS, JSON.stringify(syncedReceipts));
+    return syncedReceipts;
+  } catch (error) {
+    console.error('Receipt save error:', error);
+    throw error;
+  }
 };
 
 // Mock Upload for LocalStorage (Stores as Base64)

@@ -1,67 +1,174 @@
-/**
- * AI Chatbot for payment inquiries and admin actions.
- * Keeps the prompt plain and explicit to avoid garbled output.
- */
+import type { ReceiptAnalysis } from '../types';
+
+declare global {
+  interface Window {
+    Tesseract?: {
+      recognize: (
+        image: string,
+        languages?: string,
+        options?: { logger?: (message: any) => void }
+      ) => Promise<{ data?: { text?: string } }>;
+    };
+  }
+}
 
 const KST_OFFSET = 9 * 60 * 60 * 1000;
+const TESSERACT_SCRIPT_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+const RECEIPT_JSON_PATTERN = /\{[\s\S]*\}/;
 
-const BASIC_LEDGER_FEEDBACK_RULES = `
-[장부 해석 기본 규칙]
-- 항상 한국어로만 답한다. 일본어, 깨진 문자, 혼합 언어를 쓰지 않는다.
-- 10,000원 입금은 우선 월 납부 성격의 정규지입 후보로 해석하되, 다른 근거가 있으면 그 근거를 우선한다.
-- 월 회비와 같은 금액 또는 그 배수의 입금은 정규지입 또는 선납으로 먼저 설명한다.
-- 정규지출, 정규모임, 숙소비, 식비처럼 보이는 지출은 추측으로 확정하지 말고 "관리자에게 지출 내역 확인을 요청해주세요"라고 안내한다.
-- 사용자가 엑셀 거래내역처럼 여러 줄 장부를 붙여넣으면 단건 JSON이 아니라 {"isLedgerBatch": true, "transactions": [...]} 형태로 한 번에 정리한다.
-- 장부 해석은 사실 위주로 짧고 분명하게 한다.
+let tesseractLoader: Promise<typeof window.Tesseract> | null = null;
+
+const LEDGER_FEEDBACK_RULES = `
+[장부 해석 규칙]
+- 모든 응답은 자연스러운 한국어로만 작성한다.
+- 깨진 문자, 일본어, 의미 없는 기호를 섞지 않는다.
+- 10,000원 입금은 근거가 부족하면 회비 성격으로 설명하고 단정하지 않는다.
+- 정규모임, 숙소비, 식비 같은 지출은 추정으로 확정하지 말고 관리자 확인이 필요하면 그렇게 안내한다.
+- 실제 반영 요청일 때만 JSON 코드블록으로 정리한다.
+- 미래 날짜 거래는 생성하지 않는다.
 `;
 
 const buildSystemPrompt = (kstString: string, userName: string, context: string) => `
 [역할]
-너는 사이좋게 모임의 AI 비서 "봉구"다.
-현재 한국 시간(KST)은 ${kstString}이다.
-모든 답변은 자연스러운 한국어로만 작성한다.
-일본어, 깨진 문자, 의미 없는 기호를 절대 출력하지 않는다.
+너는 사이좋계 모임의 AI 비서 "봉구"다.
+현재 한국 시각은 ${kstString} 이다.
 
-[현재 사용자]
-- 접속자 이름: ${userName}
-- 관리자 여부: ${userName === '김봉정' ? '예 (김봉정)' : '아니오'}
+[말투]
+- 과장 없이 간결하고 분명하게 말한다.
+- 모든 응답은 한국어만 사용한다.
 
-[권한 규칙]
-1. 조회는 모든 회원이 가능하다.
-2. 공지, 일정, 투표, 장부 등록/수정/삭제는 관리자 김봉정만 가능하다.
-3. 관리자가 아닌 사용자가 수정 요청을 하면 거절하고 관리자 확인을 안내한다.
+[사용자]
+- 현재 사용자 이름: ${userName}
+- 관리자 여부: ${userName === '김봉정' ? '예' : '아니오'}
 
-[장부 업데이트 규칙]
-1. 실제 반영 요청으로 해석되는 경우에만 JSON 블록을 만든다.
-2. 거래 등록 JSON 형식:
-   {"isTransaction": true, "date": "YYYY-MM-DD", "content": "회원명 또는 항목", "amount": 숫자, "type": "deposit" 또는 "withdrawal", "memo": "선택"}
-3. 여러 건이면 다음 형식을 쓴다:
-   {"isLedgerBatch": true, "transactions": [...]}
-4. date는 반드시 YYYY-MM-DD 형식이다.
-5. amount는 숫자만 넣는다.
-6. content는 정확한 회원명 또는 장부 항목을 쓴다.
-7. 미래 날짜 거래는 만들지 않는다.
+[권한]
+1. 조회와 설명은 모든 회원이 가능하다.
+2. 공지, 일정, 투표, 장부 반영 같은 쓰기 작업은 관리자 김봉정만 가능하다.
+3. 관리자가 아닌 사용자가 쓰기 작업을 요청하면 거절하고 관리자 확인을 안내한다.
 
-[응답 스타일]
-- 짧고 명확하게 말한다.
-- 필요한 경우에만 표를 쓴다.
-- 회원 간 비교나 신용 판단 표현은 하지 않는다.
+[장부 JSON 규칙]
+- 실제 반영 요청일 때만 JSON 코드블록을 만든다.
+- 단일 거래:
+  {"isTransaction": true, "date": "YYYY-MM-DD", "content": "항목", "amount": 30000, "type": "deposit", "memo": "선택"}
+- 여러 거래:
+  {"isLedgerBatch": true, "transactions": [...]}
+- date 는 YYYY-MM-DD 형식만 사용한다.
+- amount 는 숫자만 사용한다.
 
-[미리보기 태그]
-- 주소나 장소를 안내할 때는 가능하면 [[ADDRESS_PREVIEW|장소명|주소]] 태그를 한 줄에 함께 넣는다.
-- 링크를 안내할 때는 [[LINK_PREVIEW|제목|https://...]] 태그를 쓸 수 있다.
+[응답 규칙]
+- 다른 회원의 민감한 개인정보를 먼저 꺼내지 않는다.
+- 주소가 있으면 [[ADDRESS_PREVIEW|제목|주소]] 형식을 쓴다.
+- 링크가 있으면 [[LINK_PREVIEW|제목|https://...]] 형식을 쓴다.
+- 날씨 요청이면 [[WEATHER_SEARCH|지역명]] 형식을 쓴다.
 
-[날씨 규칙]
-- 특정 지역 날씨를 물으면 [[WEATHER_SEARCH|지역명]] 형식을 함께 포함한다.
+${LEDGER_FEEDBACK_RULES}
 
-${BASIC_LEDGER_FEEDBACK_RULES}
-
-[현재 장부 컨텍스트]
+[현재 장부/대화 컨텍스트]
 ${context}
 `;
 
+const normalizeReceiptAnalysis = (value: any, ocrText?: string): ReceiptAnalysis | null => {
+  if (!value || typeof value !== 'object') {
+    return null;
+  }
+
+  const amount = Number(value.amount ?? 0);
+  const items = String(value.items ?? '').trim();
+  const purchaseDate = String(value.purchaseDate ?? '').trim();
+  const category = String(value.category ?? '').trim();
+  const merchant = String(value.merchant ?? '').trim();
+
+  if (!amount && !items && !purchaseDate && !category && !merchant && !ocrText) {
+    return null;
+  }
+
+  return {
+    amount: Number.isFinite(amount) ? amount : 0,
+    items: items || '상세 항목 확인 필요',
+    purchaseDate: purchaseDate || '',
+    category: category || '기타',
+    merchant: merchant || undefined,
+    ocrText: ocrText?.trim() || undefined,
+  };
+};
+
+const extractLargestAmount = (ocrText: string) => {
+  const numericMatches = Array.from(ocrText.matchAll(/\d[\d,]{2,}/g))
+    .map((match) => Number(String(match[0]).replace(/,/g, '')))
+    .filter((value) => Number.isFinite(value));
+
+  if (numericMatches.length === 0) {
+    return 0;
+  }
+
+  return Math.max(...numericMatches);
+};
+
+const inferPurchaseDate = (ocrText: string) => {
+  const match = ocrText.match(/(20\d{2})[.\-/](\d{1,2})[.\-/](\d{1,2})/);
+  if (!match) {
+    return '';
+  }
+
+  return `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`;
+};
+
+const buildReceiptFallback = (ocrText: string): ReceiptAnalysis | null => {
+  const trimmed = ocrText.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  return {
+    amount: extractLargestAmount(trimmed),
+    items: 'OCR 결과를 바탕으로 상세 항목은 수동 확인이 필요합니다.',
+    purchaseDate: inferPurchaseDate(trimmed),
+    category: '영수증',
+    ocrText: trimmed,
+  };
+};
+
+const loadTesseract = async () => {
+  if (window.Tesseract) {
+    return window.Tesseract;
+  }
+
+  if (!tesseractLoader) {
+    tesseractLoader = new Promise((resolve, reject) => {
+      const existing = document.querySelector(`script[src="${TESSERACT_SCRIPT_SRC}"]`) as HTMLScriptElement | null;
+      if (existing) {
+        existing.addEventListener('load', () => resolve(window.Tesseract), { once: true });
+        existing.addEventListener('error', () => reject(new Error('Failed to load Tesseract.js')), { once: true });
+        return;
+      }
+
+      const script = document.createElement('script');
+      script.src = TESSERACT_SCRIPT_SRC;
+      script.async = true;
+      script.onload = () => resolve(window.Tesseract);
+      script.onerror = () => reject(new Error('Failed to load Tesseract.js'));
+      document.head.appendChild(script);
+    });
+  }
+
+  return tesseractLoader;
+};
+
+const extractReceiptText = async (dataUrl: string) => {
+  const Tesseract = await loadTesseract();
+  if (!Tesseract) {
+    throw new Error('Tesseract is not available');
+  }
+
+  const result = await Tesseract.recognize(dataUrl, 'kor+eng', {
+    logger: () => undefined,
+  });
+
+  return String(result?.data?.text || '').trim();
+};
+
 export async function* streamChatResponse(
-  history: any[],
+  history: Array<{ role: string; content: string }>,
   text: string,
   provider: 'groq' | 'perplexity' = 'groq',
   context = '',
@@ -79,13 +186,13 @@ export async function* streamChatResponse(
       provider,
       userName,
       systemPrompt: buildSystemPrompt(kstString, userName, context),
-      stream: true
-    })
+      stream: true,
+    }),
   });
 
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
-    throw new Error(errData.error || 'AI 연결 실패');
+    throw new Error(errData.error || 'AI 연결에 실패했습니다.');
   }
 
   const reader = response.body?.getReader();
@@ -97,30 +204,56 @@ export async function* streamChatResponse(
 
   while (true) {
     const { done, value } = await reader.read();
-    if (done) break;
+    if (done) {
+      break;
+    }
     yield decoder.decode(value);
   }
 }
 
-export async function analyzeReceiptWithAI(dataUrl: string): Promise<any | null> {
+export async function analyzeReceiptWithAI(dataUrl: string): Promise<ReceiptAnalysis | null> {
   try {
+    const ocrText = await extractReceiptText(dataUrl);
+    if (!ocrText) {
+      return null;
+    }
+
     const response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        prompt: `영수증 이미지를 분석해서 JSON 형식으로만 답해줘. 형식은 {"amount": number, "items": string, "purchaseDate": string, "category": string} 이다. 이미지 URL: ${dataUrl.substring(0, 100)}...`,
-        provider: 'perplexity',
-        systemPrompt: 'Respond with JSON only. Extract amount, items, purchaseDate, and category as accurately as possible.',
-        stream: false
-      })
+        provider: 'groq',
+        stream: false,
+        prompt: [
+          '다음은 영수증 OCR 텍스트입니다. JSON 한 개만 반환하세요.',
+          '{"amount": number, "items": "string", "purchaseDate": "YYYY-MM-DD", "category": "string", "merchant": "string"}',
+          '- amount 는 영수증 총액',
+          '- items 는 실제 먹은 메뉴나 구매 품목을 한글로 짧게 요약',
+          '- purchaseDate 는 확인 가능한 날짜만 YYYY-MM-DD 형식으로 적기',
+          '- category 는 식비, 장보기, 모임비 같은 한글 분류',
+          '- merchant 는 상호명',
+          '- 보이지 않는 내용은 추정하지 말고 비워두기',
+          '',
+          '[OCR TEXT]',
+          ocrText,
+        ].join('\n'),
+        systemPrompt: '너는 영수증 OCR 정리 담당자다. 한국어 JSON 하나만 반환한다.',
+      }),
     });
 
-    if (!response.ok) return null;
+    if (!response.ok) {
+      return buildReceiptFallback(ocrText);
+    }
 
     const data = await response.json();
     const text = data.choices?.[0]?.message?.content || '';
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    return jsonMatch ? JSON.parse(jsonMatch[0]) : null;
+    const jsonMatch = text.match(RECEIPT_JSON_PATTERN);
+    if (!jsonMatch) {
+      return buildReceiptFallback(ocrText);
+    }
+
+    const parsed = JSON.parse(jsonMatch[0]);
+    return normalizeReceiptAnalysis(parsed, ocrText) || buildReceiptFallback(ocrText);
   } catch (error) {
     console.error('Receipt analysis failed:', error);
     return null;

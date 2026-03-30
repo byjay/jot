@@ -61,6 +61,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return errorResponse('Missing Kakao token', 400);
     }
 
+    if (!token?.name_verified || !token?.account_name) {
+      return errorResponse('카카오 실명 확인이 완료된 회원만 저장할 수 있습니다.', 400);
+    }
+
     await ensureKakaoTokenTable(env);
 
     const existingMember = await env.DB.prepare(

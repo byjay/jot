@@ -4,8 +4,9 @@ export const LOGIN_MEMBER_NAMES = [
   '\uBC30\uC815\uAE30',
   '\uC774\uD61C\uACBD',
   '\uD669\uC0C1\uD638',
-  '\uACF5\uC0C1\uD0DC',
+  '\uACFD\uC0C1\uD0DC',
   '\uC774\uD55C\uC6B1',
+  '\uAE30\uD0C0(\uBD80\uC778)',
 ] as const;
 
 export type LoginMemberName = (typeof LOGIN_MEMBER_NAMES)[number];
@@ -27,3 +28,9 @@ export const isLoginMemberName = (value?: string | null): value is LoginMemberNa
 
 export const isAdminMemberName = (value?: string | null) =>
   resolveLoginMemberName(value) === '\uAE40\uBD09\uC815';
+
+export const isAdditionalNoticeWriterName = (value?: string | null) =>
+  resolveLoginMemberName(value) === '\uC774\uD55C\uC6B1';
+
+export const canWriteNotices = (value?: string | null) =>
+  isAdminMemberName(value) || isAdditionalNoticeWriterName(value);

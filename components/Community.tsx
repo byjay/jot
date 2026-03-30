@@ -1,26 +1,36 @@
 ﻿import React, { useState, useEffect, useRef } from 'react';
-import { getReceipts, saveReceipts } from '../services/storage';
+import { getReceipts, saveReceipt, updateReceipt } from '../services/storage';
 import { Notice, Receipt, Vote, VoteOption } from '../types';
 import { analyzeReceiptWithAI } from '../services/aiService';
-import { resolveLoginMemberName } from '../services/memberAccess';
+import { canWriteNotices, isAdditionalNoticeWriterName } from '../services/memberAccess';
 import VoteComponent from './VoteComponent';
+import { useMemo } from 'react';
 
 interface CommunityProps {
   notices: Notice[];
+  currentUser: string;
+  isAdmin: boolean;
+  getVerifiedAdminPassword: (options?: { forcePrompt?: boolean; promptMessage?: string }) => Promise<string | null>;
   onRefreshNotices: () => void;
   onDeleteAllNotices?: () => void;
+  onQueueClaimFromReceipt?: (receipt: Receipt) => void;
 }
 
-export default function Community({ notices, onRefreshNotices, onDeleteAllNotices }: CommunityProps) {
-  const [activeTab, setActiveTab] = useState<'notice' | 'receipt'>('notice');
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [currentUser, setCurrentUser] = useState('익명');
+interface EditableReceipt extends Receipt {
+  amountInput: string;
+}
 
-  useEffect(() => {
-    const savedUser = resolveLoginMemberName(sessionStorage.getItem('memberName'));
-    setCurrentUser(savedUser || '익명');
-    setIsAdmin(savedUser === '김봉정');
-  }, []);
+export default function Community({
+  notices,
+  currentUser,
+  isAdmin,
+  getVerifiedAdminPassword,
+  onRefreshNotices,
+  onDeleteAllNotices,
+  onQueueClaimFromReceipt
+}: CommunityProps) {
+  const [activeTab, setActiveTab] = useState<'notice' | 'receipt'>('notice');
+  const canWriteNotice = canWriteNotices(currentUser);
 
   // Notice State
   const [newNotice, setNewNotice] = useState('');
@@ -28,6 +38,9 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
   const [meetingDate, setMeetingDate] = useState('');
   const [meetingTime, setMeetingTime] = useState('');
   const [meetingLocation, setMeetingLocation] = useState('');
+  const [editingNoticeId, setEditingNoticeId] = useState<number | null>(null);
+  const [editingNoticeUser, setEditingNoticeUser] = useState('');
+  const [editingNoticeDate, setEditingNoticeDate] = useState('');
 
   // Vote State
   const [showVote, setShowVote] = useState(false);
@@ -63,33 +76,128 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
 
   // Receipt State
   const [receipts, setReceipts] = useState<Receipt[]>([]);
-  const [receiptView, setReceiptView] = useState<'grid' | 'list'>('grid');
+  const [receiptView, setReceiptView] = useState<'grid' | 'list'>('list');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // Image Modal
-  const [previewImage, setPreviewImage] = useState<string | null>(null);
 
   // Receipt Detail Modal
   const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null);
   const [detailViewMode, setDetailViewMode] = useState<'image' | 'items'>('image');
+  const [editingReceipt, setEditingReceipt] = useState<EditableReceipt | null>(null);
+  const [isEditingReceipt, setIsEditingReceipt] = useState(false);
+
+  const refreshReceipts = async (applyToState: boolean = true) => {
+    const loadedReceipts = await getReceipts();
+    if (applyToState) {
+      setReceipts(loadedReceipts);
+    }
+    return loadedReceipts;
+  };
 
   // Load Receipts
   useEffect(() => {
-    const loadedReceipts = getReceipts();
-    setReceipts(loadedReceipts);
+    let cancelled = false;
+
+    void (async () => {
+      const loadedReceipts = await refreshReceipts(false);
+      if (!cancelled) {
+        setReceipts(loadedReceipts);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'receipt') {
+      return;
+    }
+
+    let cancelled = false;
+
+    void (async () => {
+      const loadedReceipts = await refreshReceipts(false);
+      if (!cancelled) {
+        setReceipts(loadedReceipts);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (!selectedReceipt) {
+      setEditingReceipt(null);
+      setIsEditingReceipt(false);
+      return;
+    }
+
+    setEditingReceipt({
+      ...selectedReceipt,
+      amountInput: String(selectedReceipt.amount || 0),
+    });
+    setIsEditingReceipt(false);
+  }, [selectedReceipt]);
+
+  const resetNoticeComposer = () => {
+    setEditingNoticeId(null);
+    setEditingNoticeUser('');
+    setEditingNoticeDate('');
+    setNewNotice('');
+    setMeetingDate('');
+    setMeetingTime('');
+    setMeetingLocation('');
+    setNoticeType('general');
+  };
+
+  const startEditNotice = (notice: Notice) => {
+    setEditingNoticeId(notice.id);
+    setEditingNoticeUser(notice.user);
+    setEditingNoticeDate(notice.date);
+    setNewNotice(notice.content);
+    setNoticeType(notice.type || 'general');
+    setMeetingDate(notice.meetingDate || '');
+    setMeetingTime(notice.meetingTime || '');
+    setMeetingLocation(notice.meetingLocation || '');
+    setActiveTab('notice');
+  };
 
   const handlePostNotice = async () => {
     if (!newNotice.trim()) return;
+    if (!canWriteNotice) {
+      alert('공지 등록은 김봉정 관리자와 이한욱만 할 수 있습니다.');
+      return;
+    }
 
-    // Optimistic UI Update
-    const tempId = Date.now();
-    const notice: Notice = {
-      id: tempId,
-      user: currentUser,
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json'
+    };
+
+    if (isAdmin) {
+      const verifiedPassword = await getVerifiedAdminPassword({
+        forcePrompt: true,
+        promptMessage: editingNoticeId
+          ? '공지사항을 수정하려면 관리자 비밀번호를 입력해주세요.'
+          : '공지사항을 등록하려면 관리자 비밀번호를 입력해주세요.'
+      });
+      if (!verifiedPassword) {
+        return;
+      }
+
+      headers.Authorization = verifiedPassword;
+    } else if (isAdditionalNoticeWriterName(currentUser)) {
+      headers['X-Notice-Writer'] = currentUser;
+    }
+
+    const notice = {
+      id: editingNoticeId,
+      user: editingNoticeUser || currentUser,
       content: newNotice,
-      date: new Date().toLocaleDateString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit' }),
+      date: editingNoticeDate || new Date().toLocaleDateString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit' }),
       timestamp: Date.now(),
       type: noticeType,
       meetingDate: noticeType === 'meeting' ? meetingDate : undefined,
@@ -97,16 +205,10 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
       meetingLocation: noticeType === 'meeting' ? meetingLocation : undefined,
     };
 
-    setNewNotice('');
-    setMeetingDate('');
-    setMeetingTime('');
-    setMeetingLocation('');
-    setNoticeType('general');
-
     try {
-      const res = await fetch('/api/notices', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch(editingNoticeId ? `/api/notices?id=${editingNoticeId}` : '/api/notices', {
+        method: editingNoticeId ? 'PUT' : 'POST',
+        headers,
         body: JSON.stringify(notice)
       });
 
@@ -115,6 +217,7 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
         throw new Error(errData.error || "Server Error");
       }
 
+      resetNoticeComposer();
       onRefreshNotices(); // Refresh Parent
     } catch (err: any) {
       alert(`전송 실패: ${err.message}`);
@@ -125,10 +228,38 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
   const handleDeleteNotice = async (id: number) => {
     if (window.confirm('공지사항을 삭제하시겠습니까?')) {
       try {
-        await fetch(`/api/notices?id=${id}`, { method: 'DELETE' });
+        const headers: Record<string, string> = {};
+
+        if (isAdmin) {
+          const verifiedPassword = await getVerifiedAdminPassword({
+            forcePrompt: true,
+            promptMessage: '공지사항을 삭제하려면 관리자 비밀번호를 입력해주세요.'
+          });
+          if (!verifiedPassword) {
+            return;
+          }
+
+          headers.Authorization = verifiedPassword;
+        } else if (isAdditionalNoticeWriterName(currentUser)) {
+          headers['X-Notice-Writer'] = currentUser;
+        } else {
+          alert('공지 삭제 권한이 없습니다.');
+          return;
+        }
+
+        const res = await fetch(`/api/notices?id=${id}`, {
+          method: 'DELETE',
+          headers
+        });
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({})) as any;
+          throw new Error(errData.error || '삭제 실패');
+        }
+
         onRefreshNotices();
-      } catch (err) {
-        alert("삭제 실패");
+      } catch (err: any) {
+        alert(err.message || "삭제 실패");
         onRefreshNotices();
       }
     }
@@ -162,12 +293,12 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
           items: analysis?.items || '항목 점검 필요',
           purchaseDate: analysis?.purchaseDate || new Date().toLocaleDateString('ko-KR'),
           category: analysis?.category || '기타',
-          analyzed: !!analysis
+          analyzed: !!analysis,
+          merchant: analysis?.merchant || ''
         };
 
-        const updated = [newReceipt, ...receipts];
-        setReceipts(updated);
-        await saveReceipts(updated);
+        const syncedReceipts = await saveReceipt(newReceipt);
+        setReceipts(syncedReceipts);
 
         if (analysis) {
           alert(`분석 완료!\n${analysis.purchaseDate} / ₩${analysis.amount.toLocaleString()}\n항목: ${analysis.items}`);
@@ -179,12 +310,129 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
         alert('업로드 중 오류가 발생했습니다.');
       } finally {
         setIsAnalyzing(false);
+        if (fileInputRef.current) {
+          fileInputRef.current.value = '';
+        }
       }
     };
     reader.readAsDataURL(file);
   };
 
   const formatMoney = (amount?: number) => amount ? new Intl.NumberFormat('ko-KR').format(amount) : '0';
+  const getReceiptTitle = (receipt: Receipt) => {
+    const merchant = receipt.merchant?.trim();
+    if (merchant) {
+      return merchant;
+    }
+
+    const name = receipt.name?.trim();
+    if (name && !/\.(jpg|jpeg|png|webp|gif)$/i.test(name)) {
+      return name;
+    }
+
+    const firstLine = receipt.items?.split(/\r?\n/).find((line) => line.trim())?.trim();
+    return firstLine || name || '영수증';
+  };
+  const getReceiptDate = (receipt: Receipt) => receipt.purchaseDate || receipt.date;
+
+  const groupedReceipts = useMemo(() => (
+    Object.entries(
+      receipts.reduce((groups, receipt) => {
+        const date = getReceiptDate(receipt);
+        if (!groups[date]) {
+          groups[date] = [];
+        }
+        groups[date].push(receipt);
+        return groups;
+      }, {} as Record<string, Receipt[]>)
+    )
+      .sort((left, right) => right[0].localeCompare(left[0]))
+      .map(([date, groupReceipts]) => [
+        date,
+        [...groupReceipts].sort((left, right) => right.id - left.id)
+      ] as const)
+  ), [receipts]);
+
+  const openReceiptDetail = (receipt: Receipt, mode: 'image' | 'items' = 'image') => {
+    setSelectedReceipt(receipt);
+    setDetailViewMode(mode);
+  };
+
+  const handleStartEditReceipt = () => {
+    if (!selectedReceipt) {
+      return;
+    }
+
+    setEditingReceipt({
+      ...selectedReceipt,
+      amountInput: String(selectedReceipt.amount || 0),
+    });
+    setIsEditingReceipt(true);
+    setDetailViewMode('items');
+  };
+
+  const handleCancelEditReceipt = () => {
+    if (!selectedReceipt) {
+      setEditingReceipt(null);
+      setIsEditingReceipt(false);
+      return;
+    }
+
+    setEditingReceipt({
+      ...selectedReceipt,
+      amountInput: String(selectedReceipt.amount || 0),
+    });
+    setIsEditingReceipt(false);
+  };
+
+  const handleSaveReceipt = async () => {
+    if (!selectedReceipt || !editingReceipt || !isAdmin) {
+      return;
+    }
+
+    const verifiedPassword = await getVerifiedAdminPassword({
+      forcePrompt: true,
+      promptMessage: '영수증 내용을 수정하려면 관리자 비밀번호를 입력해주세요.'
+    });
+    if (!verifiedPassword) {
+      return;
+    }
+
+    const nextAmount = Number(editingReceipt.amountInput.replace(/[^0-9]/g, ''));
+    if (!Number.isFinite(nextAmount) || nextAmount < 0) {
+      alert('금액을 정확하게 입력해주세요.');
+      return;
+    }
+
+    const updatedReceipt: Receipt = {
+      ...selectedReceipt,
+      ...editingReceipt,
+      amount: nextAmount,
+      merchant: String(editingReceipt.merchant || '').trim(),
+      items: String(editingReceipt.items || '').trim(),
+      purchaseDate: String(editingReceipt.purchaseDate || selectedReceipt.purchaseDate || selectedReceipt.date).trim(),
+      category: String(editingReceipt.category || '기타').trim() || '기타'
+    };
+
+    try {
+      const syncedReceipts = await updateReceipt(updatedReceipt, verifiedPassword);
+      setReceipts(syncedReceipts);
+
+      const refreshedReceipt = syncedReceipts.find((receipt) => receipt.id === updatedReceipt.id)
+        || syncedReceipts.find((receipt) => receipt.user === updatedReceipt.user && receipt.dataUrl === updatedReceipt.dataUrl)
+        || updatedReceipt;
+
+      setSelectedReceipt(refreshedReceipt);
+      setEditingReceipt({
+        ...refreshedReceipt,
+        amountInput: String(refreshedReceipt.amount || 0),
+      });
+      setIsEditingReceipt(false);
+      alert('영수증 내용을 수정했습니다.');
+    } catch (error: any) {
+      alert(error?.message || '영수증 수정 중 오류가 발생했습니다.');
+    }
+  };
 
   return (
     <div className="flex flex-col h-full max-w-7xl mx-auto p-3 sm:p-4 md:p-6 animate-fade-in relative">
@@ -235,7 +483,7 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
 
       <div className="flex-1 overflow-y-auto no-scrollbar p-5 pb-24 space-y-4">
 
-        {/* NOTICE TAB: All users can post */}
+        {/* NOTICE TAB: Notice posting is limited to allowed members */}
         {activeTab === 'notice' && (
           <>
             {isAdmin && notices.length > 0 && onDeleteAllNotices && (
@@ -264,6 +512,24 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
                   모임 공지 등
                 </button>
               </div>
+
+              {editingNoticeId !== null && (
+                <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
+                  <div>
+                    <p className="text-xs font-extrabold text-amber-700">공지 수정 중</p>
+                    <p className="mt-1 text-[11px] font-medium text-amber-600">
+                      작성자 {editingNoticeUser || currentUser} 공지를 수정하고 있습니다.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={resetNoticeComposer}
+                    className="shrink-0 rounded-xl border border-amber-200 bg-white px-3 py-2 text-[11px] font-bold text-amber-700 transition-colors hover:bg-amber-100"
+                  >
+                    취소
+                  </button>
+                </div>
+              )}
 
               {noticeType === 'meeting' && (
                 <div className="grid grid-cols-2 gap-3 mb-4 animate-fade-in">
@@ -299,23 +565,40 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
                 </div>
               )}
 
-              <textarea
-                value={newNotice}
-                onChange={(e) => setNewNotice(e.target.value)}
-                placeholder={noticeType === 'meeting' ? "모임 추가 안내 사항을 적어주세요" : "모두에게 알릴 소식을 적어주세요"}
-                className={`w-full ${noticeType === 'meeting' ? 'bg-pink-50/30' : 'bg-gray-50'} rounded-2xl p-4 text-sm outline-none resize-none min-h-[80px] font-medium transition-colors`}
-              />
-              <div className="flex justify-between items-center mt-3">
-                <span className="text-[10px] text-gray-300 font-bold ml-1">{currentUser} 작성 중</span>
-                <button
-                  onClick={handlePostNotice}
-                  disabled={!newNotice.trim() && (noticeType === 'general' || (noticeType === 'meeting' && !meetingDate))}
-                  className={`${noticeType === 'meeting' ? 'bg-pink-500 hover:bg-pink-600 shadow-pink-200' : 'bg-blue-600 hover:bg-blue-700 shadow-blue-200'} text-white px-6 py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-30 flex items-center gap-1 shadow-lg active:scale-95`}
-                >
-                  <span className="material-icons-round text-sm">send</span>
-                  {noticeType === 'meeting' ? '모임 등록' : '등록'}
-                </button>
-              </div>
+              {canWriteNotice ? (
+                <>
+                  <textarea
+                    value={newNotice}
+                    onChange={(e) => setNewNotice(e.target.value)}
+                    placeholder={noticeType === 'meeting' ? "모임 추가 안내 사항을 적어주세요" : "모두에게 알릴 소식을 적어주세요"}
+                    className={`w-full ${noticeType === 'meeting' ? 'bg-pink-50/30' : 'bg-gray-50'} rounded-2xl p-4 text-sm outline-none resize-none min-h-[80px] font-medium transition-colors`}
+                  />
+                  <div className="flex justify-between items-center mt-3">
+                    <span className="text-[10px] text-gray-300 font-bold ml-1">
+                      {editingNoticeId !== null ? `${editingNoticeUser || currentUser} 공지 수정 중` : `${currentUser} 작성 중`}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {editingNoticeId !== null && (
+                        <button
+                          type="button"
+                          onClick={resetNoticeComposer}
+                          className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-xs font-bold text-gray-500 transition-colors hover:bg-gray-50"
+                        >
+                          취소
+                        </button>
+                      )}
+                      <button
+                        onClick={handlePostNotice}
+                        disabled={!newNotice.trim() || (noticeType === 'meeting' && !meetingDate)}
+                        className={`${noticeType === 'meeting' ? 'bg-pink-500 hover:bg-pink-600 shadow-pink-200' : 'bg-blue-600 hover:bg-blue-700 shadow-blue-200'} text-white px-6 py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-30 flex items-center gap-1 shadow-lg active:scale-95`}
+                      >
+                        <span className="material-icons-round text-sm">{editingNoticeId !== null ? 'edit' : 'send'}</span>
+                        {editingNoticeId !== null ? '수정 저장' : noticeType === 'meeting' ? '모임 등록' : '등록'}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              ) : null}
             </div>
 
             {/* Voting Section */}
@@ -364,13 +647,15 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
             )}
 
             {/* Create Vote Button (Admin) */}
-            <button
-              onClick={() => setShowCreateVote(true)}
-              className="w-full p-4 bg-gradient-to-r from-purple-50 to-pink-50 border-2 border-dashed border-purple-200 rounded-2xl mb-6 flex items-center justify-center gap-2 text-purple-600 hover:bg-purple-100 transition-all font-bold"
-            >
-              <span className="material-icons-round">add_circle</span>
-              <span>새 투표 만들기</span>
-            </button>
+            {isAdmin && (
+              <button
+                onClick={() => setShowCreateVote(true)}
+                className="w-full p-4 bg-gradient-to-r from-purple-50 to-pink-50 border-2 border-dashed border-purple-200 rounded-2xl mb-6 flex items-center justify-center gap-2 text-purple-600 hover:bg-purple-100 transition-all font-bold"
+              >
+                <span className="material-icons-round">add_circle</span>
+                <span>새 투표 만들기</span>
+              </button>
+            )}
 
             {/* Create Vote Modal */}
             {showCreateVote && (
@@ -574,10 +859,21 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
                         return;
                       }
 
+                      const verifiedPassword = await getVerifiedAdminPassword({
+                        forcePrompt: true,
+                        promptMessage: '투표를 만들려면 관리자 비밀번호를 입력해주세요.'
+                      });
+                      if (!verifiedPassword) {
+                        return;
+                      }
+
                       try {
                         const res = await fetch('/api/votes', {
                           method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
+                          headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: verifiedPassword
+                          },
                           body: JSON.stringify({
                             title: newVoteTitle,
                             options: validOptions,
@@ -627,10 +923,25 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
                           <span className="text-[10px] text-gray-400">{notice.date}</span>
                         </div>
                       </div>
-                      {(isAdmin || notice.user === currentUser) && (
-                        <button onClick={() => handleDeleteNotice(notice.id)} className="text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity p-1">
-                          <span className="material-icons-round text-sm">delete</span>
-                        </button>
+                      {(isAdmin || (canWriteNotice && notice.user === currentUser)) && (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => startEditNotice(notice)}
+                            className="rounded-lg bg-gray-100 p-2 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600"
+                            aria-label="공지 수정"
+                          >
+                            <span className="material-icons-round text-sm">edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteNotice(notice.id)}
+                            className="rounded-lg bg-gray-100 p-2 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-500"
+                            aria-label="공지 삭제"
+                          >
+                            <span className="material-icons-round text-sm">delete</span>
+                          </button>
+                        </div>
                       )}
                     </div>
                     <p className="text-gray-800 text-sm leading-relaxed whitespace-pre-wrap font-medium pl-1 mt-1">
@@ -681,48 +992,122 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
 
             {/* Grouped Receipt List */}
             <div className="space-y-6 mt-6">
-              {Object.entries(
-                receipts.reduce((groups, receipt) => {
-                  const date = receipt.purchaseDate || receipt.date;
-                  if (!groups[date]) groups[date] = [];
-                  groups[date].push(receipt);
-                  return groups;
-                }, {} as Record<string, Receipt[]>)
-              ).sort((a, b) => b[0].localeCompare(a[0])).map(([date, groupReceipts]) => (
+              {groupedReceipts.map(([date, groupReceipts]) => (
                 <div key={date}>
-                  <h3 className="text-xs font-bold text-gray-400 mb-3 ml-1 flex items-center gap-2">
-                    <span className="material-icons-round text-sm">calendar_today</span>
-                    {date}
-                  </h3>
-                  <div className="grid grid-cols-2 gap-3">
-                    {groupReceipts.map(receipt => (
-                      <div
-                        key={receipt.id}
-                        onClick={() => {
-                          setSelectedReceipt(receipt);
-                          setDetailViewMode('image');
-                        }}
-                        className="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 active:scale-95 transition-transform"
-                      >
-                        <div className="aspect-[4/3] rounded-xl overflow-hidden bg-gray-50 mb-3 relative">
-                          <img src={receipt.dataUrl} alt={receipt.items || "영수증"} className="w-full h-full object-cover" />
-                          {receipt.analyzed && (
-                            <div className="absolute top-2 right-2 px-1.5 py-0.5 bg-blue-600/90 text-[8px] text-white font-extrabold rounded-full backdrop-blur-sm flex items-center gap-1">
-                              <span className="material-icons-round text-[10px]">auto_awesome</span>
-                              <span>자동분석</span>
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex justify-between items-start">
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs font-bold text-gray-900 truncate">{receipt.items || receipt.name}</p>
-                            <p className="text-[10px] text-gray-400 mt-0.5">{receipt.category || '기타'}</p>
-                          </div>
-                          <span className="text-xs font-black text-blue-600">₩{new Intl.NumberFormat('ko-KR').format(receipt.amount)}</span>
-                        </div>
-                      </div>
-                    ))}
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <h3 className="text-xs font-bold text-gray-400 ml-1 flex items-center gap-2">
+                      <span className="material-icons-round text-sm">calendar_today</span>
+                      {date}
+                    </h3>
+                    <span className="rounded-full bg-gray-100 px-2.5 py-1 text-[10px] font-bold text-gray-500">
+                      {groupReceipts.length}건
+                    </span>
                   </div>
+                  {receiptView === 'grid' ? (
+                    <div className="grid grid-cols-2 gap-3">
+                      {groupReceipts.map(receipt => (
+                        <div
+                          key={receipt.id}
+                          className="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 transition-transform"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => openReceiptDetail(receipt, 'image')}
+                            className="w-full text-left"
+                          >
+                            <div className="aspect-[4/3] rounded-xl overflow-hidden bg-gray-50 mb-3 relative">
+                              <img src={receipt.dataUrl} alt={getReceiptTitle(receipt)} className="w-full h-full object-cover" />
+                              {receipt.analyzed && (
+                                <div className="absolute top-2 right-2 px-1.5 py-0.5 bg-blue-600/90 text-[8px] text-white font-extrabold rounded-full backdrop-blur-sm flex items-center gap-1">
+                                  <span className="material-icons-round text-[10px]">auto_awesome</span>
+                                  <span>자동분석</span>
+                                </div>
+                              )}
+                            </div>
+                          </button>
+                          <div className="flex justify-between items-start gap-3">
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-bold text-gray-900 truncate">{getReceiptTitle(receipt)}</p>
+                              <p className="text-[10px] text-gray-400 mt-0.5">{receipt.category || '기타'}</p>
+                            </div>
+                            <span className="text-xs font-black text-blue-600 whitespace-nowrap">₩{formatMoney(receipt.amount)}</span>
+                          </div>
+                          <div className="mt-3 flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openReceiptDetail(receipt, 'image')}
+                              className="flex-1 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-[11px] font-bold text-gray-600"
+                            >
+                              그림 보기
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openReceiptDetail(receipt, 'items')}
+                              className="flex-1 rounded-xl bg-blue-600 px-3 py-2 text-[11px] font-bold text-white shadow-sm"
+                            >
+                              상세 내역
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {groupReceipts.map(receipt => (
+                        <div
+                          key={receipt.id}
+                          className="bg-white p-3 rounded-2xl shadow-sm border border-gray-100"
+                        >
+                          <div className="flex gap-3">
+                            <button
+                              type="button"
+                              onClick={() => openReceiptDetail(receipt, 'image')}
+                              className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-gray-50"
+                            >
+                              <img src={receipt.dataUrl} alt={getReceiptTitle(receipt)} className="h-full w-full object-cover" />
+                              {receipt.analyzed && (
+                                <span className="absolute right-1.5 top-1.5 rounded-full bg-blue-600/90 px-1.5 py-0.5 text-[8px] font-extrabold text-white">
+                                  AI
+                                </span>
+                              )}
+                            </button>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-black text-gray-900">{getReceiptTitle(receipt)}</p>
+                                  <p className="mt-1 text-[11px] font-semibold text-gray-400">
+                                    {receipt.category || '기타'} · {receipt.user || '익명'}
+                                  </p>
+                                </div>
+                                <span className="whitespace-nowrap text-sm font-black text-blue-600">
+                                  ₩{formatMoney(receipt.amount)}
+                                </span>
+                              </div>
+                              <p className="mt-2 line-clamp-2 text-xs font-medium leading-relaxed text-gray-500">
+                                {receipt.items || '상세 내역 정보가 없습니다.'}
+                              </p>
+                              <div className="mt-3 flex gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => openReceiptDetail(receipt, 'image')}
+                                  className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-[11px] font-bold text-gray-600"
+                                >
+                                  그림 보기
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openReceiptDetail(receipt, 'items')}
+                                  className="rounded-xl bg-blue-600 px-3 py-2 text-[11px] font-bold text-white shadow-sm"
+                                >
+                                  상세 내역
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -743,7 +1128,10 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
           <div className="fixed inset-0 z-[120] bg-black/90 flex flex-col animate-fade-in">
             {/* Header */}
             <div className="h-14 flex items-center justify-between px-4 text-white shrink-0">
-              <h2 className="font-bold text-lg">영수증 상세</h2>
+              <div className="min-w-0">
+                <h2 className="truncate font-bold text-lg">{getReceiptTitle(selectedReceipt)}</h2>
+                <p className="text-[11px] font-semibold text-white/60">{getReceiptDate(selectedReceipt)}</p>
+              </div>
               <button onClick={() => setSelectedReceipt(null)} className="p-2 rounded-full hover:bg-white/10">
                 <span className="material-icons-round text-2xl">close</span>
               </button>
@@ -775,38 +1163,172 @@ export default function Community({ notices, onRefreshNotices, onDeleteAllNotice
                 <img src={selectedReceipt.dataUrl} alt="영수증 원본" className="max-w-full max-h-full rounded-xl shadow-2xl ring-1 ring-white/20" />
               ) : (
                 <div className="w-full h-full bg-white rounded-2xl p-6 overflow-y-auto">
-                  <div className="flex justify-between items-end mb-6 pb-4 border-b border-gray-100">
+                  <div className="mb-6 flex items-end justify-between gap-3 border-b border-gray-100 pb-4">
                     <div>
                       <p className="text-xs text-gray-400 font-bold mb-1">총 합계금액</p>
                       <p className="text-3xl font-black text-blue-600 tracking-tighter">
-                        ₩{new Intl.NumberFormat('ko-KR').format(selectedReceipt.amount)}
+                        ₩{formatMoney(isEditingReceipt && editingReceipt ? Number(editingReceipt.amountInput || 0) : selectedReceipt.amount)}
                       </p>
                     </div>
-                    <span className="text-xs bg-gray-100 px-2 py-1 rounded text-gray-500 font-bold">{selectedReceipt.purchaseDate}</span>
+                    <div className="flex items-center gap-2">
+                      {isAdmin && !isEditingReceipt && (
+                        <button
+                          type="button"
+                          onClick={handleStartEditReceipt}
+                          className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700"
+                        >
+                          수정
+                        </button>
+                      )}
+                      <span className="rounded bg-gray-100 px-2 py-1 text-xs font-bold text-gray-500">
+                        {getReceiptDate(selectedReceipt)}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="space-y-4">
-                    <div className="bg-gray-50 p-4 rounded-xl">
-                      <p className="text-xs text-gray-400 font-bold mb-2">구매 내역 (분석 결과)</p>
-                      <p className="text-gray-800 font-medium leading-relaxed whitespace-pre-wrap">
-                        {selectedReceipt.items || "상세 내역 정보가 없습니다."}
-                      </p>
-                    </div>
+                    {isEditingReceipt && editingReceipt ? (
+                      <div className="space-y-4">
+                        <div className="rounded-xl bg-gray-50 p-4">
+                          <label className="mb-2 block text-xs font-bold text-gray-400">제목 또는 장소</label>
+                          <input
+                            type="text"
+                            value={editingReceipt.merchant || ''}
+                            onChange={(event) => setEditingReceipt((prev) => prev ? { ...prev, merchant: event.target.value } : prev)}
+                            placeholder="예: 3월28일 모임"
+                            className="h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-800 outline-none focus:border-blue-400"
+                          />
+                        </div>
 
-                    <div className="bg-blue-50 p-4 rounded-xl border border-blue-100">
-                      <div className="flex justify-between mb-1">
-                        <span className="text-xs text-blue-600 font-bold">카테고리</span>
-                        <span className="text-xs font-bold text-gray-700">{selectedReceipt.category || "미분류"}</span>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div className="rounded-xl bg-gray-50 p-4">
+                            <label className="mb-2 block text-xs font-bold text-gray-400">결제 일시</label>
+                            <input
+                              type="text"
+                              value={editingReceipt.purchaseDate || ''}
+                              onChange={(event) => setEditingReceipt((prev) => prev ? { ...prev, purchaseDate: event.target.value } : prev)}
+                              placeholder="예: 3/28 (토) 21:04"
+                              className="h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 outline-none focus:border-blue-400"
+                            />
+                          </div>
+                          <div className="rounded-xl bg-gray-50 p-4">
+                            <label className="mb-2 block text-xs font-bold text-gray-400">금액</label>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={editingReceipt.amountInput}
+                              onChange={(event) => setEditingReceipt((prev) => prev ? { ...prev, amountInput: event.target.value } : prev)}
+                              placeholder="653100"
+                              className="h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-blue-600 outline-none focus:border-blue-400"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl bg-gray-50 p-4">
+                          <label className="mb-2 block text-xs font-bold text-gray-400">카테고리</label>
+                          <input
+                            type="text"
+                            value={editingReceipt.category || ''}
+                            onChange={(event) => setEditingReceipt((prev) => prev ? { ...prev, category: event.target.value } : prev)}
+                            placeholder="정규모임"
+                            className="h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 outline-none focus:border-blue-400"
+                          />
+                        </div>
+
+                        <div className="rounded-xl bg-gray-50 p-4">
+                          <label className="mb-2 block text-xs font-bold text-gray-400">상세 요약</label>
+                          <textarea
+                            value={editingReceipt.items || ''}
+                            onChange={(event) => setEditingReceipt((prev) => prev ? { ...prev, items: event.target.value } : prev)}
+                            placeholder={'예:\n3/28 (토) 21:04 강씨목삼 부산동래점 424,000원\n3/28 (토) 23:49 눈꽃(명륜동) 154,100원\n3/29 (일) 01:40 골든노래연습장 75,000원\n이한욱 찬조 100,000원\n총합 653,100원'}
+                            className="min-h-[180px] w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium leading-relaxed text-gray-800 outline-none focus:border-blue-400"
+                          />
+                        </div>
+
+                        <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
+                          <div className="mb-1 flex justify-between gap-3">
+                            <span className="text-xs font-bold text-blue-600">파일명</span>
+                            <span className="truncate pl-4 text-xs font-bold text-gray-700">{selectedReceipt.name}</span>
+                          </div>
+                          <div className="flex justify-between gap-3">
+                            <span className="text-xs font-bold text-blue-600">등록자</span>
+                            <span className="text-xs font-bold text-gray-700">{selectedReceipt.user || '익명'}</span>
+                          </div>
+                        </div>
+
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={handleCancelEditReceipt}
+                            className="flex-1 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-bold text-gray-700"
+                          >
+                            취소
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleSaveReceipt()}
+                            className="flex-1 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-sm"
+                          >
+                            수정 저장
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex justify-between">
-                        <span className="text-xs text-blue-600 font-bold">등록자</span>
-                        <span className="text-xs font-bold text-gray-700">{selectedReceipt.user || "익명"}</span>
-                      </div>
-                    </div>
+                    ) : (
+                      <>
+                        <div className="rounded-xl bg-gray-50 p-4">
+                          <p className="mb-2 text-xs font-bold text-gray-400">구매 내역 요약</p>
+                          <p className="whitespace-pre-wrap text-gray-800 font-medium leading-relaxed">
+                            {selectedReceipt.items || "상세 내역 정보가 없습니다."}
+                          </p>
+                        </div>
+
+                        <div className="bg-blue-50 p-4 rounded-xl border border-blue-100">
+                          <div className="flex justify-between mb-1">
+                            <span className="text-xs text-blue-600 font-bold">파일명</span>
+                            <span className="text-xs font-bold text-gray-700 truncate pl-4">{selectedReceipt.name}</span>
+                          </div>
+                          <div className="flex justify-between mb-1">
+                            <span className="text-xs text-blue-600 font-bold">카테고리</span>
+                            <span className="text-xs font-bold text-gray-700">{selectedReceipt.category || "미분류"}</span>
+                          </div>
+                          {selectedReceipt.merchant && (
+                            <div className="flex justify-between mb-1">
+                              <span className="text-xs text-blue-600 font-bold">제목/장소</span>
+                              <span className="text-xs font-bold text-gray-700">{selectedReceipt.merchant}</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between">
+                            <span className="text-xs text-blue-600 font-bold">등록자</span>
+                            <span className="text-xs font-bold text-gray-700">{selectedReceipt.user || "익명"}</span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setDetailViewMode('image')}
+                          className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-bold text-gray-700"
+                        >
+                          영수증 그림 보기
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               )}
             </div>
+            {onQueueClaimFromReceipt && isAdmin && (
+              <div className="shrink-0 border-t border-white/10 bg-black/40 px-4 py-4">
+                <button
+                  onClick={() => {
+                    onQueueClaimFromReceipt(selectedReceipt);
+                    setSelectedReceipt(null);
+                  }}
+                  className="w-full rounded-2xl bg-white px-4 py-4 text-sm font-black text-slate-900 shadow-xl active:scale-[0.98] transition-all"
+                >
+                  청구 리스트에 담기
+                </button>
+              </div>
+            )}
           </div>
         )
       }

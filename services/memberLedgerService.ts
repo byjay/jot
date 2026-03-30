@@ -8,7 +8,7 @@ export const MEMBERS_LIST = [
   '황상호',
   '곽상태',
   '이한욱',
-  '기타(부인)'
+  '기타(부인)',
 ];
 
 export const NICKNAME_MAP: Record<string, string> = {
@@ -16,177 +16,26 @@ export const NICKNAME_MAP: Record<string, string> = {
   김봉정: '마스터',
   배정길: '배사장',
   이해경: '루매루매',
-  황상호: '말이네말',
+  황상호: '마리네말',
   곽상태: '상태',
-  이한욱: '하누기'
+  이한욱: '하누기',
 };
 
-export const normalizeMemberName = (name?: string | null) =>
-  String(name ?? '').trim().replace(/\s+/g, '');
-
-export const resolveRegisteredMemberName = (name?: string | null) => {
-  const normalized = normalizeMemberName(name);
-  if (!normalized) return null;
-
-  return MEMBERS_LIST.find((member) => normalizeMemberName(member) === normalized) ?? null;
+const DEFAULT_MONTHLY_FEE = 30000;
+const MEMBER_MONTHLY_FEE: Record<string, number> = {
+  곽상태: 20000,
 };
 
-export const isRegisteredMemberName = (name?: string | null) =>
-  resolveRegisteredMemberName(name) !== null;
+const MEMBER_START_DATES: Record<string, { year: number; month: number }> = {
+  곽상태: { year: 2023, month: 3 },
+};
 
 const BASIC_AI_LEDGER_RULES = [
-  '- 월 회비는 기본 30,000원이며 곽상태는 20,000원이다.',
-  '- 10,000원 입금은 우선 월 납부 성격의 정규지입 후보로 해석하되, 다른 근거가 있으면 그 근거를 우선한다.',
-  '- 여러 달치 회비를 한 번에 납부한 금액은 선납으로 보고 다음 달들에 이월해서 판단한다.',
-  '- 정규지출, 정규모임, 숙소비, 식비처럼 보이는 지출은 추측으로 확정하지 말고 관리자에게 지출 내역 확인을 요청하라고 안내한다.'
+  '- 월 회비는 기본 30,000원이고 곽상태는 20,000원이다.',
+  '- 회비를 추가로 낸 달은 다음 달 미납분을 먼저 메우는 방식으로 본다.',
+  '- 10,000원 같은 소액 입금은 근거가 부족하면 회비 성격으로 확정하지 말고 확인이 필요하다고 안내한다.',
+  '- 정규모임, 숙소비, 식비 같은 지출은 추정으로 확정하지 말고 관리자 확인을 우선 안내한다.',
 ];
-
-const MONTHLY_FEE_DEFAULT = 30000;
-
-const getMonthlyFee = (name: string) => (name === '곽상태' ? 20000 : MONTHLY_FEE_DEFAULT);
-
-const getStartDate = (name: string) => {
-  if (name === '곽상태') {
-    return { year: 2025, month: 1 };
-  }
-
-  return { year: 2023, month: 1 };
-};
-
-export const parseTransactionDate = (dateStr: string) => {
-  try {
-    if (!dateStr) return null;
-
-    let year: number;
-    let month: number;
-    let day: number;
-
-    if (dateStr.includes('.')) {
-      const parts = dateStr.split('.');
-      if (parts.length < 2) return null;
-      const yy = parseInt(parts[0], 10);
-      year = yy < 100 ? 2000 + yy : yy;
-      month = parseInt(parts[1], 10);
-      day = parts.length >= 3 ? parseInt(parts[2], 10) : 1;
-    } else if (dateStr.includes('-')) {
-      const parts = dateStr.split('-');
-      if (parts.length < 2) return null;
-      const yval = parseInt(parts[0], 10);
-      year = yval < 100 ? 2000 + yval : yval;
-      month = parseInt(parts[1], 10);
-      day = parts.length >= 3 ? parseInt(parts[2], 10) : 1;
-    } else {
-      return null;
-    }
-
-    if (Number.isNaN(year) || Number.isNaN(month) || Number.isNaN(day)) return null;
-    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-
-    return { year, month, day };
-  } catch {
-    return null;
-  }
-};
-
-export const calculateBalances = (transactions: Transaction[]): Transaction[] => {
-  const sortedAsc = [...transactions].sort((a, b) => {
-    const dateA = parseTransactionDate(a.date);
-    const dateB = parseTransactionDate(b.date);
-    if (!dateA || !dateB) return b.id - a.id;
-
-    const dateDiff =
-      (dateA.year - dateB.year) ||
-      (dateA.month - dateB.month) ||
-      (dateA.day - dateB.day);
-
-    if (dateDiff !== 0) return dateDiff;
-
-    const aIsExcel = a.id < 1000000;
-    const bIsExcel = b.id < 1000000;
-
-    if (aIsExcel && bIsExcel) return b.id - a.id;
-    if (!aIsExcel && !bIsExcel) return a.id - b.id;
-    if (aIsExcel && !bIsExcel) return -1;
-    if (!aIsExcel && bIsExcel) return 1;
-
-    return a.id - b.id;
-  });
-
-  let runningBalance = 0;
-  const withBalances = sortedAsc.map((tx, index) => {
-    if (index === 0) {
-      runningBalance = tx.balance || tx.deposit - tx.withdrawal;
-    } else if (tx.balance > 0 && tx.balance !== runningBalance + tx.deposit - tx.withdrawal) {
-      runningBalance = tx.balance;
-    } else {
-      runningBalance = runningBalance + tx.deposit - tx.withdrawal;
-    }
-
-    return {
-      ...tx,
-      balance: runningBalance
-    };
-  });
-
-  return withBalances.sort((a, b) => {
-    const dateA = parseTransactionDate(a.date);
-    const dateB = parseTransactionDate(b.date);
-    if (!dateA || !dateB) return b.id - a.id;
-
-    const dateDiff =
-      (dateB.year - dateA.year) ||
-      (dateB.month - dateA.month) ||
-      (dateB.day - dateA.day);
-
-    if (dateDiff !== 0) return dateDiff;
-
-    const aIsExcel = a.id < 1000000;
-    const bIsExcel = b.id < 1000000;
-
-    if (aIsExcel && bIsExcel) return a.id - b.id;
-    if (!aIsExcel && !bIsExcel) return b.id - a.id;
-    if (aIsExcel && !bIsExcel) return 1;
-    if (!aIsExcel && bIsExcel) return -1;
-
-    return b.id - a.id;
-  });
-};
-
-export const calculateUnpaidStatus = (transactions: Transaction[]) => {
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth() + 1;
-  const unpaidData: { name: string; shortage: number; labels: string }[] = [];
-
-  MEMBERS_LIST.forEach((member) => {
-    if (member === '기타(부인)') return;
-
-    const { year: startYear, month: startMonth } = getStartDate(member);
-    const fee = getMonthlyFee(member);
-
-    let expectedMonths = 0;
-    if (currentYear > startYear || (currentYear === startYear && currentMonth >= startMonth)) {
-      expectedMonths = (currentYear - startYear) * 12 + (currentMonth - startMonth) + 1;
-    }
-
-    const expectedAmount = expectedMonths * fee;
-    const totalDeposit = transactions
-      .filter((transaction) => transaction.content === member && transaction.deposit > 0)
-      .reduce((sum, transaction) => sum + transaction.deposit, 0);
-
-    const totalShortage = Math.max(expectedAmount - totalDeposit, 0);
-    if (totalShortage <= 0) return;
-
-    const unpaidMonthCount = Math.ceil(totalShortage / fee);
-    unpaidData.push({
-      name: member,
-      shortage: totalShortage,
-      labels: unpaidMonthCount <= 1 ? '당월분' : `${unpaidMonthCount}개월분 미납`
-    });
-  });
-
-  return unpaidData;
-};
 
 export interface MonthlyStatus {
   year: number;
@@ -197,28 +46,145 @@ export interface MonthlyStatus {
   txs: Transaction[];
 }
 
-export const getMemberMonthlyHistory = (transactions: Transaction[], memberName: string): MonthlyStatus[] => {
-  const history: MonthlyStatus[] = [];
-  const fee = getMonthlyFee(memberName);
+const normalizeDateToken = (value: string) =>
+  value
+    .trim()
+    .replace(/년|월/g, '.')
+    .replace(/일/g, '')
+    .replace(/\//g, '.')
+    .replace(/-/g, '.')
+    .replace(/\s+/g, '');
 
+export const normalizeMemberName = (name?: string | null) =>
+  String(name ?? '').trim().replace(/\s+/g, '');
+
+export const resolveRegisteredMemberName = (name?: string | null) => {
+  const normalized = normalizeMemberName(name);
+  if (!normalized) {
+    return null;
+  }
+
+  return MEMBERS_LIST.find((member) => normalizeMemberName(member) === normalized) ?? null;
+};
+
+export const isRegisteredMemberName = (name?: string | null) =>
+  resolveRegisteredMemberName(name) !== null;
+
+const getMonthlyFee = (name: string) => MEMBER_MONTHLY_FEE[name] ?? DEFAULT_MONTHLY_FEE;
+
+const getStartDate = (name: string) => MEMBER_START_DATES[name] ?? { year: 2023, month: 1 };
+
+export const parseTransactionDate = (dateStr: string) => {
+  if (!dateStr) {
+    return null;
+  }
+
+  const normalized = normalizeDateToken(String(dateStr));
+  const parts = normalized.split('.').filter(Boolean);
+  if (parts.length < 2) {
+    return null;
+  }
+
+  const rawYear = Number(parts[0]);
+  const month = Number(parts[1]);
+  const day = Number(parts[2] ?? '1');
+
+  if (!Number.isFinite(rawYear) || !Number.isFinite(month) || !Number.isFinite(day)) {
+    return null;
+  }
+
+  const year = rawYear < 100 ? 2000 + rawYear : rawYear;
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+
+  return { year, month, day };
+};
+
+const compareTransactionsAsc = (left: Transaction, right: Transaction) => {
+  const leftDate = parseTransactionDate(left.date);
+  const rightDate = parseTransactionDate(right.date);
+  if (!leftDate || !rightDate) {
+    return right.id - left.id;
+  }
+
+  const dateDiff =
+    (leftDate.year - rightDate.year) ||
+    (leftDate.month - rightDate.month) ||
+    (leftDate.day - rightDate.day);
+
+  if (dateDiff !== 0) {
+    return dateDiff;
+  }
+
+  const leftIsImported = left.id < 1000000;
+  const rightIsImported = right.id < 1000000;
+
+  if (leftIsImported && rightIsImported) {
+    return right.id - left.id;
+  }
+
+  if (!leftIsImported && !rightIsImported) {
+    return left.id - right.id;
+  }
+
+  if (leftIsImported && !rightIsImported) {
+    return -1;
+  }
+
+  if (!leftIsImported && rightIsImported) {
+    return 1;
+  }
+
+  return left.id - right.id;
+};
+
+const compareTransactionsDesc = (left: Transaction, right: Transaction) =>
+  compareTransactionsAsc(right, left);
+
+const buildMemberMonthMap = (transactions: Transaction[], memberName: string) => {
+  const monthMap = new Map<string, Transaction[]>();
+
+  transactions.forEach((transaction) => {
+    if (transaction.content !== memberName || transaction.deposit <= 0) {
+      return;
+    }
+
+    const parsed = parseTransactionDate(transaction.date);
+    if (!parsed) {
+      return;
+    }
+
+    const key = `${parsed.year}-${String(parsed.month).padStart(2, '0')}`;
+    const current = monthMap.get(key) ?? [];
+    current.push(transaction);
+    monthMap.set(key, current);
+  });
+
+  return monthMap;
+};
+
+const getMemberStatusSnapshot = (transactions: Transaction[], memberName: string) => {
+  const monthMap = buildMemberMonthMap(transactions, memberName);
+  const fee = getMonthlyFee(memberName);
+  const { year: startYear, month: startMonth } = getStartDate(memberName);
   const today = new Date();
   const currentYear = today.getFullYear();
   const currentMonth = today.getMonth() + 1;
 
+  let year = startYear;
+  let month = startMonth;
   let carryForward = 0;
-  let year = 2023;
-  let month = 1;
+  let shortage = 0;
+  let overdueUnits = 0;
+  const history: MonthlyStatus[] = [];
 
   while (year < currentYear || (year === currentYear && month <= currentMonth)) {
-    const monthStr = String(month).padStart(2, '0');
-    const monthTxs = transactions.filter((transaction) => {
-      if (transaction.content !== memberName || transaction.deposit <= 0) return false;
-      const parsed = parseTransactionDate(transaction.date);
-      return Boolean(parsed && parsed.year === year && parsed.month === month);
-    });
-
+    const key = `${year}-${String(month).padStart(2, '0')}`;
+    const monthTxs = (monthMap.get(key) ?? []).sort(compareTransactionsAsc);
     const monthDeposit = monthTxs.reduce((sum, transaction) => sum + transaction.deposit, 0);
     const available = carryForward + monthDeposit;
+    const monthShortage = Math.max(fee - available, 0);
 
     let status: MonthlyStatus['status'] = 'missed';
     if (available === 0) {
@@ -231,15 +197,17 @@ export const getMemberMonthlyHistory = (transactions: Transaction[], memberName:
       status = 'over';
     }
 
+    shortage += monthShortage;
+    overdueUnits += monthShortage / fee;
     carryForward = Math.max(available - fee, 0);
 
     history.push({
       year,
       month,
-      label: `${monthStr}월`,
+      label: `${String(month).padStart(2, '0')}월`,
       amount: monthDeposit,
       status,
-      txs: monthTxs
+      txs: monthTxs,
     });
 
     month += 1;
@@ -249,51 +217,105 @@ export const getMemberMonthlyHistory = (transactions: Transaction[], memberName:
     }
   }
 
-  return history.reverse();
+  return {
+    fee,
+    shortage,
+    overdueUnits,
+    history,
+  };
 };
+
+export const calculateBalances = (transactions: Transaction[]): Transaction[] => {
+  const sortedAsc = [...transactions].sort(compareTransactionsAsc);
+  let runningBalance = 0;
+
+  const withBalances = sortedAsc.map((transaction, index) => {
+    if (index === 0) {
+      runningBalance = transaction.balance || transaction.deposit - transaction.withdrawal;
+    } else if (
+      transaction.balance > 0 &&
+      transaction.balance !== runningBalance + transaction.deposit - transaction.withdrawal
+    ) {
+      runningBalance = transaction.balance;
+    } else {
+      runningBalance = runningBalance + transaction.deposit - transaction.withdrawal;
+    }
+
+    return {
+      ...transaction,
+      balance: runningBalance,
+    };
+  });
+
+  return withBalances.sort(compareTransactionsDesc);
+};
+
+export const calculateUnpaidStatus = (transactions: Transaction[]) => {
+  return MEMBERS_LIST
+    .filter((member) => member !== '기타(부인)')
+    .map((member) => {
+      const { shortage, overdueUnits } = getMemberStatusSnapshot(transactions, member);
+      if (shortage <= 0) {
+        return null;
+      }
+
+      const overdueMonths = Math.max(1, Math.ceil(overdueUnits));
+      return {
+        name: member,
+        shortage,
+        labels: overdueMonths <= 1 ? '당월분' : `${overdueMonths}개월분 미납`,
+      };
+    })
+    .filter((item): item is { name: string; shortage: number; labels: string } => Boolean(item));
+};
+
+export const getMemberMonthlyHistory = (transactions: Transaction[], memberName: string): MonthlyStatus[] =>
+  getMemberStatusSnapshot(transactions, memberName).history.reverse();
 
 export const getPaymentSummaryForAI = (transactions: Transaction[], currentMember: string) => {
   const now = new Date();
-  const latestTx = transactions[0] ?? null;
   const unpaidList = calculateUnpaidStatus(transactions);
+  const latestTx = [...transactions].sort(compareTransactionsDesc)[0] ?? null;
   const membersToCheck = MEMBERS_LIST.filter((member) => member !== '기타(부인)');
 
   let summary = '### [장부 요약]\n';
-  summary += `- 현 시간: ${now.toLocaleString('ko-KR')}\n`;
+  summary += `- 현재 시각: ${now.toLocaleString('ko-KR')}\n`;
   summary += `- 접속자: ${currentMember}\n`;
   summary += `- 현재 잔고: ₩${latestTx ? latestTx.balance.toLocaleString() : '0'}\n`;
-  summary += `- 총 거래 건수: ${transactions.length}건\n\n`;
+  summary += `- 총 거래 건수: ${transactions.length}건\n`;
 
-  summary += '### [회원별 납부 합계 (전체 기간)]\n';
+  summary += '\n### [회원별 전체 납부 총액]\n';
   summary += '| 이름 | 전체 납부 총액 | 월 회비 |\n| :--- | :--- | :--- |\n';
-  for (const member of membersToCheck) {
+  membersToCheck.forEach((member) => {
     const totalDeposit = transactions
       .filter((transaction) => transaction.content === member && transaction.deposit > 0)
       .reduce((sum, transaction) => sum + transaction.deposit, 0);
-    const fee = getMonthlyFee(member);
-    summary += `| ${member} | ₩${totalDeposit.toLocaleString()} | ₩${fee.toLocaleString()} |\n`;
-  }
+
+    summary += `| ${member} | ₩${totalDeposit.toLocaleString()} | ₩${getMonthlyFee(member).toLocaleString()} |\n`;
+  });
 
   summary += '\n### [회원 미납 현황]\n';
-  if (unpaidList.length > 0) {
-    summary += '| 이름 | 미납금액 | 상세내용 |\n| :--- | :--- | :--- |\n';
-    for (const unpaid of unpaidList) {
-      summary += `| ${unpaid.name} | ₩${unpaid.shortage.toLocaleString()} | ${unpaid.labels} |\n`;
-    }
-  } else {
+  if (unpaidList.length === 0) {
     summary += '전원 완납 상태입니다.\n';
+  } else {
+    summary += '| 이름 | 미납금액 | 상세 |\n| :--- | :--- | :--- |\n';
+    unpaidList.forEach((unpaid) => {
+      summary += `| ${unpaid.name} | ₩${unpaid.shortage.toLocaleString()} | ${unpaid.labels} |\n`;
+    });
   }
 
-  summary += '\n### [최신 거래 50건 (가장 위가 최신)]\n';
+  summary += '\n### [최신 거래 50건]\n';
   summary += '| 날짜 | 항목 | 구분 | 금액 | 잔액 | 메모 |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n';
-  for (const transaction of transactions.slice(0, 50)) {
-    const isDeposit = transaction.deposit > 0;
-    const amount = isDeposit ? transaction.deposit : transaction.withdrawal;
-    const type = isDeposit ? '입금' : '출금';
-    summary += `| ${transaction.date} | ${transaction.content} | ${type} | ₩${amount.toLocaleString()} | ₩${transaction.balance.toLocaleString()} | ${transaction.memo || ''} |\n`;
-  }
+  [...transactions]
+    .sort(compareTransactionsDesc)
+    .slice(0, 50)
+    .forEach((transaction) => {
+      const type = transaction.deposit > 0 ? '입금' : '출금';
+      const amount = transaction.deposit > 0 ? transaction.deposit : transaction.withdrawal;
+      summary += `| ${transaction.date} | ${transaction.content} | ${type} | ₩${amount.toLocaleString()} | ₩${transaction.balance.toLocaleString()} | ${transaction.memo || ''} |\n`;
+    });
 
-  summary += '\n### [AI 기본 해석 규칙]\n';
+  summary += '\n### [AI 해석 규칙]\n';
   BASIC_AI_LEDGER_RULES.forEach((rule) => {
     summary += `${rule}\n`;
   });

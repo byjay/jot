@@ -116,10 +116,65 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
             return errorResponse("ID required", 400);
         }
 
-        if (body.active !== undefined) {
-            await env.DB.prepare(
-                "UPDATE votes SET active = ? WHERE id = ?"
-            ).bind(body.active ? 1 : 0, id).run();
+        const existingVote = await env.DB.prepare(
+            "SELECT * FROM votes WHERE id = ?"
+        ).bind(id).first() as any;
+
+        if (!existingVote) {
+            return errorResponse("Vote not found", 404);
+        }
+
+        const nextTitle = typeof body.title === 'string' && body.title.trim()
+            ? body.title.trim()
+            : existingVote.title;
+        const nextCreatedBy = typeof body.createdBy === 'string' && body.createdBy.trim()
+            ? body.createdBy.trim()
+            : existingVote.createdBy;
+        const nextActive = body.active !== undefined ? (body.active ? 1 : 0) : existingVote.active;
+        const nextIsMeetingVote = body.isMeetingVote !== undefined ? (body.isMeetingVote ? 1 : 0) : existingVote.isMeetingVote;
+        const nextMeetingLocation = body.meetingLocation !== undefined
+            ? (body.meetingLocation ? String(body.meetingLocation).trim() : null)
+            : existingVote.meetingLocation;
+
+        await env.DB.prepare(
+            "UPDATE votes SET title = ?, createdBy = ?, active = ?, isMeetingVote = ?, meetingLocation = ? WHERE id = ?"
+        ).bind(nextTitle, nextCreatedBy, nextActive, nextIsMeetingVote, nextMeetingLocation, id).run();
+
+        if (Array.isArray(body.options)) {
+            const optionLabels = body.options
+                .map((option: any) => String(option ?? '').trim())
+                .filter(Boolean);
+
+            if (optionLabels.length < 2) {
+                return errorResponse("At least 2 options required", 400);
+            }
+
+            const { results: existingOptions } = await env.DB.prepare(
+                "SELECT id FROM vote_options WHERE voteId = ? ORDER BY id ASC"
+            ).bind(id).all();
+
+            for (let index = 0; index < optionLabels.length; index += 1) {
+                const existingOption = existingOptions[index] as { id: number } | undefined;
+                if (existingOption) {
+                    await env.DB.prepare(
+                        "UPDATE vote_options SET label = ? WHERE id = ?"
+                    ).bind(optionLabels[index], existingOption.id).run();
+                } else {
+                    await env.DB.prepare(
+                        "INSERT INTO vote_options (voteId, label) VALUES (?, ?)"
+                    ).bind(id, optionLabels[index]).run();
+                }
+            }
+
+            for (let index = optionLabels.length; index < existingOptions.length; index += 1) {
+                const optionToDelete = existingOptions[index] as { id: number };
+                await env.DB.prepare(
+                    "DELETE FROM vote_records WHERE optionId = ?"
+                ).bind(optionToDelete.id).run();
+                await env.DB.prepare(
+                    "DELETE FROM vote_options WHERE id = ?"
+                ).bind(optionToDelete.id).run();
+            }
         }
 
         return successResponse();

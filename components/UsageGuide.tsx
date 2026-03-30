@@ -19,11 +19,11 @@ export default function UsageGuide({ onClose }: UsageGuideProps) {
             case 'ledger':
                 return (
                     <div className="space-y-6 animate-fade-in">
-                        <div className="relative h-48 bg-gradient-to-br from-orange-400 to-amber-500 rounded-3xl overflow-hidden shadow-lg mb-6">
+                        <div className="relative mb-6 h-36 rounded-3xl bg-gradient-to-br from-orange-400 to-amber-500 overflow-hidden shadow-lg sm:h-48">
                             <div className="absolute inset-0 opacity-20 flex items-center justify-center pointer-events-none">
                                 <span className="material-icons-round text-[180px]">savings</span>
                             </div>
-                            <div className="absolute inset-0 p-6 flex flex-col justify-end">
+                            <div className="absolute inset-0 flex flex-col justify-end p-4 sm:p-6">
                                 <h4 className="text-white text-2xl font-black leading-tight">투명한 회계 장부<br />실시간 확인</h4>
                             </div>
                         </div>
@@ -46,11 +46,11 @@ export default function UsageGuide({ onClose }: UsageGuideProps) {
             case 'ai':
                 return (
                     <div className="space-y-6 animate-fade-in">
-                        <div className="relative h-48 bg-gradient-to-br from-indigo-500 to-blue-600 rounded-3xl overflow-hidden shadow-lg mb-6">
+                        <div className="relative mb-6 h-36 rounded-3xl bg-gradient-to-br from-indigo-500 to-blue-600 overflow-hidden shadow-lg sm:h-48">
                             <div className="absolute inset-0 opacity-20 flex items-center justify-center pointer-events-none">
                                 <span className="material-icons-round text-[180px]">auto_awesome</span>
                             </div>
-                            <div className="absolute inset-0 p-6 flex flex-col justify-end">
+                            <div className="absolute inset-0 flex flex-col justify-end p-4 sm:p-6">
                                 <h4 className="text-white text-2xl font-black leading-tight">똑똑한 비서<br />봉구 활용법</h4>
                             </div>
                         </div>
@@ -70,11 +70,11 @@ export default function UsageGuide({ onClose }: UsageGuideProps) {
             case 'claim':
                 return (
                     <div className="space-y-6 animate-fade-in">
-                        <div className="relative h-48 bg-gradient-to-br from-blue-400 to-cyan-500 rounded-3xl overflow-hidden shadow-lg mb-6">
+                        <div className="relative mb-6 h-36 rounded-3xl bg-gradient-to-br from-blue-400 to-cyan-500 overflow-hidden shadow-lg sm:h-48">
                             <div className="absolute inset-0 opacity-20 flex items-center justify-center pointer-events-none">
                                 <span className="material-icons-round text-[180px]">camera_alt</span>
                             </div>
-                            <div className="absolute inset-0 p-6 flex flex-col justify-end">
+                            <div className="absolute inset-0 flex flex-col justify-end p-4 sm:p-6">
                                 <h4 className="text-white text-2xl font-black leading-tight">영수증 촬영하고<br />편하게 정산받기</h4>
                             </div>
                         </div>
@@ -97,11 +97,11 @@ export default function UsageGuide({ onClose }: UsageGuideProps) {
             case 'vote':
                 return (
                     <div className="space-y-6 animate-fade-in">
-                        <div className="relative h-48 bg-gradient-to-br from-pink-400 to-rose-500 rounded-3xl overflow-hidden shadow-lg mb-6">
+                        <div className="relative mb-6 h-36 rounded-3xl bg-gradient-to-br from-pink-400 to-rose-500 overflow-hidden shadow-lg sm:h-48">
                             <div className="absolute inset-0 opacity-20 flex items-center justify-center pointer-events-none">
                                 <span className="material-icons-round text-[180px]">how_to_vote</span>
                             </div>
-                            <div className="absolute inset-0 p-6 flex flex-col justify-end">
+                            <div className="absolute inset-0 flex flex-col justify-end p-4 sm:p-6">
                                 <h4 className="text-white text-2xl font-black leading-tight">다중 선택으로<br />진행되는 모임 투표</h4>
                             </div>
                         </div>
@@ -125,10 +125,10 @@ export default function UsageGuide({ onClose }: UsageGuideProps) {
 
     return (
         <div className="fixed inset-0 z-[150] bg-white flex flex-col animate-fade-in-up">
-            <header className="h-20 bg-white border-b border-gray-100 flex items-center justify-between px-6 shrink-0 shadow-sm">
+            <header className="flex h-16 shrink-0 items-center justify-between border-b border-gray-100 bg-white px-4 shadow-sm sm:h-20 sm:px-6">
                 <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-gray-900 rounded-2xl flex items-center justify-center text-white shadow-xl">
-                        <span className="material-icons-round text-2xl">menu_book</span>
+                    <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gray-900 text-white shadow-xl sm:h-12 sm:w-12">
+                        <span className="material-icons-round text-xl sm:text-2xl">menu_book</span>
                     </div>
                     <div>
                         <h2 className="font-black text-gray-900 text-xl">사용 가이드</h2>
@@ -137,20 +137,20 @@ export default function UsageGuide({ onClose }: UsageGuideProps) {
                 </div>
                 <button
                     onClick={onClose}
-                    className="w-12 h-12 flex items-center justify-center rounded-2xl bg-gray-100 hover:bg-gray-200 active:scale-90 transition-all"
+                    className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gray-100 transition-all hover:bg-gray-200 active:scale-90 sm:h-12 sm:w-12"
                 >
-                    <span className="material-icons-round text-2xl text-gray-600">close</span>
+                    <span className="material-icons-round text-xl text-gray-600 sm:text-2xl">close</span>
                 </button>
             </header>
 
             <div className="flex-1 overflow-y-auto no-scrollbar">
                 {/* Tabs */}
-                <div className="sticky top-0 z-20 bg-white/80 backdrop-blur-md px-4 py-3 border-b border-gray-50 grid grid-cols-4 gap-2">
+                <div className="sticky top-0 z-20 flex gap-2 overflow-x-auto bg-white/80 px-3 py-3 border-b border-gray-50 backdrop-blur-md no-scrollbar sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-4">
                     {tabs.map((tab) => (
                         <button
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id)}
-                            className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all ${activeTab === tab.id
+                            className={`flex min-w-[82px] flex-1 flex-col items-center justify-center rounded-xl p-2 transition-all sm:min-w-0 ${activeTab === tab.id
                                 ? 'bg-gray-900 text-white shadow-lg'
                                 : 'bg-gray-50 text-gray-400 hover:bg-gray-100'
                                 }`}
@@ -161,21 +161,21 @@ export default function UsageGuide({ onClose }: UsageGuideProps) {
                     ))}
                 </div>
 
-                <div className="p-6">
+                <div className="p-4 sm:p-6">
                     {renderContent()}
                 </div>
 
-                <div className="py-10 text-center">
+                <div className="px-4 py-8 text-center sm:px-6 sm:py-10">
                     <p className="text-[11px] text-gray-300 font-black tracking-tighter uppercase italic">
                         © 2026 Jot Service Team. All Rights Reserved.
                     </p>
                 </div>
             </div>
 
-            <div className="p-6 bg-white border-t border-gray-100">
+            <div className="border-t border-gray-100 bg-white p-4 sm:p-6">
                 <button
                     onClick={onClose}
-                    className="w-full py-5 bg-gray-900 text-white font-black rounded-[24px] shadow-2xl shadow-gray-200 active:scale-95 transition-all text-lg flex items-center justify-center gap-3"
+                    className="flex w-full items-center justify-center gap-3 rounded-[24px] bg-gray-900 py-4 text-base font-black text-white shadow-2xl shadow-gray-200 transition-all active:scale-95 sm:py-5 sm:text-lg"
                 >
                     이해했습니다
                     <span className="material-icons-round">arrow_forward</span>

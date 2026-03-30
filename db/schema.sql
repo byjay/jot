@@ -23,6 +23,22 @@ CREATE TABLE IF NOT EXISTS claims (
     expired_at INTEGER NOT NULL     -- 3媛쒖썡 ??留뚮즺??(?먮룞 ??젣??
 );
 
+-- receipts 테이블 생성 (영수증 원본 및 OCR 결과 저장)
+CREATE TABLE IF NOT EXISTS receipts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    user TEXT NOT NULL,
+    date TEXT NOT NULL,
+    data_url TEXT NOT NULL,
+    amount INTEGER DEFAULT 0,
+    items TEXT DEFAULT '',
+    purchase_date TEXT DEFAULT '',
+    category TEXT DEFAULT '기타',
+    analyzed INTEGER DEFAULT 0,
+    merchant TEXT DEFAULT '',
+    created_at INTEGER NOT NULL
+);
+
 -- 珥덇린 ?곗씠???덉떆 (?좏깮?ы빆)
 -- INSERT INTO notices (user, content, date, timestamp) VALUES ('愿由ъ옄', '?쒖뒪?쒖씠 媛?숇릺?덉뒿?덈떎.', '25.02.11', 1739240000000);
 
@@ -63,6 +79,23 @@ CREATE TABLE IF NOT EXISTS vote_records (
     timestamp INTEGER NOT NULL,
     FOREIGN KEY (voteId) REFERENCES votes(id),
     FOREIGN KEY (optionId) REFERENCES vote_options(id)
+);
+
+CREATE TABLE IF NOT EXISTS chat_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user TEXT NOT NULL,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    provider TEXT,
+    timestamp INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS activity_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user TEXT NOT NULL,
+    action TEXT NOT NULL,
+    metadata TEXT,
+    timestamp INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS kakao_tokens (

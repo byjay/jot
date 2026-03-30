@@ -1,13 +1,14 @@
 ﻿import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { INITIAL_DATA } from './constants';
-import type { Transaction, Notice, Receipt, ChatMessage, Event } from './types';
+import type { Transaction, Notice, Receipt, ChatAttachment, ChatMessage, Event, ReceiptAnalysis, ReceiptMemory, ClaimDraft } from './types';
 import { processExcelData, mapContent, getTransactionMergeKey } from './services/dataService';
-import { detectLedgerTransactionsFromChat, extractTransactionsFromAiPayload, isFutureLedgerDate, mergeTransactionsWithoutDuplicates } from './services/aiLedgerImport';
-import { MEMBERS_LIST, calculateUnpaidStatus, getPaymentSummaryForAI, NICKNAME_MAP, calculateBalances, parseTransactionDate } from './services/memberLedgerService';
+import { detectLedgerTransactionsFromChat, extractTransactionsFromAiPayload, isFutureLedgerDate, mergeTransactionsWithoutDuplicates, normalizeLedgerDate } from './services/aiLedgerImport';
+import { calculateUnpaidStatus, getPaymentSummaryForAI, NICKNAME_MAP, calculateBalances, parseTransactionDate } from './services/memberLedgerService';
 import { streamChatResponse, analyzeReceiptWithAI } from './services/aiService';
-import { getLedger, saveLedger, getNotices, getEvents, saveEvents } from './services/storage';
-import { loadChatHistory, saveChatHistory, clearChatHistory } from './services/chatStorage';
-import { isAdminMemberName, resolveLoginMemberName } from './services/memberAccess';
+import { getLedger, saveLedger, getNotices, getEvents, saveEvents, saveReceipt } from './services/storage';
+import { loadChatHistory, saveChatHistory, clearChatHistory, loadReceiptMemories, saveReceiptMemories } from './services/chatStorage';
+import { LOGIN_MEMBER_NAMES, canWriteNotices, isAdminMemberName, isAdditionalNoticeWriterName, normalizeMemberName, resolveLoginMemberName } from './services/memberAccess';
+import { getLedgerTransactionTitle } from './services/ledgerDisplay';
 import Dashboard from './components/Dashboard';
 import Statistics from './components/Statistics';
 import Community from './components/Community';
@@ -20,7 +21,12 @@ import AdminChatLogs from './components/AdminChatLogs';
 import AppInstallGuide from './components/AppInstallGuide';
 
 // Build Version: 2026.03.16.1550
-const BUILD_VERSION = '2026.03.28.1645';
+const BUILD_VERSION = '2026.03.30.1610';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
 
 const WeatherInline = ({ city }: { city: string }) => {
   const [data, setData] = useState<any>(null);
@@ -126,6 +132,68 @@ const AddressPreviewCard = ({ title, address }: { title: string; address: string
   );
 };
 
+const ChatAttachmentCard = ({
+  attachment,
+  compact = false
+}: {
+  attachment: ChatAttachment;
+  compact?: boolean;
+}) => {
+  const analysis = attachment.analysis;
+  const isPreviewableImage = attachment.kind !== 'file' && Boolean(attachment.dataUrl);
+  const icon =
+    attachment.kind === 'receipt'
+      ? 'receipt_long'
+      : attachment.kind === 'image'
+        ? 'image'
+        : 'attach_file';
+  const metaLine =
+    attachment.kind === 'receipt'
+      ? `${analysis?.purchaseDate || '날짜 확인 필요'} · ${analysis?.category || '미분류'}`
+      : attachment.mimeType || (attachment.size ? `${Math.round(attachment.size / 1024)}KB` : '파일 정보');
+  const bodyText =
+    attachment.kind === 'receipt'
+      ? (analysis?.items || '항목 분석 전입니다. 보내면 AI가 현재 맥락과 함께 검토합니다.')
+      : (attachment.summary || attachment.textContent || '첨부 파일 정보와 함께 AI에게 질문할 수 있습니다.');
+
+  return (
+    <div className={`overflow-hidden rounded-2xl border border-slate-200 bg-white/95 ${compact ? '' : 'my-2 shadow-sm'}`}>
+      <div className={`grid gap-0 ${compact ? 'grid-cols-[88px_1fr]' : 'grid-cols-[108px_1fr]'}`}>
+        <div className={`${compact ? 'h-24' : 'h-28'} bg-slate-100`}>
+          {isPreviewableImage ? (
+            <img src={attachment.dataUrl} alt={attachment.name} className="h-full w-full object-cover" />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-500">
+              <span className="material-icons-round text-3xl">{icon}</span>
+            </div>
+          )}
+        </div>
+        <div className={`${compact ? 'p-3' : 'p-4'}`}>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-black text-slate-800">{attachment.name}</p>
+              <p className="mt-1 text-[11px] font-semibold text-slate-400">{metaLine}</p>
+            </div>
+            {attachment.kind === 'receipt' && attachment.remember && (
+              <span className="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-700">
+                기억 중
+              </span>
+            )}
+          </div>
+          <p className="mt-2 text-sm font-black text-blue-600">
+            {attachment.kind === 'receipt'
+              ? (analysis?.amount ? `₩${analysis.amount.toLocaleString()}` : '금액 분석 전')
+              : (attachment.kind === 'image' ? '이미지 첨부' : '파일 첨부')}
+          </p>
+          <p className="mt-2 max-h-16 overflow-hidden whitespace-pre-wrap text-xs font-medium leading-relaxed text-slate-600">
+            {bodyText}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const formatKakaoNotificationSummary = (label: string, payload: any) => {
   const successCount = Array.isArray(payload?.notification?.success) ? payload.notification.success.length : 0;
   const failedCount = Array.isArray(payload?.notification?.failed) ? payload.notification.failed.length : 0;
@@ -135,6 +203,41 @@ const formatKakaoNotificationSummary = (label: string, payload: any) => {
   }
 
   return `${label}이 등록되었습니다.\n카카오 알림 성공 ${successCount}명, 실패 ${failedCount}명`;
+};
+
+const getMeetingLabelFromDate = (value?: string) => {
+  if (!value) {
+    return '정규모임';
+  }
+
+  const match = value.match(/(?:\d{2,4})[.\-/년\s]*(\d{1,2})/);
+  const month = match ? Number(match[1]) : NaN;
+  if (!Number.isFinite(month) || month < 1 || month > 12) {
+    return '정규모임';
+  }
+
+  return `${month}월정규모임`;
+};
+
+const buildClaimDraftFromReceipt = (receipt: Pick<Receipt, 'amount' | 'purchaseDate' | 'items' | 'dataUrl' | 'merchant'>): ClaimDraft => {
+  const label = getMeetingLabelFromDate(receipt.purchaseDate);
+  const itemLabel = receipt.items?.trim() || receipt.merchant?.trim() || '영수증';
+  return {
+    content: label,
+    amount: Number(receipt.amount || 0),
+    receiptUrl: receipt.dataUrl,
+    sourceLabel: `${label} · ${itemLabel}`,
+    receiptAnalysis: {
+      amount: Number(receipt.amount || 0),
+      items: receipt.items || itemLabel,
+      purchaseDate: receipt.purchaseDate || '',
+      category: label,
+      merchant: receipt.merchant,
+    },
+    syncToLedger: true,
+    ledgerDate: normalizeLedgerDate(receipt.purchaseDate),
+    ledgerMemo: label,
+  };
 };
 
 export default function App() {
@@ -198,6 +301,7 @@ export default function App() {
   const [activeFilterDropdown, setActiveFilterDropdown] = useState<'year' | 'month' | 'member' | null>(null);
   const [loginName, setLoginName] = useState('');
   const [loginError, setLoginError] = useState('');
+  const [memberOptions, setMemberOptions] = useState<string[]>([...LOGIN_MEMBER_NAMES]);
 
   // Notification Modal State
   const [showNotification, setShowNotification] = useState(false);
@@ -218,11 +322,18 @@ export default function App() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const [chatInput, setChatInput] = useState('');
+  const [chatAttachment, setChatAttachment] = useState<ChatAttachment | null>(null);
+  const [receiptMemories, setReceiptMemories] = useState<ReceiptMemory[]>([]);
+  const [rememberReceiptInChat, setRememberReceiptInChat] = useState(true);
+  const [isAnalyzingChatAttachment, setIsAnalyzingChatAttachment] = useState(false);
   const [copiedMessageId, setCopiedMessageId] = useState<number | null>(null);
   const [aiProvider, setAiProvider] = useState<'perplexity' | 'groq'>('groq');
+  const sessionStartedAtRef = useRef(Date.now());
 
   // Input Focus Refs
-  const chatInputRef = useRef<HTMLInputElement>(null);
+  const chatInputRef = useRef<HTMLTextAreaElement>(null);
+  const chatImageInputRef = useRef<HTMLInputElement>(null);
+  const chatFileInputRef = useRef<HTMLInputElement>(null);
 
   // Auto-focus logic for chat
   useEffect(() => {
@@ -255,6 +366,26 @@ export default function App() {
       try {
         const res = await fetch('/api/logs?type=presence');
         const data = await res.json() as any;
+        if (Number(data.resetAt || 0) > sessionStartedAtRef.current) {
+          const currentMember = loginName;
+          setIsLoggedIn(false);
+          setIsAdmin(false);
+          setAdminPassword(null);
+          setReceiptMemories([]);
+          clearChatAttachment();
+          sessionStorage.removeItem('memberName');
+          loginNotificationCheckedRef.current = false;
+          if (currentMember) {
+            clearChatHistory(currentMember);
+          }
+          setLoginName('');
+          setChatMessages([]);
+          setActiveUsers([]);
+          setActiveTab('home');
+          setShowNotification(false);
+          alert('관리자가 전체 로그아웃을 실행했습니다. 다시 로그인해주세요.');
+          return;
+        }
         if (data.users) {
           setActiveUsers(data.users);
         }
@@ -281,8 +412,17 @@ export default function App() {
     }
   }, [isTyping, showChat]);
 
+  useEffect(() => {
+    if (!chatAttachment || chatAttachment.kind !== 'receipt') {
+      return;
+    }
+
+    setChatAttachment((prev) => prev ? { ...prev, remember: rememberReceiptInChat } : prev);
+  }, [rememberReceiptInChat]);
+
   // Claim State
   const [showClaimModal, setShowClaimModal] = useState(false);
+  const [claimDraft, setClaimDraft] = useState<ClaimDraft | null>(null);
 
   // Admin Auth State for ledger edits
   const [showAdminAuth, setShowAdminAuth] = useState(false);
@@ -293,6 +433,7 @@ export default function App() {
 
   // App Install Guide Modal
   const [showAppInstallGuide, setShowAppInstallGuide] = useState(false);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   // Auto-scroll ref
   const chatEndRef = useRef<HTMLDivElement>(null);
@@ -305,14 +446,26 @@ export default function App() {
   // HomeGrid Modal State (Lifted for Back Button Handling)
   const [showCalendar, setShowCalendar] = useState(false);
 
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      setDeferredInstallPrompt(event as BeforeInstallPromptEvent);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt as EventListener);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt as EventListener);
+    };
+  }, []);
+
   // Logging Helper
-  const logActivity = async (action: string, metadata?: any) => {
+  const logActivity = async (action: string, metadata?: any, userOverride?: string) => {
     try {
       await fetch('/api/logs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          user: loginName || 'Guest',
+          user: userOverride || loginName || 'Guest',
           action,
           metadata: { ...metadata, tab: activeTab, timestamp: new Date().toISOString() }
         })
@@ -450,15 +603,19 @@ export default function App() {
 
   // Delete notice handler
   const handleDeleteNotice = async (id: number) => {
-    if (!adminPassword && !showAdminAuth) {
-      setShowAdminAuth(true);
-      return;
-    }
+    const verifiedPassword = await getVerifiedAdminPassword({
+      forcePrompt: true,
+      promptMessage: '공지사항을 삭제하려면 관리자 비밀번호를 입력해주세요.'
+    });
+    if (!verifiedPassword) return;
 
     if (window.confirm('이 게시물을 삭제하시겠습니까?')) {
       try {
         const response = await fetch(`/api/notices?id=${id}`, {
-          method: 'DELETE'
+          method: 'DELETE',
+          headers: {
+            Authorization: verifiedPassword
+          }
         });
         if (response.ok) {
           fetchNotices();
@@ -471,15 +628,19 @@ export default function App() {
 
   // Delete vote handler
   const handleDeleteVote = async (id: number) => {
-    if (!adminPassword && !showAdminAuth) {
-      setShowAdminAuth(true);
-      return;
-    }
+    const verifiedPassword = await getVerifiedAdminPassword({
+      forcePrompt: true,
+      promptMessage: '투표를 삭제하려면 관리자 비밀번호를 입력해주세요.'
+    });
+    if (!verifiedPassword) return;
 
     if (window.confirm('이 투표를 삭제하시겠습니까?')) {
       try {
         const response = await fetch(`/api/votes?id=${id}&admin=true`, {
-          method: 'DELETE'
+          method: 'DELETE',
+          headers: {
+            Authorization: verifiedPassword
+          }
         });
         if (response.ok) {
           window.location.reload();
@@ -491,15 +652,19 @@ export default function App() {
   };
 
   const handleDeleteAllNotices = async () => {
-    if (!adminPassword && !showAdminAuth) {
-      setShowAdminAuth(true);
-      return;
-    }
+    const verifiedPassword = await getVerifiedAdminPassword({
+      forcePrompt: true,
+      promptMessage: '공지사항 전체 삭제를 하려면 관리자 비밀번호를 입력해주세요.'
+    });
+    if (!verifiedPassword) return;
 
     if (window.confirm('모든 공지사항을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.')) {
       try {
         const response = await fetch(`/api/notices?all=true`, {
-          method: 'DELETE'
+          method: 'DELETE',
+          headers: {
+            Authorization: verifiedPassword
+          }
         });
         if (response.ok) {
           fetchNotices();
@@ -756,6 +921,349 @@ export default function App() {
     }
   };
 
+  const openAdminLogs = async () => {
+    const verifiedPassword = await getVerifiedAdminPassword({
+      forcePrompt: !adminPassword,
+      promptMessage: '전체 사용자 기록을 보려면 관리자 비밀번호를 입력해주세요.'
+    });
+    if (!verifiedPassword) {
+      return;
+    }
+
+    setShowAdminChatLogs(true);
+  };
+
+  const clearChatAttachment = () => {
+    setChatAttachment(null);
+    setRememberReceiptInChat(true);
+    if (chatImageInputRef.current) {
+      chatImageInputRef.current.value = '';
+    }
+    if (chatFileInputRef.current) {
+      chatFileInputRef.current.value = '';
+    }
+  };
+
+  const buildReceiptMemoryRecord = (attachment: ChatAttachment, note: string): ReceiptMemory | null => {
+    if (attachment.kind !== 'receipt' || !attachment.analysis?.amount) {
+      return null;
+    }
+
+    return {
+      id: Date.now(),
+      amount: attachment.analysis.amount,
+      items: attachment.analysis.items || '항목 분석 없음',
+      purchaseDate: attachment.analysis.purchaseDate || new Date().toLocaleDateString('ko-KR'),
+      category: attachment.analysis.category || '기타',
+      note,
+      rememberedAt: new Date().toISOString()
+    };
+  };
+
+  const rememberChatReceipt = (attachment: ChatAttachment, note: string) => {
+    if (!attachment.remember) {
+      return;
+    }
+
+    const memory = buildReceiptMemoryRecord(attachment, note);
+    if (!memory) {
+      return;
+    }
+
+    setReceiptMemories((prev) => [memory, ...prev].slice(0, 12));
+  };
+
+  const buildReceiptMemoryContext = () => {
+    if (receiptMemories.length === 0) {
+      return '';
+    }
+
+    const latestMemories = receiptMemories.slice(0, 5).map((memory, index) =>
+      `${index + 1}. ${memory.purchaseDate} / ₩${memory.amount.toLocaleString()} / ${memory.items}${memory.note ? ` / 메모: ${memory.note}` : ''}`
+    );
+
+    return `\n[최근 기억 중인 영수증]\n${latestMemories.join('\n')}`;
+  };
+
+  const buildReceiptAttachmentContext = (attachment: ChatAttachment | null) => {
+    if (!attachment) {
+      return '';
+    }
+
+    if (attachment.kind === 'file') {
+      return [
+        '',
+        '[이번 첨부 파일]',
+        `- 파일명: ${attachment.name}`,
+        `- 형식: ${attachment.mimeType || '알 수 없음'}`,
+        `- 크기: ${attachment.size ? `${Math.round(attachment.size / 1024)}KB` : '확인 필요'}`,
+        `- 요약: ${attachment.summary || '파일이 첨부되었습니다.'}`,
+        attachment.textContent ? `- 본문 발췌:\n${attachment.textContent.slice(0, 1500)}` : '- 본문 추출: 지원하지 않는 형식입니다.'
+      ].join('\n');
+    }
+
+    if (attachment.kind === 'image') {
+      return [
+        '',
+        '[이번 첨부 이미지]',
+        `- 파일명: ${attachment.name}`,
+        `- 형식: ${attachment.mimeType || 'image/*'}`,
+        `- 설명: ${attachment.summary || '일반 이미지가 첨부되었습니다. 이미지 내용이 중요하면 사용자가 함께 설명하도록 안내하세요.'}`
+      ].join('\n');
+    }
+
+    const analysis = attachment.analysis;
+    return [
+      '',
+      '[이번 첨부 영수증]',
+      `- 파일명: ${attachment.name}`,
+      `- 금액: ${analysis?.amount ? `₩${analysis.amount.toLocaleString()}` : '분석 전'}`,
+      `- 구매일: ${analysis?.purchaseDate || '확인 필요'}`,
+      `- 카테고리: ${analysis?.category || '미분류'}`,
+      `- 항목 분석: ${analysis?.items || '항목 분석 전'}`,
+      `- 기억 저장: ${attachment.remember ? '켜짐' : '꺼짐'}`
+    ].join('\n');
+  };
+
+  const deriveReceiptClaimContent = (message: string, attachment: ChatAttachment) => {
+    if (attachment.kind !== 'receipt') {
+      return '첨부 자료 청구';
+    }
+
+    const trimmed = message.trim();
+    if (trimmed) {
+      return trimmed.replace(/^청구해줘[:\s-]*/u, '').trim() || `${attachment.analysis?.purchaseDate || ''} 영수증 청구`.trim();
+    }
+
+    if (attachment.analysis?.category) {
+      return `${attachment.analysis.category} 영수증 청구`;
+    }
+
+    return '영수증 청구';
+  };
+
+  const openClaimModalWithDraft = (draft: ClaimDraft | null) => {
+    setClaimDraft(draft);
+    setShowClaimModal(true);
+  };
+
+  const createClaimRecord = async (
+    payload: { content: string; amount: number; receiptUrl?: string; ledgerDate?: string; ledgerMemo?: string; syncToLedger?: boolean },
+    promptMessage = '영수증 청구를 등록하려면 관리자 비밀번호를 입력해주세요.'
+  ) => {
+    const verifiedPassword = await getVerifiedAdminPassword({
+      promptMessage
+    });
+    if (!verifiedPassword) {
+      return false;
+    }
+
+    const response = await fetch('/api/claims', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': verifiedPassword
+      },
+      body: JSON.stringify({
+        user: loginName || '익명',
+        content: payload.content,
+        amount: payload.amount,
+        receipt_url: payload.receiptUrl || ''
+      })
+    });
+
+    if (!response.ok) {
+      const errorPayload = await response.json().catch(() => ({}));
+      throw new Error(errorPayload?.error || '영수증 청구 등록에 실패했습니다.');
+    }
+
+    if (payload.syncToLedger) {
+      await syncClaimToLedger({
+        content: payload.content,
+        amount: payload.amount,
+        ledgerDate: payload.ledgerDate,
+        ledgerMemo: payload.ledgerMemo
+      }, verifiedPassword);
+    }
+
+    return true;
+  };
+
+  const buildTodayLedgerDate = () => {
+    const now = new Date();
+    return `${String(now.getFullYear()).slice(2)}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')}`;
+  };
+
+  const syncClaimToLedger = async (
+    payload: { content: string; amount: number; ledgerDate?: string; ledgerMemo?: string },
+    verifiedPassword: string
+  ) => {
+    const amount = Math.round(Number(payload.amount || 0));
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw new Error('장부 반영 금액이 올바르지 않습니다.');
+    }
+
+    const nextTransaction: Transaction = {
+      id: Date.now(),
+      date: normalizeLedgerDate(payload.ledgerDate) || buildTodayLedgerDate(),
+      rawContent: '!정규모임',
+      content: '!정규모임',
+      withdrawal: amount,
+      deposit: 0,
+      balance: 0,
+      memo: payload.ledgerMemo?.trim() || payload.content.trim()
+    };
+
+    const response = await fetch('/api/ledger', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: verifiedPassword
+      },
+      body: JSON.stringify(nextTransaction)
+    });
+
+    if (!response.ok) {
+      const errorPayload = await response.json().catch(() => ({}));
+      throw new Error(errorPayload?.error || '장부 반영에 실패했습니다.');
+    }
+
+    const result = await response.json().catch(() => ({}));
+    if (result?.skippedDuplicate) {
+      return { added: false, duplicate: true };
+    }
+
+    const freshRes = await fetch('/api/ledger');
+    if (!freshRes.ok) {
+      throw new Error('장부 반영 후 최신 장부를 다시 불러오지 못했습니다.');
+    }
+
+    const freshData = await freshRes.json() as Transaction[];
+    const balancedTransactions = calculateBalances(Array.isArray(freshData) ? freshData : []);
+    isFromDBRef.current = true;
+    setTransactions(balancedTransactions);
+    return { added: true, duplicate: false };
+  };
+
+  const isReceiptClaimIntent = (message: string) => {
+    const compact = message.replace(/\s+/g, '');
+    return /(영수증청구|청구해|청구등록|청구리스트|청구목록|청구추가)/.test(compact);
+  };
+
+  const isTextLikeFile = (file: File) => {
+    const extension = file.name.split('.').pop()?.toLowerCase() || '';
+    const textExtensions = ['txt', 'md', 'csv', 'tsv', 'json', 'js', 'ts', 'jsx', 'tsx', 'html', 'css', 'xml'];
+    return file.type.startsWith('text/') || ['application/json', 'text/csv'].includes(file.type) || textExtensions.includes(extension);
+  };
+
+  const readFileAsDataUrl = (file: File) =>
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = () => reject(new Error('파일을 읽지 못했습니다.'));
+      reader.readAsDataURL(file);
+    });
+
+  const readFileAsText = (file: File) =>
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('텍스트 파일을 읽지 못했습니다.'));
+      reader.readAsText(file, 'utf-8');
+    });
+
+  const handleChatImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    if (!file.type.startsWith('image/')) {
+      alert('이미지 파일만 첨부할 수 있습니다.');
+      return;
+    }
+
+    setIsAnalyzingChatAttachment(true);
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+
+      const analysis = await analyzeReceiptWithAI(dataUrl) as ReceiptAnalysis | null;
+      const looksLikeReceipt = Boolean(
+        analysis && (
+          Number(analysis.amount || 0) > 0 ||
+          Boolean(analysis.purchaseDate) ||
+          Boolean(analysis.merchant) ||
+          Boolean(analysis.ocrText)
+        )
+      );
+
+      const receiptRecord: Receipt = {
+        id: Date.now(),
+        name: file.name,
+        user: loginName || '익명',
+        date: new Date().toLocaleDateString('ko-KR'),
+        dataUrl,
+        amount: analysis?.amount || 0,
+        items: analysis?.items || '항목 확인 필요',
+        purchaseDate: analysis?.purchaseDate || new Date().toLocaleDateString('ko-KR'),
+        category: analysis?.category || '기타',
+        analyzed: Boolean(analysis),
+        merchant: analysis?.merchant,
+      };
+
+      if (looksLikeReceipt) {
+        await saveReceipt(receiptRecord);
+      }
+
+      setChatAttachment({
+        kind: looksLikeReceipt ? 'receipt' : 'image',
+        name: file.name,
+        mimeType: file.type,
+        dataUrl,
+        size: file.size,
+        analysis: analysis || undefined,
+        remember: looksLikeReceipt ? rememberReceiptInChat : false,
+        summary: looksLikeReceipt ? '영수증으로 분석된 이미지입니다.' : '일반 이미지가 첨부되었습니다.'
+      });
+    } catch (error) {
+      console.error(error);
+      alert('이미지 처리 중 오류가 발생했습니다.');
+    } finally {
+      setIsAnalyzingChatAttachment(false);
+    }
+  };
+
+  const handleChatFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    setIsAnalyzingChatAttachment(true);
+    try {
+      const textContent = isTextLikeFile(file)
+        ? (await readFileAsText(file)).slice(0, 4000)
+        : '';
+
+      setChatAttachment({
+        kind: 'file',
+        name: file.name,
+        mimeType: file.type || 'application/octet-stream',
+        size: file.size,
+        textContent,
+        summary: textContent
+          ? '텍스트를 읽을 수 있는 파일이라 본문 일부를 AI와 함께 검토합니다.'
+          : '이 파일 형식은 본문 자동 추출 없이 이름과 형식만 AI에게 전달합니다.',
+        remember: false
+      });
+    } catch (error) {
+      console.error(error);
+      alert('파일 첨부 중 오류가 발생했습니다.');
+    } finally {
+      setIsAnalyzingChatAttachment(false);
+    }
+  };
+
   const hasExplicitWriteIntent = (message: string): boolean => {
     const compact = message.replace(/\s+/g, '').toLowerCase();
     return /(업데이트|반영|저장|등록|추가|입력|적용|수정|삭제|생성|장부에넣|장부넣|업로드)/.test(compact);
@@ -796,15 +1304,27 @@ export default function App() {
   // --- AI Admin Action: Confirm Notice ---
   const handleConfirmNotice = async () => {
     if (!suggestedNotice) return;
-    const verifiedPassword = await getVerifiedAdminPassword();
-    if (!verifiedPassword) return;
+    if (!canWriteNotices(loginName)) {
+      alert('공지 등록은 김봉정 관리자와 이한욱만 할 수 있습니다.');
+      return;
+    }
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+
+    if (isAdmin) {
+      const verifiedPassword = await getVerifiedAdminPassword();
+      if (!verifiedPassword) return;
+      headers.Authorization = verifiedPassword;
+    } else if (isAdditionalNoticeWriterName(loginName)) {
+      headers['X-Notice-Writer'] = loginName;
+    }
+
     try {
       const res = await fetch('/api/notices', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': verifiedPassword
-        },
+        headers,
         body: JSON.stringify({
           user: loginName,
           content: suggestedNotice.content,
@@ -901,11 +1421,65 @@ export default function App() {
     "회비 납부 현황",
   ];
 
+  const resolveSelectableMemberName = (value?: string | null) => {
+    if (!value) {
+      return null;
+    }
+
+    const registeredMember = resolveLoginMemberName(value);
+    if (registeredMember) {
+      return registeredMember;
+    }
+
+    const normalizedInput = normalizeMemberName(value);
+    if (!normalizedInput) {
+      return null;
+    }
+
+    return memberOptions.find((memberName) => normalizeMemberName(memberName) === normalizedInput) ?? null;
+  };
+
+  const resolveSelectableMemberNameAsync = async (value?: string | null) => {
+    const localMatch = resolveSelectableMemberName(value);
+    if (localMatch) {
+      return localMatch;
+    }
+
+    const normalizedInput = normalizeMemberName(value ?? '');
+    if (!normalizedInput) {
+      return null;
+    }
+
+    try {
+      const response = await fetch('/api/member-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: value })
+      });
+
+      if (!response.ok) {
+        return null;
+      }
+
+      const payload = await response.json() as { memberName?: string; data?: { memberName?: string } };
+      const memberName = String(payload.memberName || payload.data?.memberName || '').trim();
+      if (!memberName) {
+        return null;
+      }
+
+      setMemberOptions((current) => Array.from(new Set([...current, memberName])));
+      return memberName;
+    } catch (error) {
+      console.error('Failed to resolve member login:', error);
+      return null;
+    }
+  };
+
   // Initialize Data
   useEffect(() => {
     const initializeApp = async () => {
       // 1. Session Check
-      const savedUser = resolveLoginMemberName(sessionStorage.getItem('memberName'));
+      const savedUser = await resolveSelectableMemberNameAsync(sessionStorage.getItem('memberName'));
       if (savedUser) {
         setIsLoggedIn(true);
         setLoginName(savedUser);
@@ -932,6 +1506,31 @@ export default function App() {
 
     initializeApp();
   }, []);
+
+  useEffect(() => {
+    if (!loginName || chatMessages.length === 0) {
+      return;
+    }
+
+    saveChatHistory(loginName, chatMessages);
+  }, [chatMessages, loginName]);
+
+  useEffect(() => {
+    if (!loginName) {
+      setReceiptMemories([]);
+      return;
+    }
+
+    setReceiptMemories(loadReceiptMemories(loginName));
+  }, [loginName]);
+
+  useEffect(() => {
+    if (!loginName) {
+      return;
+    }
+
+    saveReceiptMemories(loginName, receiptMemories);
+  }, [loginName, receiptMemories]);
 
   useEffect(() => {
     if (transactions.length > 0) {
@@ -978,7 +1577,7 @@ export default function App() {
         '배정길': [`배사장! 잘 지내나?`, `배사장 왔나~ 일은 잘 되가나?`],
         '황상호': [`말이네말! 잘 있었나?`, `말이네말 왔나~ 요즘 어떻노?`],
         '곽상태': [`상태! 요새 잘 지내나?`, `상태 왔나~ 밥은 묵었나?`],
-        '이한욱': [`하누기! 요즘 뭐하고 지내노?`, `하누기 왔나~ 잘 있었나?`],
+        '이한욱': ['회장님 행차하셨나이까?'],
       };
 
       const greetings = personalGreetings[loginName];
@@ -1020,11 +1619,41 @@ export default function App() {
   }, [isLoggedIn, loginName, isLoadingLedger, isNoticesLoaded, transactions, notices]);
 
   const handleLogin = async () => {
-    const memberName = resolveLoginMemberName(loginName);
+    const memberName = await resolveSelectableMemberNameAsync(loginName);
     if (!memberName) {
-      setLoginError('현재 회원 명단에 있는 실명만 로그인할 수 있습니다.');
+      setLoginError('입력한 이름을 다시 확인해주세요.');
       return;
     }
+
+    if (isAdminMemberName(memberName)) {
+      const password = prompt('관리자(김봉정) 로그인입니다. 관리자 비밀번호를 입력해주세요.');
+      if (!password) {
+        setLoginError('관리자 로그인 확인이 취소되었습니다.');
+        return;
+      }
+
+      try {
+        const response = await fetch('/api/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password })
+        });
+        const result = await response.json() as any;
+
+        if (!result.success) {
+          setLoginError('관리자 비밀번호가 일치하지 않습니다.');
+          return;
+        }
+
+        setAdminPassword(password);
+      } catch (error) {
+        setLoginError('인증 서버 통신 오류가 발생했습니다.');
+        return;
+      }
+    } else {
+      setAdminPassword(null);
+    }
+
     setLoginError('');
 
     const userChatHistory = await loadChatHistory(memberName);
@@ -1032,13 +1661,23 @@ export default function App() {
     setLoginName(memberName);
     setIsAdmin(isAdminMemberName(memberName));
     setChatMessages(userChatHistory);
+    clearChatAttachment();
     sessionStorage.setItem('memberName', memberName);
     loginNotificationCheckedRef.current = false;
+    await logActivity('LOGIN', { member: memberName }, memberName);
   };
 
   const handleLogout = () => {
+    const currentMember = loginName;
+    if (currentMember) {
+      void logActivity('LOGOUT', { member: currentMember }, currentMember);
+    }
+
     setIsLoggedIn(false);
     setIsAdmin(false);
+    setAdminPassword(null);
+    setReceiptMemories([]);
+    clearChatAttachment();
     sessionStorage.removeItem('memberName');
     loginNotificationCheckedRef.current = false;
 
@@ -1101,21 +1740,29 @@ export default function App() {
 
   const handleEditTransaction = async (updatedTx: Transaction) => {
     const updatedList = transactions.map(t => t.id === updatedTx.id ? updatedTx : t);
+    const verifiedPassword = await getVerifiedAdminPassword({
+      forcePrompt: true,
+      promptMessage: '장부 수정을 저장하려면 관리자 비밀번호를 입력해주세요.'
+    });
+    if (!verifiedPassword) {
+      return;
+    }
+
     setTransactions(updatedList);
-    await saveLedger(updatedList);
+    await saveLedger(updatedList, false, verifiedPassword);
   };
 
   // Login Overlay (SOL Style)
   if (!isLoggedIn) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-white p-6 relative overflow-hidden">
-        <div className="w-full max-w-sm p-8 bg-white rounded-3xl shadow-2xl relative z-10 text-center animate-fade-in-up border border-gray-100">
-          <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-6">
-            <span className="material-icons-round text-4xl text-blue-600">lock_open</span>
+      <div className="flex min-h-[100svh] items-center justify-center bg-white px-4 py-5 relative overflow-hidden">
+        <div className="w-full max-w-[340px] rounded-[28px] border border-gray-100 bg-white p-6 text-center shadow-2xl relative z-10 animate-fade-in-up">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-blue-50">
+            <span className="material-icons-round text-3xl text-blue-600">lock_open</span>
           </div>
-          <h1 className="text-2xl font-extrabold text-gray-800 mb-2 tracking-tight">사이좋계</h1>
-          <p className="text-gray-400 text-xs mb-6 leading-relaxed">
-            현재 회원 명단에 있는 이름을 입력하면
+          <h1 className="mb-1 text-xl font-extrabold tracking-tight text-gray-800">사이좋계</h1>
+          <p className="mb-4 text-[11px] leading-relaxed text-gray-400">
+            등록된 이름으로 로그인하면
             <br />
             바로 장부와 공지 화면으로 들어갑니다
           </p>
@@ -1125,14 +1772,18 @@ export default function App() {
             value={loginName}
             onChange={(e) => setLoginName(e.target.value)}
             placeholder="실명을 입력하세요"
-            className="w-full bg-blue-50 border-2 border-transparent focus:border-blue-500 focus:bg-white rounded-2xl px-4 py-4 text-gray-800 text-center mb-3 font-bold text-lg outline-none transition-all placeholder:font-normal placeholder:text-gray-400"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            className="mb-2 w-full rounded-2xl border-2 border-transparent bg-blue-50 px-4 py-3 text-center text-base font-bold text-gray-800 outline-none transition-all placeholder:font-normal placeholder:text-gray-400 focus:border-blue-500 focus:bg-white"
             onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
           />
-          {loginError && <p className="text-red-500 text-xs mb-4 font-medium">{loginError}</p>}
+          {loginError && <p className="mb-3 text-xs font-medium text-red-500">{loginError}</p>}
 
           <button
             onClick={handleLogin}
-            className="w-full bg-yellow-300 hover:bg-yellow-400 text-yellow-950 font-bold py-4 rounded-2xl shadow-lg shadow-yellow-300/40 transition-all active:scale-95 text-lg"
+            className="w-full rounded-2xl bg-yellow-300 py-3.5 text-base font-bold text-yellow-950 shadow-lg shadow-yellow-300/40 transition-all active:scale-95 hover:bg-yellow-400"
           >
             입장하기
           </button>
@@ -1151,19 +1802,39 @@ export default function App() {
   ];
 
   const handleSendMessage = async (directText?: string) => {
-    const text = directText || chatInput;
-    if (!text.trim() || isTyping) return;
+    const rawText = directText ?? chatInput;
+    const trimmedText = rawText.trim();
+    const attachmentToSend = chatAttachment
+      ? {
+        ...chatAttachment,
+        remember: chatAttachment.kind === 'receipt' ? rememberReceiptInChat : false
+      }
+      : null;
+
+    if ((!trimmedText && !attachmentToSend) || isTyping) return;
+
+    const promptText = trimmedText || (
+      attachmentToSend?.kind === 'receipt'
+        ? '이 영수증 내용을 검토해줘.'
+        : attachmentToSend?.kind === 'image'
+          ? '이 이미지를 참고해서 답해줘.'
+          : attachmentToSend?.kind === 'file'
+            ? '이 첨부 파일을 참고해서 정리해줘.'
+            : ''
+    );
 
     const userMsg: ChatMessage = {
       id: Date.now(),
       role: 'user',
-      content: text.trim(),
-      timestamp: new Date().toLocaleTimeString()
+      content: promptText,
+      timestamp: new Date().toLocaleTimeString(),
+      attachment: attachmentToSend || undefined
     };
 
     const updatedMessages = [...chatMessages, userMsg];
     setChatMessages(prev => [...prev, userMsg]);
     setChatInput('');
+    clearChatAttachment();
     setIsTyping(true);
 
     try {
@@ -1183,9 +1854,68 @@ export default function App() {
         console.warn('Fresh ledger fetch failed, using cached state:', fetchErr);
       }
 
-      const importedTransactions = detectLedgerTransactionsFromChat(text.trim());
+      if (attachmentToSend?.kind === 'receipt' && isReceiptClaimIntent(promptText)) {
+        if (!attachmentToSend.analysis?.amount) {
+          setChatMessages(prev => [...prev, {
+            id: Date.now() + 1,
+            role: 'assistant',
+            content: '첨부한 영수증에서 금액을 정확히 읽지 못했습니다. 금액을 텍스트로 같이 적어주거나 다시 선명한 사진으로 올려주세요.',
+            timestamp: new Date().toLocaleTimeString()
+          }]);
+          return;
+        }
+
+        const claimContent = deriveReceiptClaimContent(promptText, attachmentToSend);
+        try {
+          const created = await createClaimRecord({
+            content: claimContent,
+            amount: attachmentToSend.analysis.amount,
+            receiptUrl: attachmentToSend.dataUrl,
+            ledgerDate: attachmentToSend.analysis.purchaseDate,
+            ledgerMemo: claimContent,
+            syncToLedger: true
+          }, '채팅에서 영수증 청구를 등록하려면 관리자 비밀번호를 입력해주세요.');
+          if (!created) {
+            setChatMessages(prev => [...prev, {
+              id: Date.now() + 2,
+              role: 'assistant',
+              content: '관리자 비밀번호 확인이 취소되어 영수증 청구를 등록하지 않았습니다.',
+              timestamp: new Date().toLocaleTimeString()
+            }]);
+            return;
+          }
+        } catch (error: any) {
+          setChatMessages(prev => [...prev, {
+            id: Date.now() + 2,
+            role: 'assistant',
+            content: error?.message || '영수증 청구 등록 중 오류가 발생했습니다.',
+            timestamp: new Date().toLocaleTimeString()
+          }]);
+          return;
+        }
+
+        if (attachmentToSend.remember) {
+          rememberChatReceipt(attachmentToSend, claimContent);
+        }
+
+        setChatMessages(prev => [...prev, {
+          id: Date.now() + 2,
+          role: 'assistant',
+          content: [
+            '영수증 청구를 등록했습니다.',
+            `- 청구 내역: ${claimContent}`,
+            `- 금액: ₩${attachmentToSend.analysis.amount.toLocaleString()}`,
+            `- 구매일: ${attachmentToSend.analysis.purchaseDate || '확인 필요'}`,
+            attachmentToSend.analysis.items ? `- 분석 항목: ${attachmentToSend.analysis.items}` : ''
+          ].filter(Boolean).join('\n'),
+          timestamp: new Date().toLocaleTimeString()
+        }]);
+        return;
+      }
+
+      const importedTransactions = detectLedgerTransactionsFromChat(trimmedText);
       if (importedTransactions.length > 0) {
-        const shouldWriteLedger = hasExplicitWriteIntent(text.trim());
+        const shouldWriteLedger = hasExplicitWriteIntent(trimmedText);
         const verifiedPassword = shouldWriteLedger ? await getVerifiedAdminPassword({
           forcePrompt: true,
           promptMessage: 'AI 채팅에서 입출금 엑셀 내역으로 장부를 업데이트하려면 관리자 비밀번호를 다시 입력해주세요.'
@@ -1252,7 +1982,7 @@ export default function App() {
         return;
       }
 
-      const summaryContext = getPaymentSummaryForAI(freshTransactions, loginName);
+      const summaryContext = `${getPaymentSummaryForAI(freshTransactions, loginName)}${buildReceiptMemoryContext()}${buildReceiptAttachmentContext(attachmentToSend)}`;
 
       const aiMsgId = Date.now() + 1;
       const initialAiMsg: ChatMessage = {
@@ -1265,12 +1995,12 @@ export default function App() {
 
       // Filter out initial greeting (Assistant) if it's the first message, to ensure History starts with User
       // Re-read chatMessages after adding initialAiMsg to get complete history
-      const validHistory = [...chatMessages].filter((msg, index) => !(index === 0 && msg.role === 'assistant'));
+      const validHistory = [...updatedMessages].filter((msg, index) => !(index === 0 && msg.role === 'assistant'));
 
       let currentProvider = aiProvider;
       let stream;
 
-      stream = streamChatResponse(validHistory, text.trim(), currentProvider, summaryContext, loginName || 'Guest');
+      stream = streamChatResponse(validHistory, promptText, currentProvider, summaryContext, loginName || 'Guest');
 
       let fullAnswer = "";
       for await (const chunk of stream) {
@@ -1280,7 +2010,11 @@ export default function App() {
         ));
       }
 
-      await finishResponse(fullAnswer, aiMsgId, updatedMessages, text.trim());
+      if (attachmentToSend?.kind === 'receipt' && attachmentToSend?.remember) {
+        rememberChatReceipt(attachmentToSend, promptText);
+      }
+
+      await finishResponse(fullAnswer, aiMsgId, updatedMessages, promptText);
       // Fallback logic moved to outer catch.
     } catch (err: any) {
       handleChatError(err, (chatMessages.filter(m => m.role === 'assistant').slice(-1)[0]?.id ?? Date.now()));
@@ -1320,36 +2054,23 @@ export default function App() {
         return;
       }
 
-      // 관리자 권한 확인 후 비밀번호 한 번 더 확인
-      const verifyAdminPasswordForAI = async (): Promise<boolean> => {
-        try {
-          const pwd = await prompt('데이터 수정을 위해 관리자 비밀번호를 확인해주세요.') || '';
-          if (!pwd) return false;
-          const res = await fetch('/api/auth', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ password: pwd })
-          });
-          const result = await res.json() as any;
-          if (result.success) {
-            setAdminPassword(pwd);
-            return true;
-          }
-          return false;
-        } catch (err) {
-          return false;
+      let verifiedPassword: string | null | undefined;
+      const getAiWritePassword = async () => {
+        if (verifiedPassword !== undefined) {
+          return verifiedPassword;
         }
-      };
 
-      // 관리자 권한 확인 후 JSON 처리
-      const verifiedPassword = await getVerifiedAdminPassword({
-        forcePrompt: true,
-        promptMessage: 'AI가 추출한 JSON으로 장부를 수정하려면 관리자 비밀번호를 다시 입력해주세요.'
-      });
-      if (!verifiedPassword) {
-        alert('관리자 비밀번호가 일치하지 않습니다. 데이터 수정이 취소되었습니다.');
-        return;
-      }
+        verifiedPassword = await getVerifiedAdminPassword({
+          forcePrompt: true,
+          promptMessage: 'AI가 추출한 JSON으로 장부를 수정하려면 관리자 비밀번호를 다시 입력해주세요.'
+        });
+
+        if (!verifiedPassword) {
+          alert('관리자 비밀번호가 일치하지 않습니다. 데이터 수정이 취소되었습니다.');
+        }
+
+        return verifiedPassword;
+      };
 
       if (jsonMatches) {
         for (const jsonStr of jsonMatches) {
@@ -1381,9 +2102,13 @@ export default function App() {
 
               const { merged, added } = mergeTransactionsWithoutDuplicates(transactions, validTransactions);
               if (added.length > 0) {
+                const nextVerifiedPassword = await getAiWritePassword();
+                if (!nextVerifiedPassword) {
+                  return;
+                }
                 isFromDBRef.current = true;
                 setTransactions(merged);
-                await saveLedger(merged, false, verifiedPassword);
+                await saveLedger(merged, false, nextVerifiedPassword);
               }
               continue;
             }
@@ -1397,9 +2122,13 @@ export default function App() {
 
                 const { merged, added } = mergeTransactionsWithoutDuplicates(transactions, validTransactions);
                 if (added.length > 0) {
+                  const nextVerifiedPassword = await getAiWritePassword();
+                  if (!nextVerifiedPassword) {
+                    return;
+                  }
                   isFromDBRef.current = true;
                   setTransactions(merged);
-                  await saveLedger(merged, false, verifiedPassword);
+                  await saveLedger(merged, false, nextVerifiedPassword);
                 }
                 continue;
               }
@@ -1426,7 +2155,11 @@ export default function App() {
               };
               // DB에 저장 (동기 balance 계산 후 setTransactions로 자동 재계산)
               try {
-                await saveLedger([tx, ...transactions], false, verifiedPassword);
+                const nextVerifiedPassword = await getAiWritePassword();
+                if (!nextVerifiedPassword) {
+                  return;
+                }
+                await saveLedger([tx, ...transactions], false, nextVerifiedPassword);
               } catch (err) {
                 console.error('Transaction save failed:', err);
               }
@@ -1434,62 +2167,31 @@ export default function App() {
 
             // isNotice 처리
             if (parsed.isNotice) {
-              const noticeData = {
+              setSuggestedNotice({
                 user: loginName,
                 content: parsed.content || '',
                 date: formatDate(parsed.date || new Date().toISOString().slice(0, 10)),
-                timestamp: Date.now()
-              };
-              // 공지사항 저장
-              try {
-                const res = await fetch('/api/notices', {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': verifiedPassword
-                  },
-                  body: JSON.stringify(noticeData)
-                });
-                if (res.ok) {
-                  const result = await res.json().catch(() => ({}));
-                  alert(formatKakaoNotificationSummary('공지사항', result));
-                  fetchNotices();
-                }
-              } catch (err) {
-                alert('공지 등록 실패: ' + err.message);
-              }
+                type: parsed.type || 'general',
+                meetingDate: parsed.meetingDate || null,
+                meetingTime: parsed.meetingTime || null,
+                meetingLocation: parsed.meetingLocation || null
+              });
+              continue;
             }
 
             // isEvent 처리
             if (parsed.isEvent) {
-              const eventData = {
+              setSuggestedEvent({
                 user: loginName,
                 date: formatDate(parsed.date || new Date().toISOString().slice(0, 10)),
                 title: parsed.title || '',
-                timestamp: Date.now()
-              };
-              try {
-                const res = await fetch('/api/events', {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': verifiedPassword
-                  },
-                  body: JSON.stringify(eventData)
-                });
-                if (res.ok) {
-                  const result = await res.json().catch(() => ({}));
-                  alert(formatKakaoNotificationSummary('일정', result));
-                  fetchEvents();
-                }
-              } catch (err) {
-                alert('일정 등록 실패: ' + err.message);
-              }
+              });
+              continue;
             }
 
             // isVote 처리
             if (parsed.isVote) {
-              const voteData = {
+              setSuggestedVote({
                 title: parsed.title || '',
                 options: parsed.options || [],
                 createdBy: loginName,
@@ -1497,24 +2199,8 @@ export default function App() {
                 active: 1,
                 isMeetingVote: parsed.isMeetingVote || false,
                 meetingLocation: parsed.meetingLocation || null
-              };
-              try {
-                const res = await fetch('/api/votes', {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': verifiedPassword
-                  },
-                  body: JSON.stringify(voteData)
-                });
-                if (res.ok) {
-                  alert('투표가 생성되었습니다!');
-                } else {
-                  alert('투표 생성 실패');
-                }
-              } catch (err) {
-                console.error('Vote creation failed:', err);
-              }
+              });
+              continue;
             }
           } catch (innerE) { /* skip non-JSON matches */ }
         }
@@ -1560,6 +2246,7 @@ export default function App() {
 
   const handleClearChat = () => {
     setChatMessages([]);
+    clearChatAttachment();
 
     // 현재 사용자의 채팅만 삭제
     if (loginName) {
@@ -1700,7 +2387,7 @@ export default function App() {
                       {activeFilterDropdown === 'member' && (
                         <>
                           <button onClick={() => { setFilterContent('all'); setActiveFilterDropdown(null); }} className={`col-span-2 px-3 py-2.5 rounded-xl text-sm font-bold text-center ${filterContent === 'all' ? 'bg-indigo-600 text-white' : 'bg-gray-50 text-gray-700 active:bg-gray-100'}`}>전체 멤버</button>
-                          {MEMBERS_LIST.map(name => (
+                          {memberOptions.map(name => (
                             <button key={name} onClick={() => { setFilterContent(name); setActiveFilterDropdown(null); }} className={`col-span-1 px-3 py-2.5 rounded-xl text-sm font-bold text-center ${filterContent === name ? 'bg-indigo-600 text-white' : 'bg-gray-50 text-gray-700 active:bg-gray-100'}`}>{name}</button>
                           ))}
                         </>
@@ -1724,7 +2411,7 @@ export default function App() {
           {activeTab === 'home' && (
             <HomeGrid
               onNavigate={(tab) => setActiveTab(tab)}
-              onShowClaims={() => setShowClaimModal(true)}
+              onShowClaims={() => openClaimModalWithDraft(null)}
               isAdmin={isAdmin}
               transactions={transactions}
               loginName={loginName}
@@ -1764,19 +2451,19 @@ export default function App() {
           {activeTab === 'community' && (
             <Community
               notices={notices}
+              currentUser={loginName}
+              isAdmin={isAdmin}
+              getVerifiedAdminPassword={getVerifiedAdminPassword}
               onRefreshNotices={fetchNotices}
-              onDeleteAllNotices={() => {
-                if (window.confirm("진짜 모든 소식을 지우겠나?")) {
-                  fetch('/api/notices?id=all', { method: 'DELETE' }).then(() => fetchNotices());
-                }
-              }}
+              onQueueClaimFromReceipt={(receipt) => openClaimModalWithDraft(buildClaimDraftFromReceipt(receipt))}
+              onDeleteAllNotices={handleDeleteAllNotices}
             />
           )}
 
           {activeTab === 'admin' && isAdmin && (
             <AdminPanel
               onUpdateData={handleUpdateData}
-              onShowChatLogs={() => setShowAdminChatLogs(true)}
+              onShowChatLogs={openAdminLogs}
             />
           )}
 
@@ -1821,7 +2508,7 @@ export default function App() {
                     <span className="material-icons-round text-gray-300 ml-auto">chevron_right</span>
                   </button>
                   <button
-                    onClick={() => setShowAdminChatLogs(true)}
+                    onClick={() => { void openAdminLogs(); }}
                     className="w-full flex items-center gap-4 p-4 bg-white rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all active:scale-[0.98]"
                   >
                     <div className="w-12 h-12 bg-indigo-50 rounded-xl flex items-center justify-center">
@@ -1838,52 +2525,53 @@ export default function App() {
         {/* Chat Full-Screen Overlay */}
         {
           showChat && (
-            <div className="absolute inset-0 z-[9999] bg-white flex flex-col animate-fade-in-up">
-              <header className="h-14 bg-gradient-to-r from-blue-600 to-indigo-700 flex items-center justify-between px-4 shrink-0 text-white shadow-md">
-                <div className="flex items-center gap-2">
-                  <span className="material-icons-round text-xl">psychology</span>
-                  <span className="font-bold text-sm">봉구와 대화</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      handleClearChat();
-                    }}
-                    className="h-10 px-3 flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 active:bg-white/30 transition-all text-[11px] font-bold border border-white/20"
-                    title="대화 지우기"
-                  >
-                    <span className="material-icons-round text-sm">delete_sweep</span>
-                    기록 삭제
-                  </button>
-                  <button onClick={() => setShowChat(false)} className="w-14 h-11 flex items-center justify-center rounded-xl bg-red-500 hover:bg-red-600 active:bg-red-700 transition-all shadow-lg ml-1">
-                    <span className="material-icons-round text-2xl">close</span>
-                  </button>
-                </div>
-              </header>
-
-              {/* Fixed Quick Action Buttons */}
-              <div className="shrink-0 px-4 py-2 bg-white border-b border-gray-100 flex gap-2 overflow-x-auto no-scrollbar">
-                {
-                  quickPrompts.map((prompt, idx) => (
+            <div className="fixed inset-0 z-[9999] h-[100svh] bg-gray-50 flex flex-col animate-fade-in-up overflow-hidden">
+              <div className="sticky top-0 z-20 shrink-0 shadow-sm">
+                <header className="h-12 bg-gradient-to-r from-blue-600 to-indigo-700 flex items-center justify-between px-3 text-white">
+                  <div className="flex items-center gap-2">
+                    <span className="material-icons-round text-lg">psychology</span>
+                    <span className="font-bold text-[13px]">봉구와 대화</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
                     <button
-                      key={idx}
-                      onClick={() => handleSendMessage(prompt)}
-                      disabled={isTyping}
-                      className="shrink-0 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 text-blue-700 rounded-full text-xs font-bold transition-all border border-blue-100 disabled:opacity-50"
+                      onClick={() => {
+                        handleClearChat();
+                      }}
+                      className="flex h-9 items-center gap-1 rounded-xl border border-white/20 bg-white/10 px-2.5 text-[10px] font-bold transition-all hover:bg-white/20 active:bg-white/30"
+                      title="대화 지우기"
                     >
-                      {prompt}
+                      <span className="material-icons-round text-sm">delete_sweep</span>
+                      기록 삭제
                     </button>
-                  ))
-                }
+                    <button onClick={() => setShowChat(false)} className="ml-1 flex h-9 w-11 items-center justify-center rounded-xl bg-red-500 transition-all shadow-lg hover:bg-red-600 active:bg-red-700">
+                      <span className="material-icons-round text-xl">close</span>
+                    </button>
+                  </div>
+                </header>
+
+                <div className="flex gap-1.5 overflow-x-auto border-b border-gray-100 bg-white/95 px-3 py-1.5 backdrop-blur-md no-scrollbar">
+                  {
+                    quickPrompts.map((prompt, idx) => (
+                      <button
+                        key={idx}
+                        onClick={() => handleSendMessage(prompt)}
+                        disabled={isTyping}
+                        className="shrink-0 rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700 transition-all hover:bg-blue-100 active:bg-blue-200 disabled:opacity-50"
+                      >
+                        {prompt}
+                      </button>
+                    ))
+                  }
+                </div>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50 flex flex-col no-scrollbar">
+              <div className="flex flex-1 flex-col space-y-3 overflow-y-auto bg-gray-50 px-3 pt-3 pb-28 no-scrollbar">
                 {chatMessages.length === 0 && (
-                  <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 mt-4 text-center">
-                    <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                      <span className="material-icons-round text-white text-2xl">psychology</span>
+                  <div className="mt-2 rounded-2xl border border-gray-100 bg-white p-4 text-center shadow-sm">
+                    <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-purple-600">
+                      <span className="material-icons-round text-xl text-white">psychology</span>
                     </div>
-                    <p className="text-sm text-gray-700 leading-relaxed">
+                    <p className="text-[13px] leading-relaxed text-gray-700">
                       <span className="font-bold text-blue-600">{loginName || '손님'}</span>! 나 <span className="font-bold text-purple-600">봉구</span>다~ 👋<br />
                       궁금한 거 있으면 바로 물어봐라!<br />
                       위에 추천 질문 눌러도 된다~
@@ -1893,6 +2581,11 @@ export default function App() {
                 {chatMessages.map(msg => (
                   <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                     <div className={`max-w-[80%] group relative`}>
+                      {msg.attachment && (
+                        <div className="mb-2">
+                          <ChatAttachmentCard attachment={msg.attachment} compact />
+                        </div>
+                      )}
                       <div className={`px-4 py-3 rounded-2xl text-sm shadow-sm ${msg.role === 'user'
                         ? 'bg-blue-600 text-white rounded-tr-none'
                         : 'bg-white text-gray-800 rounded-tl-none border border-gray-100'}`}>
@@ -1926,24 +2619,115 @@ export default function App() {
                 <div ref={chatEndRef} />
               </div>
 
-              <div className="p-4 bg-white border-t border-gray-100 flex gap-2 items-center shrink-0">
-                <input
-                  ref={chatInputRef}
-                  type="text"
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-                  placeholder="질문을 입력하세요..."
-                  className="flex-1 bg-gray-50 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
-                  disabled={isTyping}
-                />
-                <button
-                  onClick={() => handleSendMessage()}
-                  disabled={isTyping || !chatInput.trim()}
-                  className="w-12 h-12 bg-blue-600 text-white rounded-xl flex items-center justify-center shadow-lg shadow-blue-200 disabled:opacity-50 transition-all active:scale-95"
-                >
-                  <span className="material-icons-round">send</span>
-                </button>
+              <div className="sticky bottom-0 z-20 shrink-0 bg-gradient-to-t from-gray-50 via-gray-50 to-transparent px-3 pb-2 pt-3">
+                <div className="rounded-[22px] border border-white/70 bg-white/95 px-3 py-2.5 backdrop-blur-xl shadow-[0_-8px_24px_rgba(15,23,42,0.10)]">
+                  {chatAttachment && (
+                    <div className="mb-2">
+                      <ChatAttachmentCard attachment={chatAttachment} compact />
+                    </div>
+                  )}
+                  {isAnalyzingChatAttachment && (
+                    <div className="mb-2 rounded-2xl border border-blue-100 bg-blue-50 px-4 py-2.5 text-xs font-bold text-blue-600">
+                      첨부한 이미지나 파일을 준비하고 있습니다...
+                    </div>
+                  )}
+                  <div className="flex items-end gap-2">
+                    <input
+                      ref={chatImageInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleChatImageUpload}
+                      className="hidden"
+                    />
+                    <input
+                      ref={chatFileInputRef}
+                      type="file"
+                      accept=".txt,.md,.csv,.tsv,.json,.js,.ts,.jsx,.tsx,.html,.css,.xml,.pdf,.xls,.xlsx,.doc,.docx,.hwp"
+                      onChange={handleChatFileUpload}
+                      className="hidden"
+                    />
+                    <button
+                      onClick={() => chatImageInputRef.current?.click()}
+                      disabled={isTyping || isAnalyzingChatAttachment}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 transition-all active:scale-95 disabled:opacity-50"
+                      title="이미지 첨부"
+                    >
+                      <span className="material-icons-round">image</span>
+                    </button>
+                    <button
+                      onClick={() => chatFileInputRef.current?.click()}
+                      disabled={isTyping || isAnalyzingChatAttachment}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-700 transition-all active:scale-95 disabled:opacity-50"
+                      title="파일 첨부"
+                    >
+                      <span className="material-icons-round">attach_file</span>
+                    </button>
+                    <div className="flex-1 rounded-2xl bg-gray-50 px-3 py-2">
+                      <textarea
+                        ref={chatInputRef}
+                        value={chatInput}
+                        onChange={(e) => setChatInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                            e.preventDefault();
+                            handleSendMessage();
+                          }
+                        }}
+                        placeholder="엑셀 표를 붙여넣거나 이미지·파일을 첨부해 대화하세요. 전송은 Ctrl+Enter 입니다."
+                        className="min-h-[48px] w-full resize-none border-none bg-transparent px-1 py-1 text-sm outline-none"
+                        disabled={isTyping}
+                        rows={2}
+                      />
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {chatAttachment?.kind === 'receipt' && (
+                            <label className="flex items-center gap-2 text-[11px] font-bold text-slate-500">
+                              <input
+                                type="checkbox"
+                                checked={rememberReceiptInChat}
+                                onChange={(e) => setRememberReceiptInChat(e.target.checked)}
+                                className="h-4 w-4 rounded border-gray-300 text-blue-600"
+                              />
+                              영수증 분석 기억하기
+                            </label>
+                          )}
+                          {chatAttachment?.kind === 'receipt' && chatAttachment.analysis?.amount ? (
+                            <button
+                              onClick={() => openClaimModalWithDraft(buildClaimDraftFromReceipt({
+                                amount: chatAttachment.analysis?.amount,
+                                purchaseDate: chatAttachment.analysis?.purchaseDate,
+                                items: chatAttachment.analysis?.items,
+                                dataUrl: chatAttachment.dataUrl,
+                                merchant: chatAttachment.analysis?.merchant,
+                              }))}
+                              className="rounded-full bg-blue-100 px-3 py-1.5 text-[11px] font-black text-blue-700"
+                            >
+                              영수증 청구
+                            </button>
+                          ) : null}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[10px] font-bold text-slate-400">줄바꿈은 Enter, 전송은 Ctrl+Enter</span>
+                          {chatAttachment && (
+                            <button
+                              onClick={clearChatAttachment}
+                              className="text-[11px] font-bold text-slate-400 hover:text-slate-600"
+                            >
+                              첨부 지우기
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => handleSendMessage()}
+                      disabled={isTyping || (!chatInput.trim() && !chatAttachment)}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-200 transition-all active:scale-95 disabled:opacity-50"
+                    >
+                      <span className="material-icons-round">send</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           )
@@ -2239,8 +3023,16 @@ export default function App() {
 
         {/* Claim Modal Rendering */}
         {showClaimModal && (
-          <ClaimModal
-            onClose={() => setShowClaimModal(false)}
+            <ClaimModal
+              onClose={() => {
+                setShowClaimModal(false);
+                setClaimDraft(null);
+            }}
+            loginName={loginName}
+            isAdmin={isAdmin}
+            initialDraft={claimDraft}
+            getVerifiedAdminPassword={getVerifiedAdminPassword}
+            onSyncToLedger={syncClaimToLedger}
           />
         )}
 
@@ -2264,6 +3056,8 @@ export default function App() {
               events={events}
               onClose={() => setShowCalendar(false)}
               currentUser={loginName}
+              isAdmin={isAdmin}
+              getVerifiedAdminPassword={getVerifiedAdminPassword}
               onRefreshEvents={fetchEvents}
             />
           )
@@ -2289,11 +3083,23 @@ export default function App() {
               </header>
               <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-gray-50 no-scrollbar">
                 {(() => {
-                  const grouped: Record<string, { total: number, items: Transaction[] }> = {};
+                  const grouped: Record<string, { year: number; month: number; total: number; items: Transaction[] }> = {};
                   transactions.forEach(tx => {
                     if (tx.withdrawal > 0) {
-                      const monthKey = tx.date.substring(0, 5); // YY.MM
-                      if (!grouped[monthKey]) grouped[monthKey] = { total: 0, items: [] };
+                      const parsed = parseTransactionDate(tx.date);
+                      if (!parsed) {
+                        return;
+                      }
+
+                      const monthKey = `${parsed.year}.${String(parsed.month).padStart(2, '0')}`;
+                      if (!grouped[monthKey]) {
+                        grouped[monthKey] = {
+                          year: parsed.year,
+                          month: parsed.month,
+                          total: 0,
+                          items: []
+                        };
+                      }
                       grouped[monthKey].total += tx.withdrawal;
                       grouped[monthKey].items.push(tx);
                     }
@@ -2308,19 +3114,31 @@ export default function App() {
                   );
 
                   return sorted.map(([month, data]) => (
-                    <div key={month} className="bg-white rounded-3xl p-5 shadow-sm border border-gray-100">
-                      <div className="flex justify-between items-center mb-4 border-b border-gray-50 pb-3">
-                        <h3 className="text-lg font-extrabold text-gray-800">20{month} 지출</h3>
-                        <span className="text-xl font-bold text-red-500">-₩{data.total.toLocaleString()}</span>
+                    <div key={month} className="rounded-[28px] border border-gray-100 bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.06)]">
+                      <div className="mb-4 flex items-center justify-between border-b border-gray-100 pb-3">
+                        <h3 className="text-lg font-black tracking-tighter text-slate-900 sm:text-[28px]">
+                          {data.year}.{String(data.month).padStart(2, '0')} 지출
+                        </h3>
+                        <span className="text-xl font-black tracking-tighter text-red-500">
+                          -₩{data.total.toLocaleString()}
+                        </span>
                       </div>
-                      <div className="space-y-3">
-                        {data.items.map(tx => (
-                          <div key={tx.id} className="flex justify-between items-center text-sm">
-                            <div className="flex flex-col gap-0.5">
-                              <span className="font-bold text-gray-700">{tx.content}</span>
-                              <span className="text-[10px] text-gray-400">{tx.date}</span>
+                      <div className="space-y-5">
+                        {[...data.items]
+                          .sort((left, right) => right.id - left.id)
+                          .map(tx => (
+                          <div key={tx.id} className="flex items-start justify-between gap-4">
+                            <div className="min-w-0 flex-1">
+                              <span className="block text-base font-black leading-tight text-slate-800">
+                                {getLedgerTransactionTitle(tx)}
+                              </span>
+                              <span className="mt-1 block text-[11px] font-semibold text-slate-400">
+                                {tx.date}
+                              </span>
                             </div>
-                            <span className="text-gray-600 font-medium whitespace-nowrap">₩{tx.withdrawal.toLocaleString()}</span>
+                            <span className="whitespace-nowrap pt-1 text-lg font-semibold tracking-tight text-slate-600">
+                              ₩{tx.withdrawal.toLocaleString()}
+                            </span>
                           </div>
                         ))}
                       </div>

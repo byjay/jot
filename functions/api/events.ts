@@ -73,3 +73,44 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
         return errorResponse(e.message);
     }
 };
+
+export const onRequestPut: PagesFunction<Env> = async (context) => {
+    try {
+        const { env, request } = context;
+
+        if (!(await verifyAdmin(request, env))) {
+            return unauthorizedResponse();
+        }
+
+        const url = new URL(request.url);
+        const body: any = await request.json();
+        const id = Number(url.searchParams.get("id") || body.id);
+        const user = String(body.user ?? '').trim();
+        const date = String(body.date ?? '').trim();
+        const title = String(body.title ?? '').trim();
+
+        if (!Number.isFinite(id) || id <= 0) {
+            return errorResponse("ID required", 400);
+        }
+
+        if (!title) {
+            return errorResponse("Title required", 400);
+        }
+
+        if (!date) {
+            return errorResponse("Date required", 400);
+        }
+
+        if (!user) {
+            return errorResponse("User required", 400);
+        }
+
+        await env.DB.prepare(
+            "UPDATE events SET user = ?, date = ?, title = ? WHERE id = ?"
+        ).bind(user, date, title, id).run();
+
+        return successResponse({ success: true, id });
+    } catch (e: any) {
+        return errorResponse(e.message);
+    }
+};

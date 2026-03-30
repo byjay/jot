@@ -9,6 +9,23 @@ interface Env {
     GROQ_API_KEY_2?: string;
 }
 
+const ensureChatLogTable = async (db?: D1Database) => {
+    if (!db) {
+        return;
+    }
+
+    await db.prepare(`
+        CREATE TABLE IF NOT EXISTS chat_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user TEXT NOT NULL,
+            role TEXT NOT NULL,
+            content TEXT NOT NULL,
+            provider TEXT,
+            timestamp INTEGER NOT NULL
+        )
+    `).run();
+};
+
 // Groq 모델 순환 풀 (a.html의 openai/gpt-oss-120b 포함)
 const GROQ_MODEL_POOL = [
     "llama-3.3-70b-versatile",
@@ -134,6 +151,8 @@ interface ChatRequestBody {
 
 export const onRequestPost = async (context: { request: Request, env: Env, waitUntil: (promise: Promise<any>) => void }) => {
     const { request, env } = context;
+
+    await ensureChatLogTable(env.DB);
 
     let body: ChatRequestBody;
     try {
