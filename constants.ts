@@ -1,6 +1,6 @@
 import { Transaction } from './types';
 
-export const BUILD_TIME = '2026-04-30 13:20';
+export const BUILD_TIME = '2026-04-30 13:38';
 export const DATA_SYNC_DATE = '2026-04-28 00:26';
 
 // Initial data processed from the provided historical records
@@ -11,7 +11,6 @@ export const INITIAL_DATA: Transaction[] = [
   { id: 295, date: '26.04.25', transactionTime: '14:22', rawContent: '이금자', content: '배정길', withdrawal: 0, deposit: 30000, balance: 2082050, memo: '' },
   { id: 294, date: '26.04.20', transactionTime: '11:30', rawContent: '곽상태', content: '곽상태', withdrawal: 0, deposit: 20000, balance: 2052050, memo: '' },
   { id: 293, date: '26.04.18', transactionTime: '09:14', rawContent: '@이자', content: '@이자', withdrawal: 0, deposit: 81, balance: 2032050, memo: '예금결산이자' },
-  { id: 292, date: '26.04.17', transactionTime: '16:03', rawContent: '씨유(CU)정관이지', content: '씨유(CU)정관이지', withdrawal: 4500, deposit: 0, balance: 2031969, memo: '' },
   { id: 291, date: '26.04.05', transactionTime: '20:59', rawContent: '황상호', content: '황상호', withdrawal: 0, deposit: 30000, balance: 2036469, memo: '' },
   { id: 290, date: '26.04.03', transactionTime: '08:50', rawContent: '이한욱', content: '이한욱', withdrawal: 0, deposit: 30000, balance: 2006469, memo: '' },
   { id: 289, date: '26.03.30', rawContent: '!정규모임', content: '!정규모임', withdrawal: 653100, deposit: 0, balance: 1976469, memo: '3월정규모임' },
