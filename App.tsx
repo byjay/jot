@@ -2017,14 +2017,16 @@ export default function App() {
   // Login Overlay (SOL Style)
   if (!isLoggedIn) {
     return (
-      <div className="app-login-bg flex min-h-[100svh] items-center justify-center px-5 py-6">
-        <div className="w-full max-w-[380px] overflow-hidden rounded-[30px] border border-white/80 bg-white/[0.88] p-5 text-center shadow-[0_28px_80px_rgba(15,23,42,0.16)] ring-1 ring-emerald-100/70 backdrop-blur-2xl animate-fade-in-up">
-          <div className="mx-auto mb-5 flex h-[60px] w-[60px] items-center justify-center rounded-[22px] bg-slate-950 text-yellow-300 shadow-xl shadow-emerald-200/50">
-            <span className="material-icons-round text-3xl">lock_open</span>
+      <div className="app-login-bg relative flex min-h-[100svh] items-center justify-center overflow-hidden px-5 py-6">
+        <div className="pointer-events-none absolute -left-24 -top-20 h-64 w-64 rounded-full bg-[#FEE500]/45 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 -right-20 h-80 w-80 rounded-full bg-[#03C75A]/35 blur-3xl" />
+        <div className="relative w-full max-w-[380px] overflow-hidden rounded-[30px] border border-[#03C75A]/20 bg-white/[0.94] p-5 text-center shadow-[0_32px_90px_rgba(15,23,42,0.16)] ring-1 ring-white/80 backdrop-blur-2xl animate-fade-in-up sm:p-6">
+          <div className="mx-auto mb-5 flex h-[60px] w-[60px] items-center justify-center rounded-[22px] bg-slate-950 text-[#FEE500] shadow-[0_14px_30px_rgba(15,23,42,0.18)]">
+            <span className="material-icons-round text-[32px]">lock_open</span>
           </div>
-          <p className="mb-2 text-[11px] font-black uppercase tracking-[0.22em] text-emerald-700/75">Private Ledger App</p>
-          <h1 className="mb-2 text-3xl font-black tracking-tight text-slate-950">사이좋계</h1>
-          <p className="mb-6 text-sm font-semibold leading-relaxed text-slate-500">
+          <p className="mb-2 text-[11px] font-black uppercase tracking-[0.26em] text-[#03C75A]">Private Ledger App</p>
+          <h1 className="mb-2 text-[32px] font-black leading-none tracking-tight text-slate-950">사이좋계</h1>
+          <p className="mb-6 text-sm font-bold leading-relaxed text-slate-500">
             함께 쓰는 장부, 일정, 공지를<br />
             한 화면에서 빠르게 확인합니다.
           </p>
@@ -2038,26 +2040,26 @@ export default function App() {
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
-            className="mb-3 w-full rounded-[18px] border border-emerald-100 bg-white/[0.78] px-4 py-3.5 text-center text-base font-black text-slate-900 outline-none transition-all placeholder:font-semibold placeholder:text-slate-400 focus:border-emerald-400 focus:bg-white focus:shadow-[0_0_0_4px_rgba(34,197,94,0.14)]"
+            className="mb-3 w-full rounded-[18px] border border-[#03C75A]/25 bg-white px-4 py-4 text-center text-base font-black text-slate-950 outline-none transition-all placeholder:font-black placeholder:text-slate-400 focus:border-[#03C75A] focus:shadow-[0_0_0_4px_rgba(3,199,90,0.13)]"
             onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
           />
           {loginError && <p className="mb-3 text-xs font-medium text-red-500">{loginError}</p>}
 
           <button
             onClick={handleLogin}
-            className="w-full rounded-[18px] bg-slate-950 py-3.5 text-base font-black text-yellow-300 shadow-xl shadow-emerald-200/60 transition-all active:scale-[0.98] hover:bg-slate-900"
+            className="w-full rounded-[18px] bg-slate-950 py-4 text-base font-black text-[#FEE500] shadow-[0_16px_32px_rgba(15,23,42,0.20)] transition-all active:scale-[0.98] hover:bg-slate-900"
           >
             입장하기
           </button>
           <div className="mt-5 grid grid-cols-3 gap-2 text-left">
             {[
-              ['장부', '잔액 확인', 'bg-yellow-50 text-yellow-700'],
-              ['모임', '공지 공유', 'bg-emerald-50 text-emerald-700'],
-              ['청구', '영수증 등록', 'bg-lime-50 text-lime-700'],
+              ['장부', '잔액 확인', 'bg-[#FFF8B5] text-slate-950 border-[#FEE500]'],
+              ['모임', '공지 공유', 'bg-[#F7FBF8] text-slate-950 border-[#03C75A]/20'],
+              ['청구', '영수증 등록', 'bg-[#F8FFE7] text-slate-950 border-lime-200'],
             ].map(([title, subtitle, chipClass]) => (
-              <div key={title} className={`rounded-[16px] p-3 ${chipClass}`}>
+              <div key={title} className={`rounded-[16px] border p-3 ${chipClass}`}>
                 <p className="text-xs font-black text-slate-900">{title}</p>
-                <p className="mt-1 text-[10px] font-bold opacity-75">{subtitle}</p>
+                <p className="mt-1 text-[10px] font-black text-[#03C75A]">{subtitle}</p>
               </div>
             ))}
           </div>

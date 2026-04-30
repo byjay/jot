@@ -39,6 +39,46 @@ body {
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0));
   transform: skewY(-9deg);
 }
+
+.jot-page {
+  background: linear-gradient(180deg, #ffffff 0%, #f7fbf8 52%, #eef8f1 100%) !important;
+}
+
+.jot-panel {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border: 1px solid rgba(3, 199, 90, 0.22) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 8px 22px rgba(3, 199, 90, 0.08) !important;
+}
+
+.jot-card {
+  background: #ffffff !important;
+  border: 2px solid rgba(3, 199, 90, 0.22) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06) !important;
+}
+
+.jot-tab-shell {
+  background: #fff8b5 !important;
+  border: 2px solid #fee500 !important;
+  border-radius: 18px !important;
+}
+
+.jot-kakao-active {
+  background: #111827 !important;
+  color: #fee500 !important;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.2) !important;
+}
+
+.jot-naver-text {
+  color: #03c75a !important;
+}
+
+.jot-kakao-chip {
+  background: #fee500 !important;
+  border-color: #e7d200 !important;
+  color: #111827 !important;
+}
 @keyframes float {
   0% {
     transform: translateY(0px);

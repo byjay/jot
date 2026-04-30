@@ -140,31 +140,31 @@ export default function Dashboard({
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#f5f7fa] animate-fade-in">
+    <div className="jot-page flex flex-col h-full animate-fade-in">
 
       {/* Top Navigation Switch - Compact (Light Theme) */}
       <div className="pt-2 px-4 pb-1">
-        <div className="flex bg-gray-100 p-1 rounded-xl relative h-12 items-center">
+        <div className="jot-tab-shell flex p-1 relative h-12 items-center">
           <button
             onClick={() => setMainView('ledger')}
-            className={`flex-1 h-full text-xs font-bold rounded-lg transition-all z-10 flex items-center justify-center ${mainView === 'ledger' ? 'text-white' : 'text-gray-500'}`}
+            className={`flex-1 h-full text-xs font-black rounded-xl transition-all z-10 flex items-center justify-center ${mainView === 'ledger' ? 'text-yellow-300' : 'text-slate-500'}`}
           >
             거래 내역
           </button>
           <button
             onClick={() => setMainView('members')}
-            className={`flex-1 h-full text-xs font-bold rounded-lg transition-all z-10 flex items-center justify-center ${mainView === 'members' ? 'text-white' : 'text-gray-500'}`}
+            className={`flex-1 h-full text-xs font-black rounded-xl transition-all z-10 flex items-center justify-center ${mainView === 'members' ? 'text-yellow-300' : 'text-slate-500'}`}
           >
             멤버 현황
           </button>
-          <div className={`absolute top-1 bottom-1 w-[calc(50%-4px)] bg-indigo-600 rounded-lg shadow-md transition-all duration-300 ease-in-out ${mainView === 'ledger' ? 'left-1' : 'left-[calc(50%)]'}`}></div>
+          <div className={`absolute top-1 bottom-1 w-[calc(50%-4px)] bg-slate-950 rounded-xl shadow-md transition-all duration-300 ease-in-out ${mainView === 'ledger' ? 'left-1' : 'left-[calc(50%)]'}`}></div>
         </div>
       </div>
 
       {/* ======================= LEDGER VIEW ======================= */}
       {mainView === 'ledger' && (
         <>
-          <div className="bg-white/90 backdrop-blur sticky top-0 z-20 px-5 py-3 border-b border-gray-100 shadow-sm transition-all">
+          <div className="jot-panel sticky top-0 z-20 mx-4 mt-2 px-5 py-3 backdrop-blur transition-all">
             <div className="flex justify-between items-center mb-0.5">
               <span className="text-gray-500 text-[10px] font-medium tracking-wider uppercase">현재 잔액</span>
             </div>
@@ -173,14 +173,14 @@ export default function Dashboard({
             </div>
           </div>
 
-          <div className="flex-1 overflow-visible p-0 pb-24 bg-[#f5f7fa]">
+          <div className="flex-1 overflow-visible p-0 pb-24">
             {groupedTransactions.map(([month, txs]) => (
               <div key={month} className="mb-2">
-                <div className="bg-[#f5f7fa]/95 sticky top-[125px] z-10 px-5 py-2 flex items-center gap-3 border-b border-gray-200/50 backdrop-blur-sm">
+                <div className="jot-page sticky top-[125px] z-10 px-5 py-2 flex items-center gap-3 border-b border-[#03C75A]/15 backdrop-blur-sm">
                   <span className="text-xs font-bold text-gray-500">{month}</span>
                   <div className="h-px flex-1 bg-gray-200"></div>
                 </div>
-                <div className="divide-y divide-gray-100 bg-white shadow-sm mx-4 rounded-2xl overflow-hidden mt-1">
+                <div className="jot-panel divide-y divide-gray-100 mx-4 overflow-hidden mt-1">
                   {txs.map((t) => {
                     const isDeposit = t.deposit > 0;
                     const isSystem = t.content.startsWith('@') || t.content.startsWith('!');
@@ -215,7 +215,7 @@ export default function Dashboard({
                         {/* Amount & Balance in one compact block */}
                         <div className="flex items-center gap-4 shrink-0 pl-2">
                           <div className="text-right min-w-[70px]">
-                            <span className={`text-[13px] font-black tracking-tighter ${isDeposit ? 'text-blue-600' : 'text-rose-500'}`}>
+                            <span className={`text-[13px] font-black tracking-tighter ${isDeposit ? 'text-[#03C75A]' : 'text-rose-500'}`}>
                               {isDeposit ? '+' : '-'}{formatMoney(isDeposit ? t.deposit : t.withdrawal)}
                             </span>
                           </div>
@@ -257,9 +257,9 @@ export default function Dashboard({
       {/* ======================= MEMBERS VIEW ======================= */}
       {mainView === 'members' && (
         <div className="flex-1 flex flex-col">
-          <div className="px-5 pt-4 pb-4 bg-white">
+          <div className="jot-page px-5 pt-4 pb-4">
             <div className="flex justify-end mb-4">
-              <div className="flex bg-gray-100 rounded-lg p-1">
+              <div className="jot-tab-shell flex p-1">
                 <button onClick={() => setMemberViewMode('status')} className={`px-3 py-1.5 text-[11px] font-bold rounded-md transition-all flex items-center gap-1 ${memberViewMode === 'status' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-400'}`}>
                   <span className="material-icons-round text-[14px]">savings</span> 납부현황
                 </button>
@@ -299,7 +299,7 @@ export default function Dashboard({
               <div className="space-y-3 animate-fade-in-right">
                 <h2 className="text-xs text-gray-400 font-bold mb-3 ml-1 uppercase tracking-wider">미납 상세 내역</h2>
                 {unpaidData.length === 0 ? (
-                  <div className="text-center py-12 bg-white rounded-2xl border border-gray-100 shadow-sm">
+                  <div className="jot-panel text-center py-12">
                     <div className="w-16 h-16 bg-green-50 text-green-500 rounded-full flex items-center justify-center mx-auto mb-3">
                       <span className="material-icons-round text-3xl">check_circle</span>
                     </div>
@@ -310,7 +310,7 @@ export default function Dashboard({
                   </div>
                 ) : (
                   unpaidData.map(item => (
-                    <div key={item.name} className="bg-white border border-red-100 rounded-2xl p-4 flex items-center justify-between shadow-sm">
+                    <div key={item.name} className="jot-card p-4 flex items-center justify-between">
                       <div className="flex-1">
                         <h3 className="font-bold text-gray-800 text-lg flex items-center gap-2">{item.name}</h3>
                         <p className="text-[11px] text-red-500 mt-1 font-bold bg-red-50 inline-block px-2 py-0.5 rounded-full">{item.labels}</p>
@@ -342,7 +342,7 @@ export default function Dashboard({
                   const years = Object.keys(historyByYear).map(Number).sort((a, b) => b - a);
 
                   return (
-                    <div key={stat.name} className={`rounded-2xl overflow-hidden transition-all duration-300 border ${isExpanded ? 'bg-white border-blue-200 ring-2 ring-blue-50 shadow-md' : 'bg-white border-gray-100 hover:border-blue-100 shadow-sm'}`}>
+                    <div key={stat.name} className={`jot-card overflow-hidden transition-all duration-300 ${isExpanded ? 'ring-2 ring-[#03C75A]/15' : ''}`}>
                       <div
                         onClick={() => setSelectedMember(isExpanded ? null : stat.name)}
                         className="flex items-center justify-between p-4 cursor-pointer active:bg-gray-50"

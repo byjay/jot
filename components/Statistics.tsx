@@ -288,21 +288,21 @@ export default function Statistics({ transactions }: StatisticsProps) {
     : '';
 
   return (
-    <div className="p-4 space-y-5 pb-24 overflow-y-auto">
+    <div className="jot-page p-4 space-y-5 pb-24 overflow-y-auto">
 
       {/* View Toggle + Navigation */}
       <div className="flex items-center justify-between gap-2">
         {/* View Mode Toggle */}
-        <div className="flex bg-gray-100 p-0.5 rounded-lg">
+        <div className="jot-tab-shell flex p-1">
           <button
             onClick={() => setViewMode('monthly')}
-            className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${viewMode === 'monthly' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500'}`}
+            className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${viewMode === 'monthly' ? 'jot-kakao-active' : 'text-slate-500'}`}
           >
             월별
           </button>
           <button
             onClick={() => setViewMode('yearly')}
-            className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${viewMode === 'yearly' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500'}`}
+            className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${viewMode === 'yearly' ? 'jot-kakao-active' : 'text-slate-500'}`}
           >
             연별
           </button>
@@ -331,9 +331,9 @@ export default function Statistics({ transactions }: StatisticsProps) {
       </div>
 
       {/* Chart 1: Asset Flow */}
-      <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+      <div className="jot-panel p-4">
         <div className="flex items-center gap-2 mb-3">
-          <span className="material-icons-round text-blue-500 text-lg">bar_chart</span>
+          <span className="material-icons-round text-[#03C75A] text-lg">bar_chart</span>
           <h3 className="text-sm font-bold text-gray-800">
             {viewMode === 'yearly' ? '연별 자산 흐름' : '자산 흐름'}
           </h3>
@@ -345,9 +345,9 @@ export default function Statistics({ transactions }: StatisticsProps) {
 
       {/* Chart 2: Expense Timeline (only for monthly view) */}
       {viewMode === 'monthly' && (
-        <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+        <div className="jot-panel p-4">
           <div className="flex items-center gap-2 mb-3">
-            <span className="material-icons-round text-purple-500 text-lg">trending_down</span>
+            <span className="material-icons-round text-[#03C75A] text-lg">trending_down</span>
             <h3 className="text-sm font-bold text-gray-800">지출 추이</h3>
             <span className="text-[10px] text-gray-400">(모임비 vs 전체)</span>
           </div>
@@ -380,10 +380,10 @@ export default function Statistics({ transactions }: StatisticsProps) {
       )}
 
       {/* Chart 3: Meeting-wise Expenses */}
-      <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+      <div className="jot-panel p-4">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
-            <span className="material-icons-round text-indigo-500 text-lg">receipt_long</span>
+            <span className="material-icons-round text-[#03C75A] text-lg">receipt_long</span>
             <h3 className="text-sm font-bold text-gray-800">모임별 지출 명세</h3>
           </div>
           {/* Year filter */}
@@ -392,7 +392,7 @@ export default function Statistics({ transactions }: StatisticsProps) {
               <button
                 key={y}
                 onClick={() => { setExpenseYear(y); setSelectedExpense(null); }}
-                className={`shrink-0 px-2 py-1 rounded-lg text-[10px] font-bold transition-all ${expenseYear === y ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-50 text-gray-400 hover:bg-gray-100'}`}
+                className={`shrink-0 px-2 py-1 rounded-lg text-[10px] font-bold transition-all ${expenseYear === y ? 'bg-[#FEE500] text-slate-950' : 'bg-white text-slate-500 hover:bg-[#F7FBF8]'}`}
               >
                 {y === 'all' ? '전체' : y.slice(2) + '년'}
               </button>
