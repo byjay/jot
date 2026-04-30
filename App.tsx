@@ -13,7 +13,7 @@ import { getLedgerTransactionTitle } from './services/ledgerDisplay';
 import Dashboard from './components/Dashboard';
 import Statistics from './components/Statistics';
 import Community from './components/Community';
-import AdminPanel from './components/AdminPanel';
+import AdminPanel, { type AdminPanelView } from './components/AdminPanel';
 import HomeGrid from './components/HomeGrid';
 import ClaimModal from './components/ClaimModal';
 import UsageGuide from './components/UsageGuide';
@@ -21,8 +21,8 @@ import CalendarView from './components/CalendarView';
 import AdminChatLogs from './components/AdminChatLogs';
 import AppInstallGuide from './components/AppInstallGuide';
 
-// Build Version: 2026.04.30.1338
-const BUILD_VERSION = '2026.04.30.1338';
+// Build Version: 2026.04.30.1352
+const BUILD_VERSION = '2026.04.30.1352';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -318,6 +318,7 @@ export default function App() {
   // Admin State
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminPassword, setAdminPassword] = useState<string | null>(null);
+  const [adminInitialView, setAdminInitialView] = useState<AdminPanelView>('upload');
 
   // Chat State
   const [showChat, setShowChat] = useState(false);
@@ -933,6 +934,11 @@ export default function App() {
     }
 
     setShowAdminChatLogs(true);
+  };
+
+  const openAdminPanel = (view: AdminPanelView = 'upload') => {
+    setAdminInitialView(view);
+    setActiveTab('admin');
   };
 
   const clearChatAttachment = () => {
@@ -2742,7 +2748,14 @@ export default function App() {
         <div className="flex-1 overflow-y-auto bg-app-surface no-scrollbar">
           {activeTab === 'home' && (
             <HomeGrid
-              onNavigate={(tab) => setActiveTab(tab)}
+              onNavigate={(tab) => {
+                if (tab === 'admin') {
+                  openAdminPanel('upload');
+                  return;
+                }
+                setActiveTab(tab);
+              }}
+              onShowAdminArchitecture={() => openAdminPanel('architecture')}
               onShowClaims={() => openClaimModalWithDraft(null)}
               onShowInstall={() => setShowAppInstallGuide(true)}
               isAdmin={isAdmin}
@@ -2797,6 +2810,7 @@ export default function App() {
             <AdminPanel
               onUpdateData={handleUpdateData}
               onShowChatLogs={openAdminLogs}
+              initialView={adminInitialView}
             />
           )}
 
@@ -2831,13 +2845,23 @@ export default function App() {
               {isAdmin && (
                 <>
                   <button
-                    onClick={() => setActiveTab('admin')}
+                    onClick={() => openAdminPanel('upload')}
                     className="w-full flex items-center gap-4 p-4 bg-white rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all active:scale-[0.98]"
                   >
                     <div className="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center">
                       <span className="material-icons-round text-2xl text-gray-600">admin_panel_settings</span>
                     </div>
                     <span className="text-sm font-bold text-gray-700">관리자 패널</span>
+                    <span className="material-icons-round text-gray-300 ml-auto">chevron_right</span>
+                  </button>
+                  <button
+                    onClick={() => openAdminPanel('architecture')}
+                    className="w-full flex items-center gap-4 p-4 bg-white rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all active:scale-[0.98]"
+                  >
+                    <div className="w-12 h-12 bg-cyan-50 rounded-xl flex items-center justify-center">
+                      <span className="material-icons-round text-2xl text-cyan-600">account_tree</span>
+                    </div>
+                    <span className="text-sm font-bold text-gray-700">프로젝트 구조 문서</span>
                     <span className="material-icons-round text-gray-300 ml-auto">chevron_right</span>
                   </button>
                   <button

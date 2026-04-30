@@ -4,7 +4,10 @@ import AdminArchitectureMap from './AdminArchitectureMap';
 interface Props {
   onUpdateData: (rawData: string) => Promise<void>;
   onShowChatLogs?: () => void;
+  initialView?: AdminPanelView;
 }
+
+export type AdminPanelView = 'upload' | 'logs' | 'manage' | 'architecture';
 
 interface NoticeItem {
   id: number;
@@ -60,10 +63,10 @@ const formatLogTime = (value?: number) => {
   });
 };
 
-export default function AdminPanel({ onUpdateData, onShowChatLogs }: Props) {
+export default function AdminPanel({ onUpdateData, onShowChatLogs, initialView = 'upload' }: Props) {
   const [password, setPassword] = useState('');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [viewMode, setViewMode] = useState<'upload' | 'logs' | 'manage' | 'architecture'>('upload');
+  const [viewMode, setViewMode] = useState<AdminPanelView>(initialView);
   const [manageTab, setManageTab] = useState<'notices' | 'events' | 'votes' | 'members'>('notices');
   const [rawData, setRawData] = useState('');
   const [logs, setLogs] = useState<{ activity: any[]; chat: any[] }>({ activity: [], chat: [] });
@@ -82,6 +85,10 @@ export default function AdminPanel({ onUpdateData, onShowChatLogs }: Props) {
     'Content-Type': 'application/json',
     Authorization: password,
   };
+
+  useEffect(() => {
+    setViewMode(initialView);
+  }, [initialView]);
 
   const fetchLogs = async () => {
     const response = await fetch('/api/logs', { headers: { Authorization: password } });

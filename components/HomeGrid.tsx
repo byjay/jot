@@ -1,114 +1,248 @@
-import React, { useState } from 'react';
-import CalendarView from './CalendarView';
-import UsageGuide from './UsageGuide';
+import React, { useMemo } from 'react';
 import { Transaction, Notice, Event } from '../types';
 import AdComponent from './AdComponent';
 
 interface HomeGridProps {
-    onNavigate: (tab: 'ledger' | 'stats' | 'community' | 'admin') => void;
-    onShowClaims: () => void;
-    isAdmin: boolean;
-    transactions: Transaction[];
-    loginName: string;
-
-    events: Event[];
-    showCalendar: boolean;
-    setShowCalendar: (show: boolean) => void;
-    showSettlement: boolean;
-    setShowSettlement: (show: boolean) => void;
-    showUsage: boolean;
-    setShowUsage: (show: boolean) => void;
-    notices: Notice[];
+  onNavigate: (tab: 'ledger' | 'stats' | 'community' | 'admin') => void;
+  onShowAdminArchitecture: () => void;
+  onShowClaims: () => void;
+  onShowInstall: () => void;
+  isAdmin: boolean;
+  transactions: Transaction[];
+  loginName: string;
+  events: Event[];
+  showCalendar: boolean;
+  setShowCalendar: (show: boolean) => void;
+  showSettlement: boolean;
+  setShowSettlement: (show: boolean) => void;
+  showUsage: boolean;
+  setShowUsage: (show: boolean) => void;
+  notices: Notice[];
 }
 
+const formatMoney = (value: number) => new Intl.NumberFormat('ko-KR').format(Math.max(0, Number(value || 0)));
+
 export default function HomeGrid({
-    onNavigate,
-    onShowClaims,
-    isAdmin,
-    transactions,
-    loginName,
-
-    events,
-    showCalendar,
-    setShowCalendar,
-    showSettlement,
-    setShowSettlement,
-    showUsage,
-    setShowUsage,
-    notices
+  onNavigate,
+  onShowAdminArchitecture,
+  onShowClaims,
+  onShowInstall,
+  isAdmin,
+  transactions,
+  loginName,
+  events,
+  setShowCalendar,
+  setShowSettlement,
+  setShowUsage,
+  notices
 }: HomeGridProps) {
+  const latestDate = transactions[0]?.date || '-';
+  const balance = transactions[0]?.balance || 0;
 
+  const monthSummary = useMemo(() => {
+    const latestMonth = latestDate.length >= 5 ? latestDate.slice(0, 5) : '';
+    const currentRows = latestMonth
+      ? transactions.filter((tx) => tx.date.startsWith(latestMonth))
+      : transactions.slice(0, 20);
 
-    const mainItems = [
-        { id: 'ledger', label: '장부 보기', icon: 'account_balance_wallet', color: 'bg-gradient-to-br from-orange-400 to-rose-500', sub: '사이좋계' },
-        { id: 'stats', label: '통계 분석', icon: 'pie_chart', color: 'bg-gradient-to-br from-blue-500 to-indigo-600', sub: '자산현황' },
-        { id: 'community', label: '공지/영수증 등록', icon: 'forum', color: 'bg-gradient-to-br from-emerald-400 to-teal-600', sub: '공지/영수증' },
-    ];
-
-    if (isAdmin) {
-        mainItems.push({ id: 'admin', label: '관리자', icon: 'admin_panel_settings', color: 'bg-gray-700', sub: '설정' });
-    }
-
-    const subApps = [
-        { id: 'event', label: '이벤트', icon: 'celebration', color: 'text-pink-500', bg: 'bg-pink-50', action: () => setShowCalendar(true) },
-        { id: 'tax', label: '정산', icon: 'calculate', color: 'text-green-500', bg: 'bg-green-50', action: () => setShowSettlement(true) },
-        { id: 'claim', label: '청구', icon: 'receipt_long', color: 'text-blue-500', bg: 'bg-blue-50', action: () => onShowClaims() },
-        { id: 'install', label: '앱 설치', icon: 'install_mobile', color: 'text-purple-600', bg: 'bg-purple-50', action: () => (window as any).setShowAppInstallGuide?.(true) },
-        { id: 'guide', label: '매뉴얼', icon: 'menu_book', color: 'text-indigo-600', bg: 'bg-indigo-50', action: () => setShowUsage(true) },
-    ];
-
-    return (
-        <div className="p-5 space-y-8 animate-fade-in relative max-w-7xl mx-auto p-3 sm:p-4 md:p-6">
-            {/* Main Big Cards */}
-            <div>
-                <div className="flex justify-between items-end mb-4 px-1">
-                    <h2 className="text-lg font-extrabold text-gray-800">자주 쓰는 메뉴</h2>
-                    <span className="text-[10px] text-gray-400 font-medium">최종입금내역업데이트기준일: {transactions.length > 0 ? transactions[0].date : '-'}</span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {mainItems.map((item) => (
-                        <button
-                            key={item.id}
-                            onClick={() => onNavigate(item.id as any)}
-                            className={`${item.color} text-white p-5 rounded-3xl shadow-lg shadow-gray-200 hover:shadow-xl transition-all active:scale-95 flex flex-col justify-between h-36 relative overflow-hidden group`}
-                        >
-                            <div className="absolute top-0 right-0 p-4 opacity-20 group-hover:scale-110 transition-transform">
-                                <span className="material-icons-round text-6xl">{item.icon}</span>
-                            </div>
-                            <div className="relative z-10 flex justify-between items-start w-full">
-                                <span className="text-xs font-medium opacity-80 bg-black/10 px-2 py-0.5 rounded-full">{item.sub}</span>
-                            </div>
-                            <div className="relative z-10 text-left">
-                                <span className="material-icons-round text-3xl mb-2 block">{item.icon}</span>
-                                <span className="text-lg font-bold">{item.label}</span>
-                            </div>
-                        </button>
-                    ))}
-                </div>
-            </div>
-
-            {/* Sub Apps Grid */}
-            <div>
-                <h2 className="text-lg font-extrabold text-gray-800 mb-4 px-1">생활 편의</h2>
-                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 sm:gap-3 md:gap-4">
-                    {subApps.map((app) => (
-                        <button key={app.id} onClick={app.action} className="flex flex-col items-center gap-1.5 group">
-                            <div className={`w-12 h-12 ${app.bg} rounded-2xl flex items-center justify-center transition-transform group-active:scale-95 shadow-sm border border-black/5`}>
-                                <span className={`material-icons-round ${app.color} text-2xl`}>{app.icon}</span>
-                            </div>
-                            <span className="text-[10px] sm:text-xs font-bold text-gray-600 tracking-tight">{app.label}</span>
-                        </button>
-                    ))}
-                </div>
-                {/* 2-Column Wide 'Mini Ad' Button */}
-                <div className="mt-4 flex justify-center">
-                    <div className="w-[180px] h-[64px] transition-transform active:scale-95">
-                        <AdComponent slot="4436501938" format="horizontal" />
-                    </div>
-                </div>
-            </div>
-
-
-        </div>
+    return currentRows.reduce(
+      (acc, tx) => ({
+        deposit: acc.deposit + Number(tx.deposit || 0),
+        withdrawal: acc.withdrawal + Number(tx.withdrawal || 0),
+      }),
+      { deposit: 0, withdrawal: 0 }
     );
+  }, [latestDate, transactions]);
+
+  const mainItems = [
+    {
+      id: 'ledger',
+      label: '장부',
+      title: '입출금 내역',
+      icon: 'account_balance_wallet',
+      accent: 'from-sky-500 to-cyan-400',
+      description: `${transactions.length}건 기록`,
+    },
+    {
+      id: 'stats',
+      label: '분석',
+      title: '자산 리포트',
+      icon: 'monitoring',
+      accent: 'from-violet-500 to-fuchsia-400',
+      description: '월별 흐름 보기',
+    },
+    {
+      id: 'community',
+      label: '모임',
+      title: '공지와 영수증',
+      icon: 'forum',
+      accent: 'from-emerald-500 to-teal-400',
+      description: `${notices.length}개 공지`,
+    },
+  ];
+
+  if (isAdmin) {
+    mainItems.push({
+      id: 'admin',
+      label: '관리',
+      title: '관리자 콘솔',
+      icon: 'admin_panel_settings',
+      accent: 'from-slate-700 to-slate-500',
+      description: '데이터 관리',
+    });
+    mainItems.push({
+      id: 'adminArchitecture',
+      label: '문서',
+      title: '구조 문서',
+      icon: 'account_tree',
+      accent: 'from-cyan-600 to-blue-500',
+      description: '트리와 마인드맵',
+    });
+  }
+
+  const quickActions = [
+    { id: 'event', label: '일정', icon: 'event_available', color: 'text-rose-600', bg: 'bg-rose-50', action: () => setShowCalendar(true) },
+    { id: 'settle', label: '정산', icon: 'calculate', color: 'text-emerald-600', bg: 'bg-emerald-50', action: () => setShowSettlement(true) },
+    { id: 'claim', label: '청구', icon: 'receipt_long', color: 'text-sky-600', bg: 'bg-sky-50', action: onShowClaims },
+    { id: 'install', label: '설치', icon: 'install_mobile', color: 'text-violet-600', bg: 'bg-violet-50', action: onShowInstall },
+    { id: 'guide', label: '가이드', icon: 'menu_book', color: 'text-amber-600', bg: 'bg-amber-50', action: () => setShowUsage(true) },
+  ];
+
+  return (
+    <div className="min-h-full bg-app-surface px-4 pb-28 pt-4 animate-fade-in">
+      <section className="app-hero overflow-hidden rounded-[32px] border border-white/50 p-5 text-white shadow-[0_24px_60px_rgba(15,23,42,0.18)]">
+        <div className="relative z-10">
+          <div className="mb-8 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold text-white/65">JOURNEY OF TOGETHERNESS</p>
+              <h2 className="mt-1 text-2xl font-black tracking-tight">
+                {loginName ? `${loginName}님, 반갑습니다` : '사이좋계'}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('community')}
+              className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 text-white backdrop-blur-md transition active:scale-95"
+              aria-label="공지 보기"
+            >
+              <span className="material-icons-round text-xl">notifications</span>
+            </button>
+          </div>
+
+          <div className="space-y-1">
+            <p className="text-xs font-bold uppercase text-white/60">현재 잔액</p>
+            <p className="text-[34px] font-black leading-none tracking-tight">₩{formatMoney(balance)}</p>
+            <p className="text-xs font-semibold text-white/60">최신 기준일 {latestDate}</p>
+          </div>
+
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            <div className="rounded-2xl bg-white/12 p-3 backdrop-blur-md">
+              <p className="text-[11px] font-bold text-white/60">최근 입금</p>
+              <p className="mt-1 text-lg font-black">+₩{formatMoney(monthSummary.deposit)}</p>
+            </div>
+            <div className="rounded-2xl bg-white/12 p-3 backdrop-blur-md">
+              <p className="text-[11px] font-bold text-white/60">최근 지출</p>
+              <p className="mt-1 text-lg font-black">-₩{formatMoney(monthSummary.withdrawal)}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="mt-6">
+        <div className="mb-3 flex items-end justify-between px-1">
+          <div>
+            <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">Main</p>
+            <h3 className="text-lg font-black tracking-tight text-slate-950">오늘 필요한 메뉴</h3>
+          </div>
+          <span className="text-xs font-bold text-slate-400">{events.length}개 일정</span>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          {mainItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                if (item.id === 'adminArchitecture') {
+                  onShowAdminArchitecture();
+                  return;
+                }
+                onNavigate(item.id as any);
+              }}
+              className="group min-h-[138px] overflow-hidden rounded-[26px] border border-slate-200/70 bg-white p-4 text-left shadow-[0_14px_32px_rgba(15,23,42,0.07)] transition active:scale-[0.98]"
+            >
+              <div className={`mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${item.accent} text-white shadow-lg`}>
+                <span className="material-icons-round text-2xl">{item.icon}</span>
+              </div>
+              <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">{item.label}</p>
+              <p className="mt-1 text-lg font-black tracking-tight text-slate-950">{item.title}</p>
+              <p className="mt-1 text-xs font-semibold text-slate-500">{item.description}</p>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-6">
+        <div className="mb-3 px-1">
+          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">Quick</p>
+          <h3 className="text-lg font-black tracking-tight text-slate-950">빠른 실행</h3>
+        </div>
+        <div className="grid grid-cols-5 gap-2">
+          {quickActions.map((action) => (
+            <button
+              key={action.id}
+              type="button"
+              onClick={action.action}
+              className="flex min-w-0 flex-col items-center gap-2 rounded-2xl bg-white px-2 py-3 shadow-[0_10px_24px_rgba(15,23,42,0.05)] transition active:scale-95"
+            >
+              <span className={`flex h-11 w-11 items-center justify-center rounded-2xl ${action.bg}`}>
+                <span className={`material-icons-round text-[22px] ${action.color}`}>{action.icon}</span>
+              </span>
+              <span className="w-full truncate text-center text-[11px] font-black text-slate-600">{action.label}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-6 overflow-hidden rounded-[24px] border border-slate-200/70 bg-white p-4 shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
+        <div className="mb-3 flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">Notice</p>
+            <h3 className="text-base font-black text-slate-950">최근 공지</h3>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('community')}
+            className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-black text-slate-600 active:scale-95"
+          >
+            전체보기
+          </button>
+        </div>
+        {notices.slice(0, 2).length > 0 ? (
+          <div className="space-y-2">
+            {notices.slice(0, 2).map((notice) => (
+              <button
+                key={notice.id}
+                type="button"
+                onClick={() => onNavigate('community')}
+                className="w-full rounded-2xl bg-slate-50 p-3 text-left transition active:scale-[0.99]"
+              >
+                <p className="line-clamp-2 text-sm font-bold leading-relaxed text-slate-800">{notice.content}</p>
+                <p className="mt-2 text-[11px] font-semibold text-slate-400">{notice.user} · {notice.date}</p>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-2xl bg-slate-50 p-4 text-sm font-bold text-slate-400">
+            아직 새 공지가 없습니다.
+          </div>
+        )}
+      </section>
+
+      <div className="mt-5 flex justify-center">
+        <div className="h-[64px] w-[180px] overflow-hidden rounded-2xl">
+          <AdComponent slot="4436501938" format="horizontal" />
+        </div>
+      </div>
+    </div>
+  );
 }
