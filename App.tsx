@@ -2882,12 +2882,13 @@ export default function App() {
             </div>
           )}
         </div>
-        {/* Chat Full-Screen Overlay */}
+        {/* Chat Mobile-Frame Overlay */}
         {
           showChat && (
-            <div className="fixed inset-0 z-[9999] h-[100svh] bg-gray-50 flex flex-col animate-fade-in-up overflow-hidden">
+            <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/45 p-0 backdrop-blur-sm animate-fade-in sm:p-5">
+              <div className="relative flex h-[100svh] w-full max-w-[430px] flex-col overflow-hidden bg-gray-50 shadow-[0_28px_90px_rgba(15,23,42,0.35)] sm:h-[min(860px,calc(100svh-40px))] sm:rounded-[32px] sm:border sm:border-white/70">
               <div className="sticky top-0 z-20 shrink-0 shadow-sm">
-                <header className="h-12 bg-gradient-to-r from-blue-600 to-indigo-700 flex items-center justify-between px-3 text-white">
+                <header className="h-12 bg-slate-950 flex items-center justify-between px-3 text-[#FEE500]">
                   <div className="flex items-center gap-2">
                     <span className="material-icons-round text-lg">psychology</span>
                     <span className="font-bold text-[13px]">봉구와 대화</span>
@@ -2903,20 +2904,20 @@ export default function App() {
                       <span className="material-icons-round text-sm">delete_sweep</span>
                       기록 삭제
                     </button>
-                    <button onClick={() => setShowChat(false)} className="ml-1 flex h-9 w-11 items-center justify-center rounded-xl bg-red-500 transition-all shadow-lg hover:bg-red-600 active:bg-red-700">
+                    <button onClick={() => setShowChat(false)} className="ml-1 flex h-9 w-11 items-center justify-center rounded-xl bg-white/10 text-white transition-all shadow-lg hover:bg-white/20 active:bg-white/30">
                       <span className="material-icons-round text-xl">close</span>
                     </button>
                   </div>
                 </header>
 
-                <div className="flex gap-1.5 overflow-x-auto border-b border-gray-100 bg-white/95 px-3 py-1.5 backdrop-blur-md no-scrollbar">
+                <div className="flex gap-1.5 overflow-x-auto border-b border-[#03C75A]/15 bg-white/95 px-3 py-1.5 backdrop-blur-md no-scrollbar">
                   {
                     quickPrompts.map((prompt, idx) => (
                       <button
                         key={idx}
                         onClick={() => handleSendMessage(prompt)}
                         disabled={isTyping}
-                        className="shrink-0 rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700 transition-all hover:bg-blue-100 active:bg-blue-200 disabled:opacity-50"
+                        className="shrink-0 rounded-full border border-[#03C75A]/20 bg-[#F7FBF8] px-2.5 py-1 text-[11px] font-black text-[#03C75A] transition-all hover:bg-emerald-50 active:bg-emerald-100 disabled:opacity-50"
                       >
                         {prompt}
                       </button>
@@ -2925,7 +2926,7 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="flex flex-1 flex-col space-y-3 overflow-y-auto bg-gray-50 px-3 pt-3 pb-28 no-scrollbar">
+              <div className="flex flex-1 flex-col space-y-3 overflow-y-auto bg-[#F7FBF8] px-3 pt-3 pb-28 no-scrollbar">
                 {chatMessages.length === 0 && (
                   <div className="mt-2 rounded-2xl border border-gray-100 bg-white p-4 text-center shadow-sm">
                     <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-purple-600">
@@ -2947,7 +2948,7 @@ export default function App() {
                         </div>
                       )}
                       <div className={`px-4 py-3 rounded-2xl text-sm shadow-sm ${msg.role === 'user'
-                        ? 'bg-blue-600 text-white rounded-tr-none'
+                        ? 'bg-[#FEE500] text-slate-950 rounded-tr-none border border-[#E7D200]'
                         : 'bg-white text-gray-800 rounded-tl-none border border-gray-100'}`}>
                         {msg.role === 'assistant' ? renderMarkdown(msg.content) : msg.content}
                       </div>
@@ -2979,7 +2980,7 @@ export default function App() {
                 <div ref={chatEndRef} />
               </div>
 
-              <div className="sticky bottom-0 z-20 shrink-0 bg-gradient-to-t from-gray-50 via-gray-50 to-transparent px-3 pb-2 pt-3">
+              <div className="sticky bottom-0 z-20 shrink-0 bg-gradient-to-t from-[#F7FBF8] via-[#F7FBF8] to-transparent px-3 pb-2 pt-3">
                 <div className="rounded-[22px] border border-white/70 bg-white/95 px-3 py-2.5 backdrop-blur-xl shadow-[0_-8px_24px_rgba(15,23,42,0.10)]">
                   {chatAttachment && (
                     <div className="mb-2">
@@ -3088,6 +3089,7 @@ export default function App() {
                     </button>
                   </div>
                 </div>
+              </div>
               </div>
             </div>
           )

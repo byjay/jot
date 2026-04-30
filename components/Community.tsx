@@ -3,6 +3,7 @@ import { getReceipts, saveReceipt, updateReceipt } from '../services/storage';
 import { Notice, Receipt, Vote, VoteOption } from '../types';
 import { analyzeReceiptWithAI } from '../services/aiService';
 import { canWriteNotices, isAdditionalNoticeWriterName } from '../services/memberAccess';
+import { initKakaoSDK } from '../services/kakaoService';
 import VoteComponent from './VoteComponent';
 import { useMemo } from 'react';
 
@@ -53,6 +54,8 @@ export default function Community({
   const [newVoteOptions, setNewVoteOptions] = useState(['', '', '', '']);
   const [newVoteIsMeeting, setNewVoteIsMeeting] = useState(false);
   const [newVoteLocation, setNewVoteLocation] = useState('');
+  const [newVoteAnonymous, setNewVoteAnonymous] = useState(false);
+  const [cachedAdminPw, setCachedAdminPw] = useState('');
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [currentCalendarDate, setCurrentCalendarDate] = useState(new Date());
@@ -63,7 +66,7 @@ export default function Community({
       const res = await fetch('/api/votes');
       if (res.ok) {
         const data = await res.json() as any[];
-        setActiveVotes(data.filter((v: Vote) => v.active));
+        setActiveVotes(data);
       }
     } catch (e) {
       console.error("Failed to fetch votes", e);
@@ -77,6 +80,7 @@ export default function Community({
   // Receipt State
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [receiptView, setReceiptView] = useState<'grid' | 'list'>('list');
+  const [receiptTitle, setReceiptTitle] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -166,6 +170,61 @@ export default function Community({
     setActiveTab('notice');
   };
 
+  const buildNoticeShareText = (notice: Notice) => {
+    const title = notice.type === 'meeting' ? '[사이좋계 모임 공지]' : '[사이좋계 공지]';
+    const meetingInfo = notice.type === 'meeting'
+      ? [
+        notice.meetingDate ? `일시: ${notice.meetingDate}${notice.meetingTime ? ` ${notice.meetingTime}` : ''}` : '',
+        notice.meetingLocation ? `장소: ${notice.meetingLocation}` : '',
+      ].filter(Boolean).join('\n')
+      : '';
+
+    return [
+      title,
+      `작성: ${notice.user}`,
+      meetingInfo,
+      notice.content.trim(),
+      '',
+      '앱에서 공지와 장부를 확인하세요.',
+    ].filter(Boolean).join('\n');
+  };
+
+  const shareNoticeToKakao = async (notice: Notice) => {
+    const text = buildNoticeShareText(notice);
+    const shareUrl = window.location.origin || 'https://jot.blogreet.com';
+    const Kakao = window.Kakao;
+
+    try {
+      if (initKakaoSDK() && typeof Kakao?.Share?.sendDefault === 'function') {
+        Kakao.Share.sendDefault({
+          objectType: 'text',
+          text,
+          link: {
+            mobileWebUrl: shareUrl,
+            webUrl: shareUrl,
+          },
+          buttonTitle: '사이좋계 열기',
+        });
+        return;
+      }
+
+      if (navigator.share) {
+        await navigator.share({
+          title: notice.type === 'meeting' ? '사이좋계 모임 공지' : '사이좋계 공지',
+          text,
+          url: shareUrl,
+        });
+        return;
+      }
+
+      await navigator.clipboard.writeText(`${text}\n${shareUrl}`);
+      alert('카카오 공유 준비가 안 되어 공지 내용을 클립보드에 복사했습니다.');
+    } catch (error) {
+      console.error('Kakao share failed:', error);
+      alert('카카오톡 공유 창을 열지 못했습니다. 잠시 후 다시 시도해주세요.');
+    }
+  };
+
   const handlePostNotice = async () => {
     if (!newNotice.trim()) return;
     if (!canWriteNotice) {
@@ -217,6 +276,11 @@ export default function Community({
         throw new Error(errData.error || "Server Error");
       }
 
+      const savedNotice = notice as Notice;
+      if (window.confirm('공지 저장 완료. 기존 카카오 단체방에 공유할까요?')) {
+        await shareNoticeToKakao(savedNotice);
+      }
+
       resetNoticeComposer();
       onRefreshNotices(); // Refresh Parent
     } catch (err: any) {
@@ -265,57 +329,118 @@ export default function Community({
     }
   };
 
+const [pendingImages, setPendingImages] = useState<{file: File; dataUrl: string}[]>([]);
+
   const handleFileUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
-
-    const file = files[0];
-    if (!file.type.startsWith('image/')) {
-      alert('이미지 파일만 업로드 가능합니다.');
-      return;
+    const imageFiles = Array.from(files).filter(f => f.type.startsWith('image/'));
+    if (imageFiles.length === 0) { alert('이미지 파일만 업로드 가능합니다.'); return; }
+    const remaining = 5 - pendingImages.length;
+    const toAdd = imageFiles.slice(0, remaining);
+    if (toAdd.length < imageFiles.length) alert('영수증은 한 번에 최대 5장까지 등록할 수 있습니다.');
+    const newPending: {file: File; dataUrl: string}[] = [];
+    for (const file of toAdd) {
+      const dataUrl = await new Promise<string>((res, rej) => {
+        const r = new FileReader(); r.onload = (ev) => res(ev.target?.result as string); r.onerror = rej; r.readAsDataURL(file);
+      });
+      newPending.push({ file, dataUrl });
     }
+    setPendingImages(prev => [...prev, ...newPending].slice(0, 5));
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
 
-    setIsAnalyzing(true);
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      const dataUrl = e.target?.result as string;
+  const removePendingImage = (idx: number) => setPendingImages(prev => prev.filter((_, i) => i !== idx));
 
-      try {
-        // 1. Send to Gemini for analysis
-        const analysis = await analyzeReceiptWithAI(dataUrl);
-
-        const newReceipt: Receipt = {
-          id: Date.now(),
-          name: file.name,
-          user: currentUser,
-          date: new Date().toLocaleDateString('ko-KR'),
-          dataUrl: dataUrl,
-          amount: analysis?.amount || 0,
-          items: analysis?.items || '항목 점검 필요',
-          purchaseDate: analysis?.purchaseDate || new Date().toLocaleDateString('ko-KR'),
-          category: analysis?.category || '기타',
-          analyzed: !!analysis,
-          merchant: analysis?.merchant || ''
-        };
-
-        const syncedReceipts = await saveReceipt(newReceipt);
-        setReceipts(syncedReceipts);
-
-        if (analysis) {
-          alert(`분석 완료!\n${analysis.purchaseDate} / ₩${analysis.amount.toLocaleString()}\n항목: ${analysis.items}`);
-        } else {
-          alert('영수증이 저장되었습니다. (수동 확인 필요)');
+  const compressImage = (dataUrl: string, maxSize = 800, quality = 0.5): Promise<string> => {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let w = img.width, h = img.height;
+        if (w > maxSize || h > maxSize) {
+          const ratio = Math.min(maxSize / w, maxSize / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
         }
-      } catch (err) {
-        console.error(err);
-        alert('업로드 중 오류가 발생했습니다.');
-      } finally {
-        setIsAnalyzing(false);
-        if (fileInputRef.current) {
-          fileInputRef.current.value = '';
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
+  };
+
+  const formatDateKR = () => {
+    const d = new Date();
+    const y = String(d.getFullYear()).slice(2);
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return y + '.' + m + '.' + dd;
+  };
+
+  const getReceiptImages = (receipt: Receipt): string[] => {
+    try {
+      if (receipt.dataUrl.startsWith('[')) {
+        const arr = JSON.parse(receipt.dataUrl);
+        if (Array.isArray(arr)) return arr;
+      }
+    } catch {}
+    return [receipt.dataUrl];
+  };
+
+  const submitPendingReceipts = async () => {
+    if (pendingImages.length === 0) return;
+    setIsAnalyzing(true);
+    try {
+      // 모든 이미지 압축
+      const compressedImages: string[] = [];
+      for (const { file, dataUrl } of pendingImages) {
+        try {
+          compressedImages.push(await compressImage(dataUrl));
+        } catch (e) {
+          console.warn('Compress failed for ' + file.name);
         }
       }
-    };
-    reader.readAsDataURL(file);
+      if (compressedImages.length === 0) {
+        alert('이미지 압축에 실패했습니다.');
+        return;
+      }
+
+      // 첫 번째 이미지로 AI 분석
+      const analysis = await analyzeReceiptWithAI(compressedImages[0]);
+      const today = formatDateKR();
+      const title = receiptTitle.trim() || analysis?.merchant || pendingImages[0].file.name.replace(/\.[^.]+$/, '');
+
+      // 여러 이미지를 JSON 배열로 저장 (1개면 그냥 문자열)
+      const dataUrlValue = compressedImages.length > 1
+        ? JSON.stringify(compressedImages)
+        : compressedImages[0];
+
+      const nr: Receipt = {
+        id: Date.now(), name: title, user: currentUser,
+        date: today, dataUrl: dataUrlValue,
+        amount: analysis?.amount || 0,
+        items: analysis?.items || '항목 점검 필요',
+        purchaseDate: analysis?.purchaseDate || today,
+        category: analysis?.category || '기타',
+        analyzed: !!analysis,
+        merchant: analysis?.merchant || ''
+      };
+      await saveReceipt(nr);
+      await refreshReceipts();
+      setPendingImages([]);
+      setReceiptTitle('');
+      alert(compressedImages.length + '장의 이미지가 1건의 영수증으로 저장되었습니다.');
+    } catch (err) {
+      console.error('Receipt upload failed:', err);
+      alert('영수증 저장 실패: ' + (err instanceof Error ? err.message : '알 수 없는 오류'));
+    } finally {
+      setIsAnalyzing(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
   };
 
   const formatMoney = (amount?: number) => amount ? new Intl.NumberFormat('ko-KR').format(amount) : '0';
@@ -335,23 +460,23 @@ export default function Community({
   };
   const getReceiptDate = (receipt: Receipt) => receipt.purchaseDate || receipt.date;
 
-  const groupedReceipts = useMemo(() => (
-    Object.entries(
-      receipts.reduce((groups, receipt) => {
-        const date = getReceiptDate(receipt);
-        if (!groups[date]) {
-          groups[date] = [];
-        }
-        groups[date].push(receipt);
-        return groups;
-      }, {} as Record<string, Receipt[]>)
-    )
-      .sort((left, right) => right[0].localeCompare(left[0]))
-      .map(([date, groupReceipts]) => [
-        date,
-        [...groupReceipts].sort((left, right) => right.id - left.id)
-      ] as const)
-  ), [receipts]);
+  const groupedReceipts = useMemo(() => {
+    const grouped: Record<string, Receipt[]> = {};
+    receipts.forEach(receipt => {
+      const cat = receipt.category?.trim() || '기타';
+      const date = getReceiptDate(receipt);
+      const key = cat + ' | ' + date;
+      if (!grouped[key]) grouped[key] = [];
+      grouped[key].push(receipt);
+    });
+    return Object.entries(grouped)
+      .sort((a, b) => {
+        const dateA = a[1][0] ? getReceiptDate(a[1][0]) : '';
+        const dateB = b[1][0] ? getReceiptDate(b[1][0]) : '';
+        return dateB.localeCompare(dateA);
+      })
+      .map(([key, items]) => [key, [...items].sort((a, b) => b.id - a.id)] as const);
+  }, [receipts]);
 
   const openReceiptDetail = (receipt: Receipt, mode: 'image' | 'items' = 'image') => {
     setSelectedReceipt(receipt);
@@ -386,16 +511,18 @@ export default function Community({
   };
 
   const handleSaveReceipt = async () => {
-    if (!selectedReceipt || !editingReceipt || !isAdmin) {
+    if (!selectedReceipt || !editingReceipt || (!isAdmin && selectedReceipt.user !== currentUser)) {
       return;
     }
 
-    const verifiedPassword = await getVerifiedAdminPassword({
-      forcePrompt: true,
-      promptMessage: '영수증 내용을 수정하려면 관리자 비밀번호를 입력해주세요.'
-    });
-    if (!verifiedPassword) {
-      return;
+    let verifiedPassword = '';
+    if (isAdmin) {
+      const pw = await getVerifiedAdminPassword({
+        forcePrompt: true,
+        promptMessage: '영수증 내용을 수정하려면 관리자 비밀번호를 입력해주세요.'
+      });
+      if (!pw) return;
+      verifiedPassword = pw;
     }
 
     const nextAmount = Number(editingReceipt.amountInput.replace(/[^0-9]/g, ''));
@@ -431,6 +558,33 @@ export default function Community({
       alert('영수증 내용을 수정했습니다.');
     } catch (error: any) {
       alert(error?.message || '영수증 수정 중 오류가 발생했습니다.');
+    }
+  };
+
+  const canEditReceipt = (receipt: Receipt) => isAdmin || receipt.user === currentUser;
+
+  const handleDeleteReceipt = async () => {
+    if (!selectedReceipt) return;
+    if (!confirm(getReceiptTitle(selectedReceipt) + ' 영수증을 삭제하시겠습니까?')) return;
+    try {
+      let headers: Record<string, string> = {};
+      if (isAdmin) {
+        const pw = await getVerifiedAdminPassword({ forcePrompt: true, promptMessage: '삭제하려면 관리자 비밀번호를 입력하세요.' });
+        if (!pw) return;
+        headers['Authorization'] = pw;
+      }
+      const res = await fetch('/api/receipts?id=' + selectedReceipt.id + '&user=' + encodeURIComponent(currentUser), {
+        method: 'DELETE', headers
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || '삭제 실패');
+      }
+      await refreshReceipts();
+      setSelectedReceipt(null);
+      alert('영수증이 삭제되었습니다.');
+    } catch (e: any) {
+      alert(e.message || '삭제 실패');
     }
   };
 
@@ -614,12 +768,31 @@ export default function Community({
                       <div className="absolute top-0 right-0 p-4 opacity-20 scale-150 group-hover:rotate-12 transition-transform">
                         <span className="material-icons-round text-6xl">how_to_vote</span>
                       </div>
+                      {isAdmin && (
+                        <button
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            if (!confirm(vote.title + ' 투표를 삭제하시겠습니까?')) return;
+                            const pw = await getVerifiedAdminPassword({ forcePrompt: true, promptMessage: '삭제하려면 관리자 비밀번호를 입력하세요.' });
+                            if (!pw) return;
+                            try {
+                              await fetch('/api/votes?id=' + vote.id + '&admin=true', {
+                                method: 'DELETE', headers: { Authorization: pw }
+                              });
+                              fetchVotes();
+                            } catch { alert('삭제 실패'); }
+                          }}
+                          className="absolute top-3 right-3 z-20 w-8 h-8 flex items-center justify-center rounded-full bg-white/20 hover:bg-red-500/80 text-white/60 hover:text-white transition-all"
+                        >
+                          <span className="material-icons-round text-base">delete</span>
+                        </button>
+                      )}
                       <div className="relative z-10">
                         <div className="flex items-center gap-2 mb-3">
                           <span className="text-[9px] font-black bg-white/20 px-2 py-0.5 rounded-full uppercase tracking-widest">
                             {vote.isMeetingVote ? '모임 투표' : '일반 투표'}
                           </span>
-                          <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></span>
+                          {vote.active ? <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></span> : <span className="text-[9px] font-black bg-red-400/30 px-2 py-0.5 rounded-full">종료</span>}
                           <span className="text-[10px] text-white/70">{totalVoters}명 참여</span>
                         </div>
                         <h4 className="text-lg font-black mb-1">{vote.title}</h4>
@@ -630,14 +803,18 @@ export default function Community({
                           </p>
                         )}
                         <button
-                          onClick={() => {
+                          onClick={async () => {
+                            if (isAdmin) {
+                              const pw = await getVerifiedAdminPassword({ promptMessage: '관리자 비밀번호를 입력하세요.' });
+                              if (pw) setCachedAdminPw(pw);
+                            }
                             setSelectedVote(vote);
                             setShowVote(true);
                           }}
                           className="w-full bg-white text-indigo-600 py-3 rounded-2xl font-black shadow-lg active:scale-95 transition-all text-sm flex items-center justify-center gap-2"
                         >
-                          <span className="material-icons-round text-lg">touch_app</span>
-                          투표 참여하기
+                          <span className="material-icons-round text-lg">{vote.active ? 'touch_app' : 'bar_chart'}</span>
+                          {vote.active ? '투표 참여하기' : '결과 보기'}
                         </button>
                       </div>
                     </div>
@@ -846,6 +1023,19 @@ export default function Community({
                   </div>
                 )}
 
+                <div className="px-4 py-3 flex items-center justify-between border-t border-gray-100">
+                  <div className="flex items-center gap-2">
+                    <span className="material-icons-round text-gray-400 text-lg">visibility_off</span>
+                    <span className="text-xs font-bold text-gray-600">무기명 투표</span>
+                    <span className="text-[10px] text-gray-400">(1주일 후 자동종료)</span>
+                  </div>
+                  <button
+                    onClick={() => setNewVoteAnonymous(!newVoteAnonymous)}
+                    className={`w-11 h-6 rounded-full transition-all ${newVoteAnonymous ? 'bg-purple-500' : 'bg-gray-300'}`}
+                  >
+                    <div className={`w-5 h-5 bg-white rounded-full shadow transform transition-transform ${newVoteAnonymous ? 'translate-x-5' : 'translate-x-0.5'}`} />
+                  </button>
+                </div>
                 <div className="p-4 bg-gray-50 border-t border-gray-100">
                   <button
                     onClick={async () => {
@@ -904,66 +1094,112 @@ export default function Community({
               </div>
             )}
 
-            <div className="space-y-3">
-              {notices.length === 0 ? (
-                <div className="text-center py-20 text-gray-300">
-                  <span className="material-icons-round text-5xl mb-3">campaign</span>
-                  <p className="text-sm font-bold">아무 소식도 없어요</p>
-                </div>
-              ) : (
-                notices.map(notice => (
-                  <div key={notice.id} className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 relative group animate-fade-in-up">
-                    <div className="flex justify-between items-start mb-2">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 font-bold text-xs ring-2 ring-white shadow-sm">
-                          {notice.user[0]}
-                        </div>
-                        <div className="flex flex-col">
-                          <span className="text-[11px] font-extrabold text-gray-800">{notice.user}</span>
-                          <span className="text-[10px] text-gray-400">{notice.date}</span>
-                        </div>
-                      </div>
-                      {(isAdmin || (canWriteNotice && notice.user === currentUser)) && (
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => startEditNotice(notice)}
-                            className="rounded-lg bg-gray-100 p-2 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600"
-                            aria-label="공지 수정"
-                          >
-                            <span className="material-icons-round text-sm">edit</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteNotice(notice.id)}
-                            className="rounded-lg bg-gray-100 p-2 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-500"
-                            aria-label="공지 삭제"
-                          >
-                            <span className="material-icons-round text-sm">delete</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                    <p className="text-gray-800 text-sm leading-relaxed whitespace-pre-wrap font-medium pl-1 mt-1">
-                      {notice.content}
-                    </p>
-                    {notice.type === 'meeting' && (
-                      <div className="mt-4 p-3 bg-pink-50 rounded-xl border border-pink-100/50 space-y-2">
-                        <div className="flex items-center gap-2 text-pink-600">
-                          <span className="material-icons-round text-sm">event</span>
-                          <span className="text-xs font-bold">일시: {notice.meetingDate} {notice.meetingTime}</span>
-                        </div>
-                        {notice.meetingLocation && (
-                          <div className="flex items-center gap-2 text-pink-600">
-                            <span className="material-icons-round text-sm">place</span>
-                            <span className="text-xs font-bold">장소: {notice.meetingLocation}</span>
-                          </div>
-                        )}
-                      </div>
+            <div className="bg-white rounded-[32px] shadow-sm border border-gray-100 overflow-hidden animate-fade-in-up">
+              <div className="overflow-x-auto no-scrollbar">
+                <table className="w-full text-left border-collapse min-w-[600px]">
+                  <thead>
+                    <tr className="bg-gray-50/50 border-b border-gray-100/50">
+                      <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest whitespace-nowrap">Status</th>
+                      <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest whitespace-nowrap">작성자</th>
+                      <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">공지 내용</th>
+                      <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest whitespace-nowrap">게시일</th>
+                      <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest text-right whitespace-nowrap">관리</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-50">
+                    {notices.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="px-6 py-20 text-center text-gray-300">
+                          <span className="material-icons-round text-5xl mb-3 block">campaign</span>
+                          <p className="text-sm font-bold tracking-tight">아무 소식도 없어요</p>
+                        </td>
+                      </tr>
+                    ) : (
+                      notices.map(notice => (
+                        <tr key={notice.id} className="group hover:bg-blue-50/30 transition-all duration-300">
+                          <td className="px-6 py-5 whitespace-nowrap">
+                            {notice.type === 'meeting' ? (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-pink-50 text-pink-600 text-[10px] font-black rounded-lg border border-pink-100/50 shadow-sm">
+                                <span className="material-icons-round text-[14px]">event</span>
+                                모임 공지
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 text-blue-600 text-[10px] font-black rounded-lg border border-blue-100/50 shadow-sm">
+                                <span className="material-icons-round text-[14px]">campaign</span>
+                                일반 공지
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-6 py-5 whitespace-nowrap">
+                            <div className="flex items-center gap-3">
+                              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-100 flex items-center justify-center text-blue-600 font-black text-xs shadow-sm">
+                                {notice.user[0]}
+                              </div>
+                              <span className="text-[12px] font-black text-gray-800 tracking-tight">{notice.user}</span>
+                            </div>
+                          </td>
+                          <td className="px-6 py-5">
+                            <div className="flex flex-col gap-1.5">
+                              <p className="text-gray-700 text-[12px] leading-relaxed font-bold tracking-tight whitespace-pre-wrap max-w-sm">
+                                {notice.content}
+                              </p>
+                              {notice.type === 'meeting' && (
+                                <div className="flex flex-wrap gap-3 mt-1.5">
+                                  <span className="inline-flex items-center gap-1 text-[10px] text-pink-500 font-extrabold bg-pink-50/50 px-2 py-0.5 rounded-full">
+                                    <span className="material-icons-round text-[12px]">schedule</span>
+                                    {notice.meetingDate} {notice.meetingTime}
+                                  </span>
+                                  {notice.meetingLocation && (
+                                    <span className="inline-flex items-center gap-1 text-[10px] text-pink-500 font-extrabold bg-pink-50/50 px-2 py-0.5 rounded-full">
+                                      <span className="material-icons-round text-[12px]">place</span>
+                                      {notice.meetingLocation}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-6 py-5 whitespace-nowrap">
+                            <span className="text-[10px] font-black text-gray-400 tracking-widest">{notice.date}</span>
+                          </td>
+                          <td className="px-6 py-5 text-right whitespace-nowrap">
+                            <div className="flex items-center justify-end gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all transform sm:translate-x-2 sm:group-hover:translate-x-0">
+                              {canWriteNotice && (
+                                <button
+                                  onClick={() => void shareNoticeToKakao(notice)}
+                                  className="inline-flex h-8 items-center justify-center gap-1 rounded-full border border-[#FEE500] bg-[#FEE500] px-3 text-[10px] font-black text-slate-950 shadow-sm hover:bg-[#F7D900] transition-all"
+                                  title="카카오톡 공유"
+                                >
+                                  <span className="material-icons-round text-sm">ios_share</span>
+                                  카톡
+                                </button>
+                              )}
+                              {(isAdmin || (canWriteNotice && notice.user === currentUser)) && (
+                                <>
+                                <button
+                                  onClick={() => startEditNotice(notice)}
+                                  className="w-8 h-8 flex items-center justify-center bg-white text-gray-400 rounded-full border border-gray-100 shadow-sm hover:text-blue-600 hover:border-blue-100 hover:shadow-md transition-all"
+                                  title="수정"
+                                >
+                                  <span className="material-icons-round text-sm">edit</span>
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteNotice(notice.id)}
+                                  className="w-8 h-8 flex items-center justify-center bg-white text-gray-400 rounded-full border border-gray-100 shadow-sm hover:text-red-500 hover:border-red-100 hover:shadow-md transition-all"
+                                  title="삭제"
+                                >
+                                  <span className="material-icons-round text-sm">delete</span>
+                                </button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))
                     )}
-                  </div>
-                ))
-              )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </>
         )}
@@ -971,23 +1207,47 @@ export default function Community({
         {/* RECEIPT TAB */}
         {activeTab === 'receipt' && (
           <>
-            <div
-              onClick={() => fileInputRef.current?.click()}
-              className="flex items-center justify-between p-4 bg-white border-2 border-dashed border-gray-200 rounded-2xl cursor-pointer hover:border-blue-400 hover:bg-blue-50/30 transition-all shadow-sm group"
-            >
-              <div className="flex items-center gap-4">
-                <div className="w-10 h-10 bg-blue-100 text-blue-600 rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform shadow-inner">
-                  <span className="material-icons-round text-xl">camera_alt</span>
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="material-icons-round text-blue-600 text-lg">receipt_long</span>
+                  <span className="text-sm font-extrabold text-gray-800">영수증 등록</span>
+                  <span className="text-[10px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-bold">{pendingImages.length}/5</span>
                 </div>
-                <div>
-                  <p className="text-sm font-extrabold text-gray-800 tracking-tight">영수증 업로드 & 자동 분석</p>
-                  <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Touch to Scan Receipt</p>
-                </div>
+                {pendingImages.length > 0 && (
+                  <button onClick={submitPendingReceipts} className="flex items-center gap-1 bg-blue-600 text-white px-3 py-1.5 rounded-xl text-xs font-bold shadow-lg shadow-blue-200 active:scale-95 transition-all" disabled={isAnalyzing}>
+                    <span className="material-icons-round text-sm">{isAnalyzing ? 'hourglass_top' : 'cloud_upload'}</span>
+                    {isAnalyzing ? '분석중...' : '분석/저장'}
+                  </button>
+                )}
               </div>
-              <div className="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center">
-                <span className="material-icons-round text-gray-300 text-sm">add</span>
+              {pendingImages.length > 0 && (
+                <input
+                  type="text"
+                  placeholder="제목 입력 (예: 3월 정규모임 식비)"
+                  value={receiptTitle}
+                  onChange={(e) => setReceiptTitle(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent"
+                />
+              )}
+              <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                {pendingImages.map((img, idx) => (
+                  <div key={idx} className="relative shrink-0 w-20 h-20 rounded-xl overflow-hidden border-2 border-gray-100 shadow-sm group/thumb">
+                    <img src={img.dataUrl} alt="" className="w-full h-full object-cover" />
+                    <button onClick={() => removePendingImage(idx)} className="absolute top-0.5 right-0.5 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center opacity-80 group-hover/thumb:opacity-100 transition-opacity shadow">
+                      <span className="material-icons-round text-xs">close</span>
+                    </button>
+                    <div className="absolute bottom-0 left-0 right-0 bg-black/40 text-white text-[8px] text-center py-0.5 font-bold">{idx + 1}</div>
+                  </div>
+                ))}
+                {pendingImages.length < 5 && (
+                  <button onClick={() => fileInputRef.current?.click()} className="shrink-0 w-20 h-20 rounded-xl border-2 border-dashed border-gray-200 flex flex-col items-center justify-center text-gray-400 hover:border-blue-400 hover:text-blue-500 hover:bg-blue-50/50 transition-all active:scale-95">
+                    <span className="material-icons-round text-2xl">add</span>
+                    <span className="text-[8px] font-bold mt-0.5">추가</span>
+                  </button>
+                )}
               </div>
-              <input type="file" hidden ref={fileInputRef} accept="image/*" onChange={(e) => handleFileUpload(e.target.files)} />
+              <input type="file" hidden ref={fileInputRef} accept="image/*" multiple onChange={(e) => handleFileUpload(e.target.files)} />
             </div>
 
             {/* Grouped Receipt List */}
@@ -1016,7 +1276,10 @@ export default function Community({
                             className="w-full text-left"
                           >
                             <div className="aspect-[4/3] rounded-xl overflow-hidden bg-gray-50 mb-3 relative">
-                              <img src={receipt.dataUrl} alt={getReceiptTitle(receipt)} className="w-full h-full object-cover" />
+                              <img src={getReceiptImages(receipt)[0]} alt={getReceiptTitle(receipt)} className="w-full h-full object-cover" />
+                              {getReceiptImages(receipt).length > 1 && (
+                                <span className="absolute top-1 right-1 bg-black/60 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full">{getReceiptImages(receipt).length}장</span>
+                              )}
                               {receipt.analyzed && (
                                 <div className="absolute top-2 right-2 px-1.5 py-0.5 bg-blue-600/90 text-[8px] text-white font-extrabold rounded-full backdrop-blur-sm flex items-center gap-1">
                                   <span className="material-icons-round text-[10px]">auto_awesome</span>
@@ -1030,7 +1293,7 @@ export default function Community({
                               <p className="text-xs font-bold text-gray-900 truncate">{getReceiptTitle(receipt)}</p>
                               <p className="text-[10px] text-gray-400 mt-0.5">{receipt.category || '기타'}</p>
                             </div>
-                            <span className="text-xs font-black text-blue-600 whitespace-nowrap">₩{formatMoney(receipt.amount)}</span>
+                            <span className="text-xs font-black text-blue-600 whitespace-nowrap">\{formatMoney(receipt.amount)}</span>
                           </div>
                           <div className="mt-3 flex gap-2">
                             <button
@@ -1064,7 +1327,7 @@ export default function Community({
                               onClick={() => openReceiptDetail(receipt, 'image')}
                               className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-gray-50"
                             >
-                              <img src={receipt.dataUrl} alt={getReceiptTitle(receipt)} className="h-full w-full object-cover" />
+                              <img src={getReceiptImages(receipt)[0]} alt={getReceiptTitle(receipt)} className="h-full w-full object-cover" />
                               {receipt.analyzed && (
                                 <span className="absolute right-1.5 top-1.5 rounded-full bg-blue-600/90 px-1.5 py-0.5 text-[8px] font-extrabold text-white">
                                   AI
@@ -1080,7 +1343,7 @@ export default function Community({
                                   </p>
                                 </div>
                                 <span className="whitespace-nowrap text-sm font-black text-blue-600">
-                                  ₩{formatMoney(receipt.amount)}
+                                  \{formatMoney(receipt.amount)}
                                 </span>
                               </div>
                               <p className="mt-2 line-clamp-2 text-xs font-medium leading-relaxed text-gray-500">
@@ -1160,14 +1423,18 @@ export default function Community({
             {/* Content */}
             <div className="flex-1 overflow-auto p-4 flex items-center justify-center">
               {detailViewMode === 'image' ? (
-                <img src={selectedReceipt.dataUrl} alt="영수증 원본" className="max-w-full max-h-full rounded-xl shadow-2xl ring-1 ring-white/20" />
+                <div className="flex flex-col items-center gap-2 max-h-full overflow-y-auto">
+                  {getReceiptImages(selectedReceipt).map((img, idx) => (
+                    <img key={idx} src={img} alt={`영수증 ${idx + 1}`} className="max-w-full max-h-[70vh] rounded-xl shadow-2xl ring-1 ring-white/20" />
+                  ))}
+                </div>
               ) : (
                 <div className="w-full h-full bg-white rounded-2xl p-6 overflow-y-auto">
                   <div className="mb-6 flex items-end justify-between gap-3 border-b border-gray-100 pb-4">
                     <div>
                       <p className="text-xs text-gray-400 font-bold mb-1">총 합계금액</p>
                       <p className="text-3xl font-black text-blue-600 tracking-tighter">
-                        ₩{formatMoney(isEditingReceipt && editingReceipt ? Number(editingReceipt.amountInput || 0) : selectedReceipt.amount)}
+                        \{formatMoney(isEditingReceipt && editingReceipt ? Number(editingReceipt.amountInput || 0) : selectedReceipt.amount)}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1194,7 +1461,7 @@ export default function Community({
                           <input
                             type="text"
                             value={editingReceipt.merchant || ''}
-                            onChange={(event) => setEditingReceipt((prev) => prev ? { ...prev, merchant: event.target.value } : prev)}
+                            onChange={(CalendarEvent) => setEditingReceipt((prev) => prev ? { ...prev, merchant: CalendarEvent.target.value } : prev)}
                             placeholder="예: 3월28일 모임"
                             className="h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-800 outline-none focus:border-blue-400"
                           />
@@ -1206,7 +1473,7 @@ export default function Community({
                             <input
                               type="text"
                               value={editingReceipt.purchaseDate || ''}
-                              onChange={(event) => setEditingReceipt((prev) => prev ? { ...prev, purchaseDate: event.target.value } : prev)}
+                              onChange={(CalendarEvent) => setEditingReceipt((prev) => prev ? { ...prev, purchaseDate: CalendarEvent.target.value } : prev)}
                               placeholder="예: 3/28 (토) 21:04"
                               className="h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 outline-none focus:border-blue-400"
                             />
@@ -1217,7 +1484,7 @@ export default function Community({
                               type="text"
                               inputMode="numeric"
                               value={editingReceipt.amountInput}
-                              onChange={(event) => setEditingReceipt((prev) => prev ? { ...prev, amountInput: event.target.value } : prev)}
+                              onChange={(CalendarEvent) => setEditingReceipt((prev) => prev ? { ...prev, amountInput: CalendarEvent.target.value } : prev)}
                               placeholder="653100"
                               className="h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-blue-600 outline-none focus:border-blue-400"
                             />
@@ -1229,7 +1496,7 @@ export default function Community({
                           <input
                             type="text"
                             value={editingReceipt.category || ''}
-                            onChange={(event) => setEditingReceipt((prev) => prev ? { ...prev, category: event.target.value } : prev)}
+                            onChange={(CalendarEvent) => setEditingReceipt((prev) => prev ? { ...prev, category: CalendarEvent.target.value } : prev)}
                             placeholder="정규모임"
                             className="h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 outline-none focus:border-blue-400"
                           />
@@ -1239,7 +1506,7 @@ export default function Community({
                           <label className="mb-2 block text-xs font-bold text-gray-400">상세 요약</label>
                           <textarea
                             value={editingReceipt.items || ''}
-                            onChange={(event) => setEditingReceipt((prev) => prev ? { ...prev, items: event.target.value } : prev)}
+                            onChange={(CalendarEvent) => setEditingReceipt((prev) => prev ? { ...prev, items: CalendarEvent.target.value } : prev)}
                             placeholder={'예:\n3/28 (토) 21:04 강씨목삼 부산동래점 424,000원\n3/28 (토) 23:49 눈꽃(명륜동) 154,100원\n3/29 (일) 01:40 골든노래연습장 75,000원\n이한욱 찬조 100,000원\n총합 653,100원'}
                             className="min-h-[180px] w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium leading-relaxed text-gray-800 outline-none focus:border-blue-400"
                           />
