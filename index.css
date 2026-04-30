@@ -1,4 +1,44 @@
 /* Vibrant Design System */
+html {
+  background: #e8eef5;
+}
+
+body {
+  margin: 0;
+  background: #e8eef5;
+}
+
+.app-desktop-bg {
+  background:
+    linear-gradient(135deg, rgba(15, 23, 42, 0.07) 0%, rgba(226, 232, 240, 0.78) 46%, rgba(236, 253, 245, 0.58) 100%),
+    #e8eef5;
+}
+
+.bg-app-surface {
+  background:
+    linear-gradient(180deg, rgba(250, 252, 255, 0.98) 0%, rgba(244, 247, 251, 1) 52%, rgba(237, 244, 249, 1) 100%);
+}
+
+.app-login-bg {
+  background:
+    linear-gradient(160deg, rgba(15, 23, 42, 0.92) 0%, rgba(30, 41, 59, 0.88) 42%, rgba(20, 184, 166, 0.72) 100%),
+    #0f172a;
+}
+
+.app-hero {
+  position: relative;
+  background:
+    linear-gradient(135deg, rgba(15, 23, 42, 0.98) 0%, rgba(37, 99, 235, 0.92) 54%, rgba(20, 184, 166, 0.82) 100%);
+}
+
+.app-hero::after {
+  content: "";
+  position: absolute;
+  inset: auto -10% -30% 28%;
+  height: 46%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03));
+  transform: skewY(-9deg);
+}
 @keyframes float {
   0% {
     transform: translateY(0px);

@@ -21,8 +21,8 @@ import CalendarView from './components/CalendarView';
 import AdminChatLogs from './components/AdminChatLogs';
 import AppInstallGuide from './components/AppInstallGuide';
 
-// Build Version: 2026.04.30.1404
-const BUILD_VERSION = '2026.04.30.1404';
+// Build Version: 2026.04.30.1420
+const BUILD_VERSION = '2026.04.30.1420';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -2605,30 +2605,30 @@ export default function App() {
 
   return (
     <div className="app-desktop-bg flex min-h-screen justify-center font-sans text-slate-900">
-      <div className={`relative flex h-[100svh] w-full max-w-md flex-col overflow-hidden bg-app-surface shadow-[0_0_70px_rgba(15,23,42,0.22)] ${activeTab === 'home' ? 'show-ads' : ''}`}>
+      <div className={`relative flex h-[100svh] w-full max-w-md flex-col overflow-hidden bg-app-surface shadow-[0_0_50px_rgba(15,23,42,0.18)] ${activeTab === 'home' ? 'show-ads' : ''}`}>
 
         {/* Global Header (SOL Style: Centered Title) */}
-        <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center justify-center border-b border-white/70 bg-white/80 backdrop-blur-xl">
+        <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center justify-center border-b border-slate-200/70 bg-white/90 backdrop-blur-xl">
           <div className="absolute left-4 flex items-center gap-1">
             {/* Logo - 클릭 시 홈으로 이동 */}
             <button
               onClick={() => setActiveTab('home')}
-              className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-950 text-white shadow-lg shadow-slate-200 transition-all active:scale-95"
+              className="flex h-10 w-10 items-center justify-center rounded-[16px] bg-slate-950 text-white shadow-[0_10px_22px_rgba(15,23,42,0.18)] transition-all active:scale-95"
               title="홈으로"
             >
-              <img src="/logo.png" alt="사이좋계" className="h-7 w-7 object-contain" />
+              <img src="/logo.png" alt="사이좋계" className="h-6 w-6 object-contain" />
             </button>
           </div>
 
-          <div className="flex items-center gap-2 rounded-full border border-slate-200/70 bg-white px-4 py-2 shadow-[0_10px_28px_rgba(15,23,42,0.07)]">
-            <span className="material-icons-round text-lg text-slate-700">
+          <div className="flex items-center gap-2 rounded-full border border-slate-200/80 bg-slate-50/80 px-3.5 py-1.5 shadow-[0_8px_20px_rgba(15,23,42,0.055)]">
+            <span className="material-icons-round text-[18px] text-slate-700">
               {activeTab === 'home' ? 'home' :
                 activeTab === 'ledger' ? 'account_balance_wallet' :
                   activeTab === 'stats' ? 'pie_chart' :
                     activeTab === 'community' ? 'forum' :
                       activeTab === 'admin' ? 'settings' : 'apps'}
             </span>
-            <h1 className="text-sm font-black tracking-tight text-slate-950">
+            <h1 className="text-[13px] font-black tracking-tight text-slate-950">
               {activeTab === 'home' ? '사이좋계' :
                 activeTab === 'ledger' ? '장부내역' :
                   activeTab === 'stats' ? '자산분석' :
@@ -2640,10 +2640,10 @@ export default function App() {
           <div className="absolute right-4">
             <button
               onClick={handleLogout}
-              className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-slate-400 shadow-sm ring-1 ring-slate-200/70 transition-colors hover:text-red-500 active:scale-95"
+              className="flex h-10 w-10 items-center justify-center rounded-[16px] bg-white text-slate-400 shadow-sm ring-1 ring-slate-200/80 transition-colors hover:text-red-500 active:scale-95"
               title="로그아웃"
             >
-              <span className="material-icons-round text-2xl">logout</span>
+              <span className="material-icons-round text-[22px]">logout</span>
             </button>
           </div>
 
@@ -3436,10 +3436,10 @@ export default function App() {
           </div>
         )}
 
-        {/* Fixed Bottom Navigation (iOS Style) */}
+        {/* Fixed Bottom Navigation */}
         <div className="fixed bottom-0 left-0 right-0 z-50 safe-area-inset-bottom pointer-events-none">
           <div className="mx-auto max-w-md px-3 pb-3 pointer-events-auto">
-          <div className="flex h-[72px] items-center justify-between rounded-[28px] border border-white/70 bg-white/90 px-3 py-2 shadow-[0_-12px_44px_rgba(15,23,42,0.16)] backdrop-blur-xl">
+          <div className="flex h-[64px] items-center justify-between rounded-[24px] border border-slate-200/80 bg-white/95 px-2.5 py-1.5 shadow-[0_-8px_34px_rgba(15,23,42,0.13)] backdrop-blur-xl">
             {navItems.map((item) => (
               <button
                 key={item.id}
@@ -3450,20 +3450,20 @@ export default function App() {
                     setActiveTab(item.id as any);
                   }
                 }}
-                className={`group relative flex h-full flex-1 flex-col items-center justify-center gap-1 rounded-2xl transition-all duration-300 ${activeTab === item.id ? 'text-slate-950' : 'text-slate-400'}`}
+                className={`group relative flex h-full flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl transition-all duration-300 ${activeTab === item.id ? 'text-slate-950' : 'text-slate-400'}`}
               >
-                <div className={`relative flex h-9 w-9 items-center justify-center rounded-2xl transition-all duration-300 ${activeTab === item.id ? 'bg-slate-950 text-white shadow-lg shadow-slate-300/70' : 'bg-transparent'}`}>
+                <div className={`relative flex h-8 w-8 items-center justify-center rounded-[15px] transition-all duration-300 ${activeTab === item.id ? 'bg-slate-950 text-white shadow-[0_8px_18px_rgba(15,23,42,0.22)]' : 'bg-transparent'}`}>
                   {item.image ? (
                     <img
                       src={item.image}
                       alt={item.label}
-                      className={`h-[26px] w-[26px] object-contain ${activeTab === item.id ? 'scale-110' : ''} transition-all duration-300`}
+                      className={`h-[24px] w-[24px] object-contain ${activeTab === item.id ? 'scale-105' : ''} transition-all duration-300`}
                     />
                   ) : (
-                    <span className={`material-icons-round text-[23px] transition-all duration-300 ${activeTab === item.id ? 'scale-105' : 'text-slate-400'}`}>{item.icon}</span>
+                    <span className={`material-icons-round text-[22px] transition-all duration-300 ${activeTab === item.id ? 'scale-100' : 'text-slate-400'}`}>{item.icon}</span>
                   )}
                 </div>
-                <span className={`text-[10px] font-black ${activeTab === item.id ? 'text-slate-950' : 'text-slate-400'}`}>{item.label}</span>
+                <span className={`text-[10px] font-black leading-none ${activeTab === item.id ? 'text-slate-950' : 'text-slate-400'}`}>{item.label}</span>
               </button>
             ))}
           </div>

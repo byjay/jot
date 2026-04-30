@@ -20,7 +20,18 @@ interface HomeGridProps {
   notices: Notice[];
 }
 
-const formatMoney = (value: number) => new Intl.NumberFormat('ko-KR').format(Math.max(0, Number(value || 0)));
+type HomeItem = {
+  id: 'ledger' | 'stats' | 'community' | 'admin' | 'adminArchitecture';
+  label: string;
+  title: string;
+  icon: string;
+  tone: string;
+  iconBg: string;
+  description: string;
+};
+
+const formatMoney = (value: number) =>
+  new Intl.NumberFormat('ko-KR').format(Math.max(0, Number(value || 0)));
 
 export default function HomeGrid({
   onNavigate,
@@ -34,7 +45,7 @@ export default function HomeGrid({
   setShowCalendar,
   setShowSettlement,
   setShowUsage,
-  notices
+  notices,
 }: HomeGridProps) {
   const latestDate = transactions[0]?.date || '-';
   const balance = transactions[0]?.balance || 0;
@@ -54,13 +65,14 @@ export default function HomeGrid({
     );
   }, [latestDate, transactions]);
 
-  const mainItems = [
+  const mainItems: HomeItem[] = [
     {
       id: 'ledger',
       label: '장부',
       title: '입출금 내역',
       icon: 'account_balance_wallet',
-      accent: 'from-sky-500 to-cyan-400',
+      tone: 'text-sky-700',
+      iconBg: 'bg-sky-50',
       description: `${transactions.length}건 기록`,
     },
     {
@@ -68,7 +80,8 @@ export default function HomeGrid({
       label: '분석',
       title: '자산 리포트',
       icon: 'monitoring',
-      accent: 'from-violet-500 to-fuchsia-400',
+      tone: 'text-violet-700',
+      iconBg: 'bg-violet-50',
       description: '월별 흐름 보기',
     },
     {
@@ -76,28 +89,33 @@ export default function HomeGrid({
       label: '모임',
       title: '공지와 영수증',
       icon: 'forum',
-      accent: 'from-emerald-500 to-teal-400',
+      tone: 'text-emerald-700',
+      iconBg: 'bg-emerald-50',
       description: `${notices.length}개 공지`,
     },
   ];
 
   if (isAdmin) {
-    mainItems.push({
-      id: 'admin',
-      label: '관리',
-      title: '관리자 콘솔',
-      icon: 'admin_panel_settings',
-      accent: 'from-slate-700 to-slate-500',
-      description: '데이터 관리',
-    });
-    mainItems.push({
-      id: 'adminArchitecture',
-      label: '문서',
-      title: '구조 문서',
-      icon: 'account_tree',
-      accent: 'from-cyan-600 to-blue-500',
-      description: '트리와 마인드맵',
-    });
+    mainItems.push(
+      {
+        id: 'admin',
+        label: '관리',
+        title: '관리자 콘솔',
+        icon: 'admin_panel_settings',
+        tone: 'text-slate-700',
+        iconBg: 'bg-slate-100',
+        description: '데이터 관리',
+      },
+      {
+        id: 'adminArchitecture',
+        label: '문서',
+        title: '구조 문서',
+        icon: 'account_tree',
+        tone: 'text-cyan-700',
+        iconBg: 'bg-cyan-50',
+        description: '트리와 마인드맵',
+      }
+    );
   }
 
   const quickActions = [
@@ -109,54 +127,56 @@ export default function HomeGrid({
   ];
 
   return (
-    <div className="min-h-full bg-app-surface px-4 pb-28 pt-4 animate-fade-in">
-      <section className="app-hero overflow-hidden rounded-[32px] border border-white/50 p-5 text-white shadow-[0_24px_60px_rgba(15,23,42,0.18)]">
+    <div className="min-h-full bg-app-surface px-4 pb-24 pt-3 animate-fade-in">
+      <section className="app-hero overflow-hidden rounded-[24px] border border-white/60 p-4 text-white shadow-[0_18px_42px_rgba(15,23,42,0.16)]">
         <div className="relative z-10">
-          <div className="mb-8 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-bold text-white/65">JOURNEY OF TOGETHERNESS</p>
-              <h2 className="mt-1 text-2xl font-black tracking-tight">
+          <div className="mb-5 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-white/55">Journey of Togetherness</p>
+              <h2 className="mt-1 truncate text-xl font-black tracking-tight">
                 {loginName ? `${loginName}님, 반갑습니다` : '사이좋계'}
               </h2>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('community')}
-              className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 text-white backdrop-blur-md transition active:scale-95"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/[0.13] text-white ring-1 ring-white/15 backdrop-blur-md transition active:scale-95"
               aria-label="공지 보기"
             >
-              <span className="material-icons-round text-xl">notifications</span>
+              <span className="material-icons-round text-[20px]">notifications</span>
             </button>
           </div>
 
-          <div className="space-y-1">
-            <p className="text-xs font-bold uppercase text-white/60">현재 잔액</p>
-            <p className="text-[34px] font-black leading-none tracking-tight">₩{formatMoney(balance)}</p>
-            <p className="text-xs font-semibold text-white/60">최신 기준일 {latestDate}</p>
+          <div className="rounded-[22px] bg-white/[0.08] p-4 ring-1 ring-white/10">
+            <p className="text-[11px] font-bold text-white/58">현재 잔액</p>
+            <p className="mt-1 text-[32px] font-black leading-none tracking-tight">₩{formatMoney(balance)}</p>
+            <p className="mt-1 text-[11px] font-semibold text-white/55">최신 기준일 {latestDate}</p>
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-3">
-            <div className="rounded-2xl bg-white/12 p-3 backdrop-blur-md">
-              <p className="text-[11px] font-bold text-white/60">최근 입금</p>
-              <p className="mt-1 text-lg font-black">+₩{formatMoney(monthSummary.deposit)}</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="rounded-2xl bg-white/[0.09] px-3 py-2.5 ring-1 ring-white/10">
+              <p className="text-[10px] font-bold text-white/50">최근 입금</p>
+              <p className="mt-1 text-base font-black">+₩{formatMoney(monthSummary.deposit)}</p>
             </div>
-            <div className="rounded-2xl bg-white/12 p-3 backdrop-blur-md">
-              <p className="text-[11px] font-bold text-white/60">최근 지출</p>
-              <p className="mt-1 text-lg font-black">-₩{formatMoney(monthSummary.withdrawal)}</p>
+            <div className="rounded-2xl bg-white/[0.09] px-3 py-2.5 ring-1 ring-white/10">
+              <p className="text-[10px] font-bold text-white/50">최근 지출</p>
+              <p className="mt-1 text-base font-black">-₩{formatMoney(monthSummary.withdrawal)}</p>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="mt-6">
-        <div className="mb-3 flex items-end justify-between px-1">
+      <section className="mt-5">
+        <div className="mb-2 flex items-end justify-between px-0.5">
           <div>
-            <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">Main</p>
-            <h3 className="text-lg font-black tracking-tight text-slate-950">오늘 필요한 메뉴</h3>
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Main</p>
+            <h3 className="text-base font-black tracking-tight text-slate-950">오늘 필요한 메뉴</h3>
           </div>
-          <span className="text-xs font-bold text-slate-400">{events.length}개 일정</span>
+          <span className="rounded-full bg-white/70 px-2.5 py-1 text-[11px] font-black text-slate-400 ring-1 ring-slate-200/70">
+            {events.length}개 일정
+          </span>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-2.5">
           {mainItems.map((item) => (
             <button
               key={item.id}
@@ -168,51 +188,54 @@ export default function HomeGrid({
                 }
                 onNavigate(item.id as any);
               }}
-              className="group min-h-[138px] overflow-hidden rounded-[26px] border border-slate-200/70 bg-white p-4 text-left shadow-[0_14px_32px_rgba(15,23,42,0.07)] transition active:scale-[0.98]"
+              className="group min-h-[112px] rounded-[20px] border border-slate-200/75 bg-white px-3.5 py-3 text-left shadow-[0_8px_24px_rgba(15,23,42,0.055)] transition active:scale-[0.985]"
             >
-              <div className={`mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${item.accent} text-white shadow-lg`}>
-                <span className="material-icons-round text-2xl">{item.icon}</span>
+              <div className="mb-4 flex items-start justify-between gap-2">
+                <span className={`flex h-10 w-10 items-center justify-center rounded-2xl ${item.iconBg} ${item.tone}`}>
+                  <span className="material-icons-round text-[21px]">{item.icon}</span>
+                </span>
+                <span className="material-icons-round text-[17px] text-slate-300 opacity-0 transition group-hover:opacity-100">arrow_forward</span>
               </div>
-              <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">{item.label}</p>
-              <p className="mt-1 text-lg font-black tracking-tight text-slate-950">{item.title}</p>
-              <p className="mt-1 text-xs font-semibold text-slate-500">{item.description}</p>
+              <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">{item.label}</p>
+              <p className="mt-0.5 text-[16px] font-black tracking-tight text-slate-950">{item.title}</p>
+              <p className="mt-1 text-[11px] font-bold text-slate-500">{item.description}</p>
             </button>
           ))}
         </div>
       </section>
 
-      <section className="mt-6">
-        <div className="mb-3 px-1">
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">Quick</p>
-          <h3 className="text-lg font-black tracking-tight text-slate-950">빠른 실행</h3>
+      <section className="mt-5">
+        <div className="mb-2 px-0.5">
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Quick</p>
+          <h3 className="text-base font-black tracking-tight text-slate-950">빠른 실행</h3>
         </div>
-        <div className="grid grid-cols-5 gap-2">
+        <div className="grid grid-cols-5 gap-1.5 rounded-[22px] border border-slate-200/70 bg-white/80 p-2 shadow-[0_8px_24px_rgba(15,23,42,0.045)]">
           {quickActions.map((action) => (
             <button
               key={action.id}
               type="button"
               onClick={action.action}
-              className="flex min-w-0 flex-col items-center gap-2 rounded-2xl bg-white px-2 py-3 shadow-[0_10px_24px_rgba(15,23,42,0.05)] transition active:scale-95"
+              className="flex min-w-0 flex-col items-center gap-1.5 rounded-2xl px-1.5 py-2 transition active:scale-95"
             >
-              <span className={`flex h-11 w-11 items-center justify-center rounded-2xl ${action.bg}`}>
-                <span className={`material-icons-round text-[22px] ${action.color}`}>{action.icon}</span>
+              <span className={`flex h-9 w-9 items-center justify-center rounded-2xl ${action.bg}`}>
+                <span className={`material-icons-round text-[20px] ${action.color}`}>{action.icon}</span>
               </span>
-              <span className="w-full truncate text-center text-[11px] font-black text-slate-600">{action.label}</span>
+              <span className="w-full truncate text-center text-[10px] font-black text-slate-600">{action.label}</span>
             </button>
           ))}
         </div>
       </section>
 
-      <section className="mt-6 overflow-hidden rounded-[24px] border border-slate-200/70 bg-white p-4 shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
-        <div className="mb-3 flex items-center justify-between">
+      <section className="mt-5 overflow-hidden rounded-[20px] border border-slate-200/70 bg-white p-3.5 shadow-[0_8px_24px_rgba(15,23,42,0.045)]">
+        <div className="mb-2.5 flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">Notice</p>
-            <h3 className="text-base font-black text-slate-950">최근 공지</h3>
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Notice</p>
+            <h3 className="text-sm font-black text-slate-950">최근 공지</h3>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('community')}
-            className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-black text-slate-600 active:scale-95"
+            className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-black text-slate-600 active:scale-95"
           >
             전체보기
           </button>
@@ -224,22 +247,22 @@ export default function HomeGrid({
                 key={notice.id}
                 type="button"
                 onClick={() => onNavigate('community')}
-                className="w-full rounded-2xl bg-slate-50 p-3 text-left transition active:scale-[0.99]"
+                className="w-full rounded-2xl bg-slate-50 px-3 py-2.5 text-left transition active:scale-[0.99]"
               >
-                <p className="line-clamp-2 text-sm font-bold leading-relaxed text-slate-800">{notice.content}</p>
-                <p className="mt-2 text-[11px] font-semibold text-slate-400">{notice.user} · {notice.date}</p>
+                <p className="line-clamp-2 text-xs font-bold leading-5 text-slate-800">{notice.content}</p>
+                <p className="mt-1.5 text-[10px] font-semibold text-slate-400">{notice.user} · {notice.date}</p>
               </button>
             ))}
           </div>
         ) : (
-          <div className="rounded-2xl bg-slate-50 p-4 text-sm font-bold text-slate-400">
+          <div className="rounded-2xl bg-slate-50 px-3 py-3 text-xs font-bold text-slate-400">
             아직 새 공지가 없습니다.
           </div>
         )}
       </section>
 
-      <div className="mt-5 flex justify-center">
-        <div className="h-[64px] w-[180px] overflow-hidden rounded-2xl">
+      <div className="mt-4 flex justify-center">
+        <div className="h-[52px] w-[168px] overflow-hidden rounded-2xl opacity-80">
           <AdComponent slot="4436501938" format="horizontal" />
         </div>
       </div>
