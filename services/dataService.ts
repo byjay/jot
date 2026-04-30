@@ -31,6 +31,8 @@ export const mapContent = (raw: string): string => {
     "김봉정(관리자)": "김봉정",
 
     // 이해경 관련
+    "이해경": "이해경",
+    "이혜경": "이해경",
     "이해경(루매)": "이해경",
     "이해경(입금자)": "이해경",
 
@@ -95,6 +97,21 @@ const parseDate = (rawDate: string): string => {
   }
 };
 
+export const parseTransactionTime = (rawDate: string): string => {
+  const match = String(rawDate || '').trim().match(
+    /\d{2,4}[.\-/]\d{1,2}[.\-/]\d{1,2}\s+(\d{1,2})(?::(\d{1,2}))?(?::(\d{1,2}))?/
+  );
+
+  if (!match) return '';
+
+  const [, hour, minute = '0', second] = match;
+  return [
+    hour.padStart(2, '0'),
+    minute.padStart(2, '0'),
+    second ? second.padStart(2, '0') : ''
+  ].filter(Boolean).join(':');
+};
+
 // 숫자 파싱
 const parseMoney = (raw: string): number => {
   if (!raw) return 0;
@@ -133,7 +150,7 @@ const hashStringToInt = (value: string): number => {
 };
 
 export const getTransactionMergeKey = (
-  transaction: Pick<Transaction, 'date' | 'content' | 'rawContent' | 'withdrawal' | 'deposit' | 'memo'>
+  transaction: Pick<Transaction, 'date' | 'content' | 'rawContent' | 'withdrawal' | 'deposit' | 'memo'> & { transactionTime?: string }
 ): string => {
   const normalizedDate = parseDate(String(transaction.date ?? '')) || normalizeKeyPart(transaction.date);
   const sourceContent = String(transaction.content || transaction.rawContent || '').trim();
@@ -146,6 +163,43 @@ export const getTransactionMergeKey = (
     transaction.deposit ?? 0,
     normalizeKeyPart(transaction.memo ?? '')
   ].join('|');
+};
+
+export const getTransactionDateTimeValue = (transaction: Transaction): number => {
+  const dateMatch = String(transaction.date || '').match(/(\d{2,4})[.\-/](\d{1,2})[.\-/](\d{1,2})/);
+  if (!dateMatch) {
+    return 0;
+  }
+
+  let [, year, month, day] = dateMatch;
+  if (year.length === 2) {
+    year = `20${year}`;
+  }
+
+  const timeSource = transaction.transactionTime || parseTransactionTime(transaction.date);
+  const timeMatch = String(timeSource || '').match(/(\d{1,2})(?::(\d{1,2}))?(?::(\d{1,2}))?/);
+  const hour = timeMatch?.[1] || '0';
+  const minute = timeMatch?.[2] || '0';
+  const second = timeMatch?.[3] || '0';
+
+  return Number(
+    `${year}${month.padStart(2, '0')}${day.padStart(2, '0')}${hour.padStart(2, '0')}${minute.padStart(2, '0')}${second.padStart(2, '0')}`
+  );
+};
+
+export const compareTransactionsDesc = (left: Transaction, right: Transaction): number => {
+  const timeDiff = getTransactionDateTimeValue(right) - getTransactionDateTimeValue(left);
+  if (timeDiff !== 0) {
+    return timeDiff;
+  }
+
+  const leftIsBankNo = left.id > 0 && left.id < 1000000;
+  const rightIsBankNo = right.id > 0 && right.id < 1000000;
+  if (leftIsBankNo && rightIsBankNo) {
+    return left.id - right.id;
+  }
+
+  return right.id - left.id;
 };
 
 const buildStableTransactionId = (
@@ -165,8 +219,8 @@ const buildStableTransactionId = (
     memo: ''
   });
   const timestampSeed = buildTimestampSeed(rawDate);
-  const hashSeed = String(hashStringToInt(`${mergeKey}|${rawDate}`)).padStart(5, '0');
-  const numericId = Number(`${timestampSeed || '10000000000000'}${hashSeed}`);
+  const hashSeed = hashStringToInt(`${mergeKey}|${rawDate}`) % 100;
+  const numericId = Number(timestampSeed || '10000000000000') * 100 + hashSeed;
 
   if (Number.isSafeInteger(numericId) && numericId > 0) {
     return numericId;
@@ -240,13 +294,14 @@ export const processExcelData = (pastedData: string): Transaction[] => {
     const withdrawal = parseMoney(withdrawalRaw);
     const deposit = parseMoney(depositRaw);
     const balance = parseMoney(balanceRaw);
+    const transactionTime = parseTransactionTime(dateRaw);
 
     if (withdrawal === 0 && deposit === 0 && balance === 0) return;
 
     const rawContent = contentRaw || "";
     const mappedContent = mapContent(rawContent);
 
-    const hasExplicitStableId = !isNewTableFormat && !isScreenshotFormat && /^\d+(\.\d+)?$/.test(idRaw.trim());
+    const hasExplicitStableId = !isNewTableFormat && !isScreenshotFormat && !transactionTime && /^\d+(\.\d+)?$/.test(idRaw.trim());
     const id = hasExplicitStableId
       ? parseFloat(idRaw)
       : buildStableTransactionId(dateRaw, rawContent, withdrawal, deposit, balance);
@@ -254,6 +309,7 @@ export const processExcelData = (pastedData: string): Transaction[] => {
     transactions.push({
       id,
       date,
+      transactionTime: transactionTime || undefined,
       rawContent: rawContent.trim(),
       content: mappedContent,
       withdrawal,
@@ -263,11 +319,5 @@ export const processExcelData = (pastedData: string): Transaction[] => {
   });
 
   // 날짜 기준 내림차순 정렬
-  return transactions.sort((a, b) => {
-    // 날짜가 같으면 ID(No) 역순 (보통 최신 거래가 No가 높음)
-    if (a.date === b.date) {
-      return b.id - a.id;
-    }
-    return b.date.localeCompare(a.date);
-  });
+  return transactions.sort(compareTransactionsDesc);
 };

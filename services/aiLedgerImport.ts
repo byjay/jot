@@ -1,5 +1,5 @@
 import type { Transaction } from '../types';
-import { getTransactionMergeKey, mapContent, processExcelData } from './dataService';
+import { compareTransactionsDesc, getTransactionMergeKey, mapContent, parseTransactionTime, processExcelData } from './dataService';
 
 export interface AiTransactionPayload {
   isTransaction?: boolean;
@@ -7,6 +7,10 @@ export interface AiTransactionPayload {
   content?: string;
   rawContent?: string;
   amount?: number;
+  withdrawal?: number;
+  deposit?: number;
+  balance?: number;
+  transactionTime?: string;
   type?: 'deposit' | 'withdrawal';
   memo?: string;
 }
@@ -17,13 +21,7 @@ export interface LedgerMergeResult {
   duplicates: Transaction[];
 }
 
-const sortTransactionsDesc = (left: Transaction, right: Transaction) => {
-  if (left.date === right.date) {
-    return right.id - left.id;
-  }
-
-  return right.date.localeCompare(left.date);
-};
+const sortTransactionsDesc = compareTransactionsDesc;
 
 export const normalizeLedgerDate = (dateStr?: string | null): string => {
   if (!dateStr) return '';
@@ -73,7 +71,9 @@ export const buildTransactionFromAiPayload = (
   idSeed: number
 ): Transaction | null => {
   const normalizedDate = normalizeLedgerDate(payload.date);
-  const amount = Number(payload.amount || 0);
+  const withdrawal = Number(payload.withdrawal || 0);
+  const deposit = Number(payload.deposit || 0);
+  const amount = Number(payload.amount || Math.max(withdrawal, deposit, 0));
   const type = payload.type;
   const rawContent = String(payload.rawContent || payload.content || '').trim();
   const mappedContent = mapContent(String(payload.content || rawContent || '').trim());
@@ -82,18 +82,22 @@ export const buildTransactionFromAiPayload = (
     return null;
   }
 
-  if (type !== 'deposit' && type !== 'withdrawal') {
+  const inferredType = type || (deposit > 0 ? 'deposit' : withdrawal > 0 ? 'withdrawal' : undefined);
+  if (inferredType !== 'deposit' && inferredType !== 'withdrawal') {
     return null;
   }
+
+  const transactionTime = String(payload.transactionTime || parseTransactionTime(String(payload.date || ''))).trim();
 
   return {
     id: idSeed,
     date: normalizedDate,
+    transactionTime: transactionTime || undefined,
     rawContent,
     content: mappedContent,
-    withdrawal: type === 'withdrawal' ? Math.round(amount) : 0,
-    deposit: type === 'deposit' ? Math.round(amount) : 0,
-    balance: 0,
+    withdrawal: inferredType === 'withdrawal' ? Math.round(withdrawal || amount) : 0,
+    deposit: inferredType === 'deposit' ? Math.round(deposit || amount) : 0,
+    balance: Math.round(Number(payload.balance || 0)),
     memo: String(payload.memo || '').trim()
   };
 };

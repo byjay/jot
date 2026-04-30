@@ -4,6 +4,7 @@ interface Env {
     VITE_PERPLEXITY_API_KEY?: string;
     VITE_GROQ_API_KEY?: string;
     VITE_GROQ_API_KEY_2?: string;
+    open_API_KEY?: string;
     PERPLEXITY_API_KEY?: string;
     GROQ_API_KEY?: string;
     GROQ_API_KEY_2?: string;
@@ -32,6 +33,7 @@ const GROQ_MODEL_POOL = [
     "llama-3.1-8b-instant"
 ];
 let groqRotationIndex = 0;
+const OPENROUTER_MODEL = "openai/gpt-oss-120b";
 
 /**
  * Shared SSE streaming handler for OpenAI-compatible APIs (Perplexity, Groq)
@@ -163,6 +165,7 @@ export const onRequestPost = async (context: { request: Request, env: Env, waitU
 
     const { prompt, systemPrompt, history = [], provider = 'perplexity', stream = true } = body;
     const apiKeyPplx = env.VITE_PERPLEXITY_API_KEY || env.PERPLEXITY_API_KEY;
+    const openRouterKey = env.open_API_KEY;
     // Groq API 키 2개 풀
     const groqKeys = [
         env.VITE_GROQ_API_KEY || env.GROQ_API_KEY,
@@ -276,6 +279,50 @@ export const onRequestPost = async (context: { request: Request, env: Env, waitU
         if (!response.ok) {
             const errDetail = await response.text();
             return new Response(JSON.stringify({ error: "Groq Error", details: errDetail }), {
+                status: 500,
+                headers: { "Content-Type": "application/json" }
+            });
+        }
+
+        if (stream) {
+            return streamOpenAIResponse(response, { db: env.DB, user: userMsg.user, provider, context });
+        }
+
+        const data = await response.json();
+        return new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json" } });
+    }
+
+    // --- Provider: OpenRouter (ledger normalization model) ---
+    if (provider === 'openrouter') {
+        if (!openRouterKey) {
+            return new Response(JSON.stringify({ error: "open_API_KEY Missing" }), {
+                status: 500,
+                headers: { "Content-Type": "application/json" }
+            });
+        }
+
+        const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+            method: "POST",
+            headers: {
+                "Authorization": `Bearer ${openRouterKey.trim()}`,
+                "Content-Type": "application/json",
+                "HTTP-Referer": request.headers.get("origin") || "https://jot.pages.dev",
+                "X-Title": "JOT Ledger"
+            },
+            body: JSON.stringify({
+                model: OPENROUTER_MODEL,
+                messages: [
+                    { role: "system", content: systemPrompt || "You are a helpful assistant." },
+                    ...history.map((m: any) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content })),
+                    { role: "user", content: prompt }
+                ],
+                stream: stream
+            }),
+        });
+
+        if (!response.ok) {
+            const errDetail = await response.text();
+            return new Response(JSON.stringify({ error: "OpenRouter Error", details: errDetail }), {
                 status: 500,
                 headers: { "Content-Type": "application/json" }
             });

@@ -1,6 +1,6 @@
 import { Transaction, Notice, Receipt, Event } from '../types';
-import { INITIAL_DATA } from '../constants';
-import { getTransactionMergeKey } from './dataService';
+import { INITIAL_DATA, DATA_SYNC_DATE } from '../constants';
+import { compareTransactionsDesc, getTransactionMergeKey } from './dataService';
 
 // Cloudflare 배포 시, 실제 데이터 공유를 위해서는 
 // 이 파일을 Cloudflare Worker API와 통신하도록 수정해야 합니다.
@@ -23,6 +23,15 @@ const LEDGER_MEMBER_NAMES = [
   '\uC774\uD55C\uC6B1'
 ];
 
+const FAMILY_NAME_MAP: Record<string, string> = {
+  '박희정': '김봉철',  // 박희정 -> 김봉철
+  '이금자': '배정길',  // 이금자 -> 배정길
+  '정미숙': '이한욱',  // 정미숙 -> 이한욱
+  '강귀선': '김봉정',  // 강귀선 -> 김봉정
+  '이혜경': '이해경',  // 이혜경 -> 이해경
+};
+
+
 const REGULAR_MEETING_LABEL = '!\uC815\uADDC\uBAA8\uC784';
 const CONDOLENCE_LABEL = '!\uACBD\uC870\uC0AC';
 const REGULAR_FEE_MEMO = '\uC815\uADDC\uC9C0\uC785';
@@ -36,10 +45,21 @@ const detectMemberName = (value?: string | null) => {
     return null;
   }
 
-  return LEDGER_MEMBER_NAMES.find((name) => {
+  // 1. 정규 회원명 체크
+  const directMatch = LEDGER_MEMBER_NAMES.find((name) => {
     const normalizedName = normalizeText(name);
     return normalizedValue === normalizedName || normalizedValue.includes(normalizedName);
-  }) ?? null;
+  });
+  if (directMatch) return directMatch;
+
+  // 2. 가족/대리 입금자 이름 체크 (박희정->김봉철, 이금자->배정길 등)
+  for (const [familyName, memberName] of Object.entries(FAMILY_NAME_MAP)) {
+    if (normalizedValue.includes(familyName)) {
+      return memberName;
+    }
+  }
+
+  return null;
 };
 
 const normalizeLedgerContent = (transaction: Transaction) => {
@@ -94,13 +114,7 @@ const normalizeLedgerTransactions = (transactions: Transaction[]) =>
     };
   });
 
-const sortTransactionsDesc = (left: Transaction, right: Transaction) => {
-  if (left.date === right.date) {
-    return right.id - left.id;
-  }
-
-  return right.date.localeCompare(left.date);
-};
+const sortTransactionsDesc = compareTransactionsDesc;
 
 const preferLedgerTransaction = (current: Transaction, incoming: Transaction) => {
   const currentMemo = String(current.memo || '').trim();
@@ -137,6 +151,28 @@ const mergeLedgerTransactions = (...groups: Transaction[][]): Transaction[] => {
 };
 
 // === LEDGER ===
+// INITIAL_DATA(constants.ts)가 항상 기본 장부 — DB/localStorage는 추가분만 병합
+// INITIAL_DATA 기준일 이후의 날짜만 DB/localStorage에서 병합
+const getDataSyncCutoff = () => {
+  // DATA_SYNC_DATE: '2026-03-31 17:30' -> '26.03.31'
+  const parts = DATA_SYNC_DATE.split(/[\s-]/);
+  if (parts.length >= 3) {
+    const yy = parts[0].length === 4 ? parts[0].slice(2) : parts[0];
+    return yy + '.' + parts[1] + '.' + parts[2];
+  }
+  return '99.12.31';
+};
+
+const isEntryAfterSync = (tx: Transaction) => {
+  // INITIAL_DATA의 ID 범위(1~999)보다 큰 ID는 사용자 추가 항목
+  if (tx.id > 999) {
+    // DB에서 가져온 구 데이터는 날짜로 필터
+    const cutoff = getDataSyncCutoff();
+    return tx.date > cutoff;
+  }
+  return false;
+};
+
 export const getLedger = async (): Promise<Transaction[]> => {
   const localData = localStorage.getItem(STORAGE_KEYS.LEDGER);
   const localLedger: Transaction[] = localData ? JSON.parse(localData) : [];
@@ -146,19 +182,18 @@ export const getLedger = async (): Promise<Transaction[]> => {
     if (!res.ok) throw new Error("Failed to fetch ledger");
     const data = await res.json() as Transaction[];
 
-    // If DB is empty, try to migrate from localStorage or use INITIAL_DATA
-    if (data.length === 0) {
-      const toMigrate = mergeLedgerTransactions(localLedger, INITIAL_DATA);
-      await saveLedger(toMigrate, true);
-      return toMigrate;
-    }
+    // INITIAL_DATA = 기본 장부 (권위적 데이터)
+    // DB/localStorage에서는 동기화 시점 이후에 추가된 것만 병합
+    const newDbEntries = data.filter(isEntryAfterSync);
+    const newLocalEntries = localLedger.filter(isEntryAfterSync);
 
-    const canonicalLedger = mergeLedgerTransactions(data);
+    const canonicalLedger = mergeLedgerTransactions(INITIAL_DATA, newDbEntries, newLocalEntries);
     localStorage.setItem(STORAGE_KEYS.LEDGER, JSON.stringify(canonicalLedger));
     return canonicalLedger;
   } catch (err) {
     console.error("Ledger fetch error:", err);
-    const mergedLedger = mergeLedgerTransactions(localLedger, INITIAL_DATA);
+    const newLocalEntries = localLedger.filter(isEntryAfterSync);
+    const mergedLedger = mergeLedgerTransactions(INITIAL_DATA, newLocalEntries);
     localStorage.setItem(STORAGE_KEYS.LEDGER, JSON.stringify(mergedLedger));
     return mergedLedger;
   }

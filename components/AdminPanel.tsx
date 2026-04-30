@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import AdminArchitectureMap from './AdminArchitectureMap';
 
 interface Props {
   onUpdateData: (rawData: string) => Promise<void>;
@@ -62,7 +63,7 @@ const formatLogTime = (value?: number) => {
 export default function AdminPanel({ onUpdateData, onShowChatLogs }: Props) {
   const [password, setPassword] = useState('');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [viewMode, setViewMode] = useState<'upload' | 'logs' | 'manage'>('upload');
+  const [viewMode, setViewMode] = useState<'upload' | 'logs' | 'manage' | 'architecture'>('upload');
   const [manageTab, setManageTab] = useState<'notices' | 'events' | 'votes' | 'members'>('notices');
   const [rawData, setRawData] = useState('');
   const [logs, setLogs] = useState<{ activity: any[]; chat: any[] }>({ activity: [], chat: [] });
@@ -307,10 +308,10 @@ export default function AdminPanel({ onUpdateData, onShowChatLogs }: Props) {
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-xl font-extrabold text-gray-900">시스템 관리</h1>
-          <div className="mt-2 flex gap-2">
-            {(['upload', 'logs', 'manage'] as const).map((mode) => (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {(['upload', 'logs', 'manage', 'architecture'] as const).map((mode) => (
               <button key={mode} onClick={() => setViewMode(mode)} className={`rounded-full px-3 py-1 text-[10px] font-bold ${viewMode === mode ? 'bg-gray-900 text-white' : 'bg-white text-gray-500 border border-gray-100'}`}>
-                {mode === 'upload' ? '데이터 업로드' : mode === 'logs' ? '기록 확인' : '데이터 관리'}
+                {mode === 'upload' ? '데이터 업로드' : mode === 'logs' ? '기록 확인' : mode === 'manage' ? '데이터 관리' : '구조 문서'}
               </button>
             ))}
           </div>
@@ -374,6 +375,10 @@ export default function AdminPanel({ onUpdateData, onShowChatLogs }: Props) {
             </div>
           </div>
         </div>
+      )}
+
+      {viewMode === 'architecture' && (
+        <AdminArchitectureMap />
       )}
 
       {viewMode === 'manage' && (

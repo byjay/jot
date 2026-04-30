@@ -1,4 +1,5 @@
 import { Transaction } from '../types';
+import { getTransactionDateTimeValue } from './dataService';
 
 export const MEMBERS_LIST = [
   '김봉철',
@@ -108,6 +109,11 @@ const compareTransactionsAsc = (left: Transaction, right: Transaction) => {
     return right.id - left.id;
   }
 
+  const timeDiff = getTransactionDateTimeValue(left) - getTransactionDateTimeValue(right);
+  if (timeDiff !== 0) {
+    return timeDiff;
+  }
+
   const dateDiff =
     (leftDate.year - rightDate.year) ||
     (leftDate.month - rightDate.month) ||
@@ -187,14 +193,12 @@ const getMemberStatusSnapshot = (transactions: Transaction[], memberName: string
     const monthShortage = Math.max(fee - available, 0);
 
     let status: MonthlyStatus['status'] = 'missed';
-    if (available === 0) {
-      status = 'missed';
-    } else if (available < fee) {
-      status = 'partial';
-    } else if (available === fee) {
-      status = 'paid';
-    } else {
+    if (monthDeposit > fee) {
       status = 'over';
+    } else if (monthDeposit === fee || available >= fee) {
+      status = 'paid';
+    } else if (monthDeposit > 0 || available > 0) {
+      status = 'partial';
     }
 
     shortage += monthShortage;
@@ -216,6 +220,14 @@ const getMemberStatusSnapshot = (transactions: Transaction[], memberName: string
       year += 1;
     }
   }
+
+  // 총액 기준 정산 (가장 정확한 방식)
+  // 월별 carry/shortage 대신, 전체 납부총액 vs 전체 필요액으로 최종 미납 산출
+  const totalPaid = Array.from(monthMap.values()).flat().reduce((s, t) => s + t.deposit, 0);
+  const totalMonths = history.length;
+  const totalRequired = totalMonths * fee;
+  shortage = Math.max(totalRequired - totalPaid, 0);
+  overdueUnits = fee > 0 ? shortage / fee : 0;
 
   return {
     fee,

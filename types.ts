@@ -1,6 +1,7 @@
 export interface Transaction {
   id: number;
   date: string; // YY.MM.DD
+  transactionTime?: string; // HH:mm or HH:mm:ss when bank export includes time
   rawContent: string;
   content: string;
   withdrawal: number;
@@ -35,10 +36,20 @@ export interface Vote {
   options: VoteOption[];
   createdBy: string;
   createdAt: number;
-  deadline?: number;
+  expiresAt?: number;
   active: boolean;
   isMeetingVote: boolean;
   meetingLocation?: string;
+  anonymous?: boolean;
+  comments?: VoteComment[];
+}
+
+export interface VoteComment {
+  id: number;
+  voteId: number;
+  user: string;
+  content: string;
+  createdAt: number;
 }
 
 export interface VoteOption {
@@ -55,7 +66,7 @@ export interface VoteResult {
   voters: string[];
 }
 
-export interface Event {
+export interface CalendarEvent {
   id: number;
   date: string; // YY.MM.DD
   title: string;

@@ -3,6 +3,7 @@ import { INITIAL_DATA } from './constants';
 import type { Transaction, Notice, Receipt, ChatAttachment, ChatMessage, Event, ReceiptAnalysis, ReceiptMemory, ClaimDraft } from './types';
 import { processExcelData, mapContent, getTransactionMergeKey } from './services/dataService';
 import { detectLedgerTransactionsFromChat, extractTransactionsFromAiPayload, isFutureLedgerDate, mergeTransactionsWithoutDuplicates, normalizeLedgerDate } from './services/aiLedgerImport';
+import { normalizeLedgerUpdateWithOpenRouter } from './services/ledgerAiNormalizer';
 import { calculateUnpaidStatus, getPaymentSummaryForAI, NICKNAME_MAP, calculateBalances, parseTransactionDate } from './services/memberLedgerService';
 import { streamChatResponse, analyzeReceiptWithAI } from './services/aiService';
 import { getLedger, saveLedger, getNotices, getEvents, saveEvents, saveReceipt } from './services/storage';
@@ -20,8 +21,8 @@ import CalendarView from './components/CalendarView';
 import AdminChatLogs from './components/AdminChatLogs';
 import AppInstallGuide from './components/AppInstallGuide';
 
-// Build Version: 2026.03.16.1550
-const BUILD_VERSION = '2026.03.30.1610';
+// Build Version: 2026.04.30.1320
+const BUILD_VERSION = '2026.04.30.1320';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -246,6 +247,7 @@ export default function App() {
     const storedVersion = localStorage.getItem('app_build_version');
     if (storedVersion !== BUILD_VERSION) {
       console.log('[App] Version mismatch, clearing cache...');
+      localStorage.removeItem('jot_ledger');
       localStorage.setItem('app_build_version', BUILD_VERSION);
       // Force reload once to ensure fresh assets
       if (!sessionStorage.getItem('reloaded_once')) {
@@ -1052,6 +1054,7 @@ export default function App() {
     promptMessage = '영수증 청구를 등록하려면 관리자 비밀번호를 입력해주세요.'
   ) => {
     const verifiedPassword = await getVerifiedAdminPassword({
+      forcePrompt: true,
       promptMessage
     });
     if (!verifiedPassword) {
@@ -1269,6 +1272,66 @@ export default function App() {
     return /(업데이트|반영|저장|등록|추가|입력|적용|수정|삭제|생성|장부에넣|장부넣|업로드)/.test(compact);
   };
 
+  const getMissingAdminActionForm = (message: string): null | 'claim' | 'notice' | 'event' | 'vote' => {
+    const compact = message.replace(/\s+/g, '').toLowerCase();
+    if (!hasExplicitWriteIntent(message)) return null;
+    if (/(영수증|청구|receipt|claim)/.test(compact)) return 'claim';
+    if (/(투표|vote|설문)/.test(compact)) return 'vote';
+    if (/(일정|캘린더|calendar|event)/.test(compact)) return 'event';
+    if (/(공지|모임공지|notice|announcement)/.test(compact)) return 'notice';
+    return null;
+  };
+
+  const openAdminActionForm = (kind: 'claim' | 'notice' | 'event' | 'vote') => {
+    if (kind === 'claim') {
+      openClaimModalWithDraft({
+        content: '',
+        amount: 0,
+        syncToLedger: true,
+        ledgerDate: buildTodayLedgerDate(),
+        ledgerMemo: ''
+      });
+      return '영수증 청구 양식을 열었습니다. 청구 내용, 금액, 구매일을 입력해주세요.';
+    }
+
+    setActiveTab('community');
+    if (kind === 'notice') {
+      setSuggestedNotice({
+        user: loginName,
+        content: '',
+        date: new Date().toISOString().slice(0, 10),
+        type: 'general',
+        meetingDate: null,
+        meetingTime: null,
+        meetingLocation: null,
+        needsInput: true
+      });
+      return '공지 등록 양식을 열었습니다. 내용과 날짜를 입력해주세요.';
+    }
+
+    if (kind === 'event') {
+      setSuggestedEvent({
+        user: loginName,
+        date: new Date().toISOString().slice(0, 10),
+        title: '',
+        needsInput: true
+      });
+      return '일정 등록 양식을 열었습니다. 일정 제목과 날짜를 입력해주세요.';
+    }
+
+    setSuggestedVote({
+      title: '',
+      options: ['', ''],
+      createdBy: loginName,
+      createdAt: Date.now(),
+      active: 1,
+      isMeetingVote: false,
+      meetingLocation: null,
+      needsInput: true
+    });
+    return '투표 생성 양식을 열었습니다. 투표 제목과 선택지를 입력해주세요.';
+  };
+
   const verifyAdminPassword = async (): Promise<boolean> => {
     if (loginName !== '김봉정') {
       alert('관리자(김봉정)만 이 작업을 수행할 수 있습니다.');
@@ -1304,6 +1367,10 @@ export default function App() {
   // --- AI Admin Action: Confirm Notice ---
   const handleConfirmNotice = async () => {
     if (!suggestedNotice) return;
+    if (!String(suggestedNotice.content || '').trim()) {
+      alert('공지 내용을 입력해주세요.');
+      return;
+    }
     if (!canWriteNotices(loginName)) {
       alert('공지 등록은 김봉정 관리자와 이한욱만 할 수 있습니다.');
       return;
@@ -1314,7 +1381,10 @@ export default function App() {
     };
 
     if (isAdmin) {
-      const verifiedPassword = await getVerifiedAdminPassword();
+      const verifiedPassword = await getVerifiedAdminPassword({
+        forcePrompt: true,
+        promptMessage: 'AI 공지를 등록하려면 관리자 비밀번호를 입력해주세요.'
+      });
       if (!verifiedPassword) return;
       headers.Authorization = verifiedPassword;
     } else if (isAdditionalNoticeWriterName(loginName)) {
@@ -1348,9 +1418,54 @@ export default function App() {
     setSuggestedNotice(null);
   };
 
+  const createNoticeFromAi = async (notice: any, verifiedPassword: string) => {
+    const content = String(notice?.content || '').trim();
+    if (!content) {
+      setSuggestedNotice({
+        user: loginName,
+        content: '',
+        date: notice?.date || new Date().toISOString().slice(0, 10),
+        type: notice?.type || 'general',
+        meetingDate: notice?.meetingDate || null,
+        meetingTime: notice?.meetingTime || null,
+        meetingLocation: notice?.meetingLocation || null,
+        needsInput: true
+      });
+      return '공지 내용이 비어 있어 공지 등록 양식을 열었습니다.';
+    }
+
+    const response = await fetch('/api/notices', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: verifiedPassword
+      },
+      body: JSON.stringify({
+        user: loginName,
+        content,
+        date: notice?.date || new Date().toISOString().slice(0, 10),
+        type: notice?.type || 'general',
+        meetingDate: notice?.meetingDate || null,
+        meetingTime: notice?.meetingTime || null,
+        meetingLocation: notice?.meetingLocation || null
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error('공지 등록에 실패했습니다.');
+    }
+
+    await fetchNotices();
+    return notice?.type === 'meeting' ? '모임 공지를 등록했습니다.' : '공지사항을 등록했습니다.';
+  };
+
   // --- AI Admin Action: Confirm Event ---
   const handleConfirmEvent = async () => {
     if (!suggestedEvent) return;
+    if (!String(suggestedEvent.title || '').trim() || !String(suggestedEvent.date || '').trim()) {
+      alert('일정 제목과 날짜를 입력해주세요.');
+      return;
+    }
     const verifiedPassword = await getVerifiedAdminPassword();
     if (!verifiedPassword) return;
     try {
@@ -1380,10 +1495,54 @@ export default function App() {
     setSuggestedEvent(null);
   };
 
+  const createEventFromAi = async (eventPayload: any, verifiedPassword: string) => {
+    const title = String(eventPayload?.title || '').trim();
+    const date = String(eventPayload?.date || '').trim();
+    if (!title || !date) {
+      setSuggestedEvent({
+        user: loginName,
+        title,
+        date: date || new Date().toISOString().slice(0, 10),
+        needsInput: true
+      });
+      return '일정 제목 또는 날짜가 부족해 일정 등록 양식을 열었습니다.';
+    }
+
+    const response = await fetch('/api/events', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: verifiedPassword
+      },
+      body: JSON.stringify({
+        user: loginName,
+        date,
+        title
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error('일정 등록에 실패했습니다.');
+    }
+
+    await fetchEvents();
+    return '일정을 등록했습니다.';
+  };
+
   // --- AI Admin Action: Confirm Vote ---
   const handleConfirmVote = async () => {
     if (!suggestedVote) return;
-    const verifiedPassword = await getVerifiedAdminPassword();
+    const cleanOptions = Array.isArray(suggestedVote.options)
+      ? suggestedVote.options.map((option: any) => String(option || '').trim()).filter(Boolean)
+      : [];
+    if (!String(suggestedVote.title || '').trim() || cleanOptions.length < 2) {
+      alert('투표 제목과 선택지 2개 이상을 입력해주세요.');
+      return;
+    }
+    const verifiedPassword = await getVerifiedAdminPassword({
+      forcePrompt: true,
+      promptMessage: 'AI 일정을 등록하려면 관리자 비밀번호를 입력해주세요.'
+    });
     if (!verifiedPassword) return;
     try {
       const res = await fetch('/api/votes', {
@@ -1394,7 +1553,7 @@ export default function App() {
         },
         body: JSON.stringify({
           title: suggestedVote.title,
-          options: suggestedVote.options,
+          options: cleanOptions,
           createdBy: loginName,
           createdAt: Date.now(),
           active: 1,
@@ -1411,6 +1570,94 @@ export default function App() {
       alert('투표 생성 중 오류가 발생했습니다.');
     }
     setSuggestedVote(null);
+  };
+
+  const createVoteFromAi = async (votePayload: any, verifiedPassword: string) => {
+    const title = String(votePayload?.title || '').trim();
+    const options = Array.isArray(votePayload?.options)
+      ? votePayload.options.map((option: any) => String(option || '').trim()).filter(Boolean)
+      : [];
+
+    if (!title || options.length < 2) {
+      setSuggestedVote({
+        title,
+        options: options.length > 0 ? options : ['', ''],
+        createdBy: loginName,
+        createdAt: Date.now(),
+        active: 1,
+        isMeetingVote: votePayload?.isMeetingVote || false,
+        meetingLocation: votePayload?.meetingLocation || null,
+        needsInput: true
+      });
+      return '투표 제목 또는 선택지가 부족해 투표 생성 양식을 열었습니다.';
+    }
+
+    const response = await fetch('/api/votes', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: verifiedPassword
+      },
+      body: JSON.stringify({
+        title,
+        options,
+        createdBy: loginName,
+        isMeetingVote: votePayload?.isMeetingVote || false,
+        meetingLocation: votePayload?.meetingLocation || null,
+        anonymous: votePayload?.anonymous || false
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error('투표 생성에 실패했습니다.');
+    }
+
+    await fetchNotices();
+    return '투표를 생성했습니다.';
+  };
+
+  const createClaimFromAi = async (claimPayload: any, verifiedPassword: string) => {
+    const content = String(claimPayload?.content || claimPayload?.items || '').trim();
+    const amount = Math.round(Number(claimPayload?.amount || 0));
+    if (!content || !Number.isFinite(amount) || amount <= 0) {
+      openClaimModalWithDraft({
+        content,
+        amount: Number.isFinite(amount) ? amount : 0,
+        syncToLedger: Boolean(claimPayload?.syncToLedger),
+        ledgerDate: normalizeLedgerDate(claimPayload?.purchaseDate || claimPayload?.ledgerDate) || buildTodayLedgerDate(),
+        ledgerMemo: claimPayload?.ledgerMemo || content
+      });
+      return '영수증 청구 내용 또는 금액이 부족해 청구 양식을 열었습니다.';
+    }
+
+    const response = await fetch('/api/claims', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: verifiedPassword
+      },
+      body: JSON.stringify({
+        user: loginName || '익명',
+        content,
+        amount,
+        receipt_url: claimPayload?.receiptUrl || ''
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error('영수증 청구 등록에 실패했습니다.');
+    }
+
+    if (claimPayload?.syncToLedger) {
+      await syncClaimToLedger({
+        content,
+        amount,
+        ledgerDate: claimPayload?.ledgerDate || claimPayload?.purchaseDate,
+        ledgerMemo: claimPayload?.ledgerMemo || content
+      }, verifiedPassword);
+    }
+
+    return claimPayload?.syncToLedger ? '영수증 청구와 장부 지출 반영을 완료했습니다.' : '영수증 청구를 등록했습니다.';
   };
 
   // Quick Prompts (추천 질문)
@@ -1694,7 +1941,19 @@ export default function App() {
 
   const handleUpdateData = async (rawData: string) => {
     try {
-      const newTransactions = processExcelData(rawData);
+      let newTransactions = processExcelData(rawData);
+      let usedOpenRouter = false;
+
+      try {
+        const aiTransactions = await normalizeLedgerUpdateWithOpenRouter(rawData);
+        if (aiTransactions.length >= newTransactions.length) {
+          newTransactions = aiTransactions;
+          usedOpenRouter = true;
+        }
+      } catch (aiError) {
+        console.warn('OpenRouter ledger normalization failed, using local parser:', aiError);
+      }
+
       if (newTransactions.length === 0) {
         alert("유효한 데이터가 없습니다.");
         return;
@@ -1710,15 +1969,12 @@ export default function App() {
         mergedByKey.set(getTransactionMergeKey(transaction), transaction);
       }
 
-      const merged = Array.from(mergedByKey.values()).sort((a, b) => {
-        if (a.date === b.date) {
-          return b.id - a.id;
-        }
+      const merged = calculateBalances(Array.from(mergedByKey.values()));
 
-        return b.date.localeCompare(a.date);
-      });
-
-      const verifiedPassword = await getVerifiedAdminPassword();
+    const verifiedPassword = await getVerifiedAdminPassword({
+      forcePrompt: true,
+      promptMessage: 'AI 투표를 생성하려면 관리자 비밀번호를 입력해주세요.'
+    });
       if (!verifiedPassword) {
         return;
       }
@@ -1731,7 +1987,7 @@ export default function App() {
       const now = new Date();
       const updateTime = now.toISOString().replace('T', ' ').substring(0, 19);
 
-      alert(`데이터가 ${merged.length}건으로 업데이트 되었습니다.\n\n최종 입금 내역 업데이트 기준일: ${latestTx?.date || 'N/A'}\n시스템 업데이트 시간: ${updateTime}`);
+      alert(`데이터가 ${merged.length}건으로 업데이트 되었습니다.\n\n정규화 엔진: ${usedOpenRouter ? 'OpenRouter openai/gpt-oss-120b' : '로컬 파서'}\n최종 입금 내역 업데이트 기준일: ${latestTx?.date || 'N/A'} ${latestTx?.transactionTime || ''}\n시스템 업데이트 시간: ${updateTime}`);
     } catch (error) {
       alert("데이터 처리 중 오류가 발생했습니다.");
       console.error(error);
@@ -1755,16 +2011,16 @@ export default function App() {
   // Login Overlay (SOL Style)
   if (!isLoggedIn) {
     return (
-      <div className="flex min-h-[100svh] items-center justify-center bg-white px-4 py-5 relative overflow-hidden">
-        <div className="w-full max-w-[340px] rounded-[28px] border border-gray-100 bg-white p-6 text-center shadow-2xl relative z-10 animate-fade-in-up">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-blue-50">
-            <span className="material-icons-round text-3xl text-blue-600">lock_open</span>
+      <div className="app-login-bg flex min-h-[100svh] items-center justify-center px-5 py-6">
+        <div className="w-full max-w-[380px] overflow-hidden rounded-[34px] border border-white/70 bg-white/90 p-6 text-center shadow-[0_30px_80px_rgba(15,23,42,0.20)] backdrop-blur-xl animate-fade-in-up">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-slate-950 text-white shadow-xl shadow-slate-300/50">
+            <span className="material-icons-round text-3xl">lock_open</span>
           </div>
-          <h1 className="mb-1 text-xl font-extrabold tracking-tight text-gray-800">사이좋계</h1>
-          <p className="mb-4 text-[11px] leading-relaxed text-gray-400">
-            등록된 이름으로 로그인하면
-            <br />
-            바로 장부와 공지 화면으로 들어갑니다
+          <p className="mb-2 text-[11px] font-black uppercase tracking-[0.22em] text-slate-400">Private Ledger App</p>
+          <h1 className="mb-2 text-3xl font-black tracking-tight text-slate-950">사이좋계</h1>
+          <p className="mb-6 text-sm font-semibold leading-relaxed text-slate-500">
+            함께 쓰는 장부, 일정, 공지를<br />
+            한 화면에서 빠르게 확인합니다.
           </p>
 
           <input
@@ -1776,17 +2032,29 @@ export default function App() {
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
-            className="mb-2 w-full rounded-2xl border-2 border-transparent bg-blue-50 px-4 py-3 text-center text-base font-bold text-gray-800 outline-none transition-all placeholder:font-normal placeholder:text-gray-400 focus:border-blue-500 focus:bg-white"
+            className="mb-3 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 text-center text-base font-black text-slate-900 outline-none transition-all placeholder:font-semibold placeholder:text-slate-400 focus:border-slate-950 focus:bg-white focus:shadow-[0_0_0_4px_rgba(15,23,42,0.08)]"
             onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
           />
           {loginError && <p className="mb-3 text-xs font-medium text-red-500">{loginError}</p>}
 
           <button
             onClick={handleLogin}
-            className="w-full rounded-2xl bg-yellow-300 py-3.5 text-base font-bold text-yellow-950 shadow-lg shadow-yellow-300/40 transition-all active:scale-95 hover:bg-yellow-400"
+            className="w-full rounded-2xl bg-slate-950 py-4 text-base font-black text-white shadow-xl shadow-slate-300/60 transition-all active:scale-[0.98] hover:bg-slate-800"
           >
             입장하기
           </button>
+          <div className="mt-5 grid grid-cols-3 gap-2 text-left">
+            {[
+              ['장부', '잔액 확인'],
+              ['모임', '공지 공유'],
+              ['청구', '영수증 등록'],
+            ].map(([title, subtitle]) => (
+              <div key={title} className="rounded-2xl bg-slate-50 p-3">
+                <p className="text-xs font-black text-slate-900">{title}</p>
+                <p className="mt-1 text-[10px] font-bold text-slate-400">{subtitle}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     );
@@ -1796,7 +2064,7 @@ export default function App() {
   const navItems = [
     { id: 'home', icon: 'home', label: '홈' },
     { id: 'ledger', icon: 'account_balance_wallet', label: '장부' },
-    { id: 'chat', image: '/dad_dancing.png', label: '봉구와 대화' },
+    { id: 'chat', image: '/dad_dancing.png', label: '봉구' },
     { id: 'stats', icon: 'pie_chart', label: '통계' },
     { id: 'all', icon: 'menu', label: '전체' },
   ];
@@ -1913,7 +2181,21 @@ export default function App() {
         return;
       }
 
-      const importedTransactions = detectLedgerTransactionsFromChat(trimmedText);
+      let importedTransactions = detectLedgerTransactionsFromChat(trimmedText);
+      let usedOpenRouterForChatLedger = false;
+
+      if (trimmedText.length > 20 && (trimmedText.includes('장부') || trimmedText.includes('거래') || trimmedText.includes('입금') || trimmedText.includes('출금') || trimmedText.includes('\t') || trimmedText.split('\n').length >= 2)) {
+        try {
+          const aiTransactions = await normalizeLedgerUpdateWithOpenRouter(trimmedText);
+          if (aiTransactions.length >= importedTransactions.length) {
+            importedTransactions = aiTransactions;
+            usedOpenRouterForChatLedger = true;
+          }
+        } catch (aiError) {
+          console.warn('OpenRouter chat ledger normalization failed, using local parser:', aiError);
+        }
+      }
+
       if (importedTransactions.length > 0) {
         const shouldWriteLedger = hasExplicitWriteIntent(trimmedText);
         const verifiedPassword = shouldWriteLedger ? await getVerifiedAdminPassword({
@@ -1933,7 +2215,9 @@ export default function App() {
 
         const validTransactions = importedTransactions.filter(tx => !isFutureLedgerDate(tx.date));
         const skippedFutureCount = importedTransactions.length - validTransactions.length;
-        const { merged, added, duplicates } = mergeTransactionsWithoutDuplicates(freshTransactions, validTransactions);
+        const mergeResult = mergeTransactionsWithoutDuplicates(freshTransactions, validTransactions);
+        const merged = calculateBalances(mergeResult.merged);
+        const { added, duplicates } = mergeResult;
 
         if (shouldWriteLedger && added.length > 0) {
           isFromDBRef.current = true;
@@ -1943,6 +2227,7 @@ export default function App() {
 
         const previewTransactions = (added.length > 0 ? added : validTransactions).slice(0, 10).map(tx => ({
           date: tx.date,
+          time: tx.transactionTime || '',
           member: tx.content,
           rawContent: tx.rawContent,
           deposit: tx.deposit,
@@ -1952,6 +2237,7 @@ export default function App() {
 
         const assistantLines = [
           '엑셀 입출금 내역을 검토했습니다.',
+          `- 정규화 엔진: ${usedOpenRouterForChatLedger ? 'OpenRouter openai/gpt-oss-120b' : '로컬 파서'}`,
           `- 파싱 성공: ${importedTransactions.length}건`,
           `- 신규 반영: ${added.length}건`,
           `- 중복 유지: ${duplicates.length}건`
@@ -2033,7 +2319,7 @@ export default function App() {
       const jsonMatches = potentialJsonBlocks.filter(block => {
         try {
           const parsed = JSON.parse(block);
-          return parsed.isTransaction || parsed.isLedgerBatch || Array.isArray(parsed.transactions) || parsed.isNotice || parsed.isEvent || parsed.isVote;
+          return parsed.isTransaction || parsed.isLedgerBatch || Array.isArray(parsed.transactions) || parsed.isNotice || parsed.isEvent || parsed.isVote || parsed.isClaim;
         } catch (e) {
           return false;
         }
@@ -2041,6 +2327,31 @@ export default function App() {
 
       // JSON 블록이 없으면 DB 수정 작업이 아니므로 관리자 권한 확인 생략
       if (!jsonMatches || jsonMatches.length === 0) {
+        const missingForm = getMissingAdminActionForm(userPrompt);
+        if (missingForm) {
+          if (loginName !== '김봉정') {
+            setChatMessages(prev => prev.map(msg =>
+              msg.id === aiMsgId ? { ...msg, content: `${fullAnswer}\n\n관리자만 등록 양식을 열 수 있습니다.` } : msg
+            ));
+            return;
+          }
+
+          const verifiedFormPassword = await getVerifiedAdminPassword({
+            forcePrompt: true,
+            promptMessage: 'AI를 통해 관리자 등록 양식을 열려면 관리자 비밀번호를 입력해주세요.'
+          });
+          if (!verifiedFormPassword) {
+            setChatMessages(prev => prev.map(msg =>
+              msg.id === aiMsgId ? { ...msg, content: `${fullAnswer}\n\n관리자 비밀번호 확인이 취소되어 양식을 열지 않았습니다.` } : msg
+            ));
+            return;
+          }
+
+          const formMessage = openAdminActionForm(missingForm);
+          setChatMessages(prev => prev.map(msg =>
+            msg.id === aiMsgId ? { ...msg, content: `${fullAnswer}\n\n${formMessage}` } : msg
+          ));
+        }
         return;
       }
 
@@ -2062,7 +2373,7 @@ export default function App() {
 
         verifiedPassword = await getVerifiedAdminPassword({
           forcePrompt: true,
-          promptMessage: 'AI가 추출한 JSON으로 장부를 수정하려면 관리자 비밀번호를 다시 입력해주세요.'
+          promptMessage: 'AI가 추출한 등록/수정 작업을 실행하려면 관리자 비밀번호를 다시 입력해주세요.'
         });
 
         if (!verifiedPassword) {
@@ -2167,39 +2478,60 @@ export default function App() {
 
             // isNotice 처리
             if (parsed.isNotice) {
-              setSuggestedNotice({
-                user: loginName,
-                content: parsed.content || '',
+              const nextVerifiedPassword = await getAiWritePassword();
+              if (!nextVerifiedPassword) {
+                return;
+              }
+              const resultMessage = await createNoticeFromAi({
+                ...parsed,
                 date: formatDate(parsed.date || new Date().toISOString().slice(0, 10)),
-                type: parsed.type || 'general',
-                meetingDate: parsed.meetingDate || null,
-                meetingTime: parsed.meetingTime || null,
-                meetingLocation: parsed.meetingLocation || null
-              });
+                meetingDate: parsed.meetingDate ? formatDate(parsed.meetingDate) : null
+              }, nextVerifiedPassword);
+              setChatMessages(prev => prev.map(msg =>
+                msg.id === aiMsgId ? { ...msg, content: `${msg.content}\n\n${resultMessage}` } : msg
+              ));
               continue;
             }
 
             // isEvent 처리
             if (parsed.isEvent) {
-              setSuggestedEvent({
-                user: loginName,
-                date: formatDate(parsed.date || new Date().toISOString().slice(0, 10)),
-                title: parsed.title || '',
-              });
+              const nextVerifiedPassword = await getAiWritePassword();
+              if (!nextVerifiedPassword) {
+                return;
+              }
+              const resultMessage = await createEventFromAi({
+                ...parsed,
+                date: formatDate(parsed.date || new Date().toISOString().slice(0, 10))
+              }, nextVerifiedPassword);
+              setChatMessages(prev => prev.map(msg =>
+                msg.id === aiMsgId ? { ...msg, content: `${msg.content}\n\n${resultMessage}` } : msg
+              ));
               continue;
             }
 
             // isVote 처리
             if (parsed.isVote) {
-              setSuggestedVote({
-                title: parsed.title || '',
-                options: parsed.options || [],
-                createdBy: loginName,
-                createdAt: Date.now(),
-                active: 1,
-                isMeetingVote: parsed.isMeetingVote || false,
-                meetingLocation: parsed.meetingLocation || null
-              });
+              const nextVerifiedPassword = await getAiWritePassword();
+              if (!nextVerifiedPassword) {
+                return;
+              }
+              const resultMessage = await createVoteFromAi(parsed, nextVerifiedPassword);
+              setChatMessages(prev => prev.map(msg =>
+                msg.id === aiMsgId ? { ...msg, content: `${msg.content}\n\n${resultMessage}` } : msg
+              ));
+              continue;
+            }
+
+            // isClaim 처리
+            if (parsed.isClaim) {
+              const nextVerifiedPassword = await getAiWritePassword();
+              if (!nextVerifiedPassword) {
+                return;
+              }
+              const resultMessage = await createClaimFromAi(parsed, nextVerifiedPassword);
+              setChatMessages(prev => prev.map(msg =>
+                msg.id === aiMsgId ? { ...msg, content: `${msg.content}\n\n${resultMessage}` } : msg
+              ));
               continue;
             }
           } catch (innerE) { /* skip non-JSON matches */ }
@@ -2266,31 +2598,31 @@ export default function App() {
   // Login Overlay (SOL Style)
 
   return (
-    <div className="flex justify-center min-h-screen bg-gray-100 font-sans text-gray-900">
-      <div className={`w-full max-w-md bg-white flex flex-col relative h-screen overflow-hidden shadow-2xl ${activeTab === 'home' ? 'show-ads' : ''}`}>
+    <div className="app-desktop-bg flex min-h-screen justify-center font-sans text-slate-900">
+      <div className={`relative flex h-[100svh] w-full max-w-md flex-col overflow-hidden bg-app-surface shadow-[0_0_70px_rgba(15,23,42,0.22)] ${activeTab === 'home' ? 'show-ads' : ''}`}>
 
         {/* Global Header (SOL Style: Centered Title) */}
-        <header className="h-14 bg-white/80 backdrop-blur-md sticky top-0 z-40 flex items-center justify-center shrink-0 border-b border-gray-100/50">
+        <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center justify-center border-b border-white/70 bg-white/80 backdrop-blur-xl">
           <div className="absolute left-4 flex items-center gap-1">
             {/* Logo - 클릭 시 홈으로 이동 */}
             <button
               onClick={() => setActiveTab('home')}
-              className="h-8 w-auto transition-transform active:scale-95"
+              className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-950 text-white shadow-lg shadow-slate-200 transition-all active:scale-95"
               title="홈으로"
             >
-              <img src="/logo.png" alt="사이좋계" className="h-full w-auto object-contain" />
+              <img src="/logo.png" alt="사이좋계" className="h-7 w-7 object-contain" />
             </button>
           </div>
 
-          <div className="flex items-center gap-3 premium-glass-pill py-1.5 px-4 shadow-lg shadow-indigo-100/50">
-            <span className="material-icons-round text-indigo-600 text-lg premium-3d-text">
+          <div className="flex items-center gap-2 rounded-full border border-slate-200/70 bg-white px-4 py-2 shadow-[0_10px_28px_rgba(15,23,42,0.07)]">
+            <span className="material-icons-round text-lg text-slate-700">
               {activeTab === 'home' ? 'home' :
                 activeTab === 'ledger' ? 'account_balance_wallet' :
                   activeTab === 'stats' ? 'pie_chart' :
                     activeTab === 'community' ? 'forum' :
                       activeTab === 'admin' ? 'settings' : 'apps'}
             </span>
-            <h1 className="text-sm font-black text-gray-900 tracking-tighter premium-glass-text">
+            <h1 className="text-sm font-black tracking-tight text-slate-950">
               {activeTab === 'home' ? '사이좋계' :
                 activeTab === 'ledger' ? '장부내역' :
                   activeTab === 'stats' ? '자산분석' :
@@ -2302,7 +2634,7 @@ export default function App() {
           <div className="absolute right-4">
             <button
               onClick={handleLogout}
-              className="w-10 h-10 flex items-center justify-center rounded-xl hover:bg-gray-100 text-gray-400 hover:text-red-500 transition-all active:scale-90"
+              className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-slate-400 shadow-sm ring-1 ring-slate-200/70 transition-colors hover:text-red-500 active:scale-95"
               title="로그아웃"
             >
               <span className="material-icons-round text-2xl">logout</span>
@@ -2322,7 +2654,7 @@ export default function App() {
             const isFiltered = filterType !== 'all' || filterYear !== 'all' || filterMonth !== 'all' || filterContent !== 'all';
 
             return (
-              <div className="bg-white border-b border-gray-200 px-3 py-2 z-30 sticky top-14 shadow-sm relative">
+              <div className="sticky top-16 z-30 border-b border-slate-200/70 bg-white/90 px-3 py-2 shadow-sm backdrop-blur-xl">
                 <div className="flex justify-between items-center mb-2 px-1">
                   <div className="flex items-center gap-1.5">
                     <span className="material-icons-round text-base text-blue-600">filter_list</span>
@@ -2407,11 +2739,12 @@ export default function App() {
 
 
         {/* Main Content - Active Tab Based Rendering */}
-        <div className="flex-1 overflow-y-auto bg-gray-50 no-scrollbar">
+        <div className="flex-1 overflow-y-auto bg-app-surface no-scrollbar">
           {activeTab === 'home' && (
             <HomeGrid
               onNavigate={(tab) => setActiveTab(tab)}
               onShowClaims={() => openClaimModalWithDraft(null)}
+              onShowInstall={() => setShowAppInstallGuide(true)}
               isAdmin={isAdmin}
               transactions={transactions}
               loginName={loginName}
@@ -2649,7 +2982,7 @@ export default function App() {
                     <button
                       onClick={() => chatImageInputRef.current?.click()}
                       disabled={isTyping || isAnalyzingChatAttachment}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 transition-all active:scale-95 disabled:opacity-50"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 transition-all active:scale-95 disabled:opacity-50"
                       title="이미지 첨부"
                     >
                       <span className="material-icons-round">image</span>
@@ -2657,7 +2990,7 @@ export default function App() {
                     <button
                       onClick={() => chatFileInputRef.current?.click()}
                       disabled={isTyping || isAnalyzingChatAttachment}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-700 transition-all active:scale-95 disabled:opacity-50"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 transition-all active:scale-95 disabled:opacity-50"
                       title="파일 첨부"
                     >
                       <span className="material-icons-round">attach_file</span>
@@ -2674,9 +3007,9 @@ export default function App() {
                           }
                         }}
                         placeholder="엑셀 표를 붙여넣거나 이미지·파일을 첨부해 대화하세요. 전송은 Ctrl+Enter 입니다."
-                        className="min-h-[48px] w-full resize-none border-none bg-transparent px-1 py-1 text-sm outline-none"
+                        className="min-h-[64px] w-full resize-none border-none bg-transparent px-1 py-1 text-sm outline-none"
                         disabled={isTyping}
-                        rows={2}
+                        rows={3}
                       />
                       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
@@ -2722,7 +3055,7 @@ export default function App() {
                     <button
                       onClick={() => handleSendMessage()}
                       disabled={isTyping || (!chatInput.trim() && !chatAttachment)}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-200 transition-all active:scale-95 disabled:opacity-50"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-200 transition-all active:scale-95 disabled:opacity-50"
                     >
                       <span className="material-icons-round">send</span>
                     </button>
@@ -2745,9 +3078,60 @@ export default function App() {
                 <p className="text-xs text-gray-500 mt-1">AI가 공지 등록을 요청합니다.</p>
               </div>
               <div className="bg-gray-50 p-4 rounded-xl space-y-2 mb-4 border border-gray-100">
-                <div className="flex justify-between text-sm"><span className="text-gray-500">내용</span><span className="font-bold text-gray-800 text-right max-w-[60%]">{suggestedNotice.content}</span></div>
-                <div className="flex justify-between text-sm"><span className="text-gray-500">날짜</span><span className="font-bold text-gray-800">{suggestedNotice.date}</span></div>
-                <div className="flex justify-between text-sm"><span className="text-gray-500">유형</span><span className="font-bold text-gray-800">{suggestedNotice.type === 'meeting' ? '모임공지' : '일반공지'}</span></div>
+                <label className="block text-xs font-bold text-gray-500">
+                  내용
+                  <textarea
+                    value={suggestedNotice.content || ''}
+                    onChange={(event) => setSuggestedNotice({ ...suggestedNotice, content: event.target.value })}
+                    rows={4}
+                    className="mt-1 w-full rounded-xl bg-white p-3 text-sm font-bold text-gray-800 outline-none ring-1 ring-gray-200"
+                    placeholder="공지 내용을 입력하세요"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-gray-500">
+                  날짜
+                  <input
+                    type="date"
+                    value={String(suggestedNotice.date || '').slice(0, 10)}
+                    onChange={(event) => setSuggestedNotice({ ...suggestedNotice, date: event.target.value })}
+                    className="mt-1 w-full rounded-xl bg-white p-3 text-sm font-bold text-gray-800 outline-none ring-1 ring-gray-200"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-gray-500">
+                  유형
+                  <select
+                    value={suggestedNotice.type || 'general'}
+                    onChange={(event) => setSuggestedNotice({ ...suggestedNotice, type: event.target.value })}
+                    className="mt-1 w-full rounded-xl bg-white p-3 text-sm font-bold text-gray-800 outline-none ring-1 ring-gray-200"
+                  >
+                    <option value="general">일반공지</option>
+                    <option value="meeting">모임공지</option>
+                  </select>
+                </label>
+                {suggestedNotice.type === 'meeting' && (
+                  <div className="grid grid-cols-1 gap-2">
+                    <input
+                      type="date"
+                      value={String(suggestedNotice.meetingDate || '').slice(0, 10)}
+                      onChange={(event) => setSuggestedNotice({ ...suggestedNotice, meetingDate: event.target.value })}
+                      className="rounded-xl bg-white p-3 text-sm font-bold text-gray-800 outline-none ring-1 ring-gray-200"
+                      placeholder="모임 날짜"
+                    />
+                    <input
+                      type="time"
+                      value={suggestedNotice.meetingTime || ''}
+                      onChange={(event) => setSuggestedNotice({ ...suggestedNotice, meetingTime: event.target.value })}
+                      className="rounded-xl bg-white p-3 text-sm font-bold text-gray-800 outline-none ring-1 ring-gray-200"
+                    />
+                    <input
+                      type="text"
+                      value={suggestedNotice.meetingLocation || ''}
+                      onChange={(event) => setSuggestedNotice({ ...suggestedNotice, meetingLocation: event.target.value })}
+                      className="rounded-xl bg-white p-3 text-sm font-bold text-gray-800 outline-none ring-1 ring-gray-200"
+                      placeholder="모임 장소"
+                    />
+                  </div>
+                )}
               </div>
               <div className="flex gap-3">
                 <button onClick={() => setSuggestedNotice(null)} className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold rounded-xl transition-colors">취소</button>
@@ -2769,8 +3153,25 @@ export default function App() {
                 <p className="text-xs text-gray-500 mt-1">AI가 일정 등록을 요청합니다.</p>
               </div>
               <div className="bg-gray-50 p-4 rounded-xl space-y-2 mb-4 border border-gray-100">
-                <div className="flex justify-between text-sm"><span className="text-gray-500">제목</span><span className="font-bold text-gray-800">{suggestedEvent.title}</span></div>
-                <div className="flex justify-between text-sm"><span className="text-gray-500">날짜</span><span className="font-bold text-gray-800">{suggestedEvent.date}</span></div>
+                <label className="block text-xs font-bold text-gray-500">
+                  제목
+                  <input
+                    type="text"
+                    value={suggestedEvent.title || ''}
+                    onChange={(event) => setSuggestedEvent({ ...suggestedEvent, title: event.target.value })}
+                    className="mt-1 w-full rounded-xl bg-white p-3 text-sm font-bold text-gray-800 outline-none ring-1 ring-gray-200"
+                    placeholder="일정 제목"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-gray-500">
+                  날짜
+                  <input
+                    type="date"
+                    value={String(suggestedEvent.date || '').slice(0, 10)}
+                    onChange={(event) => setSuggestedEvent({ ...suggestedEvent, date: event.target.value })}
+                    className="mt-1 w-full rounded-xl bg-white p-3 text-sm font-bold text-gray-800 outline-none ring-1 ring-gray-200"
+                  />
+                </label>
               </div>
               <div className="flex gap-3">
                 <button onClick={() => setSuggestedEvent(null)} className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold rounded-xl transition-colors">취소</button>
@@ -2792,11 +3193,37 @@ export default function App() {
                 <p className="text-xs text-gray-500 mt-1">AI가 투표 생성을 요청합니다.</p>
               </div>
               <div className="bg-gray-50 p-4 rounded-xl space-y-2 mb-4 border border-gray-100">
-                <div className="flex justify-between text-sm"><span className="text-gray-500">주제</span><span className="font-bold text-gray-800">{suggestedVote.title}</span></div>
+                <label className="block text-xs font-bold text-gray-500">
+                  주제
+                  <input
+                    type="text"
+                    value={suggestedVote.title || ''}
+                    onChange={(event) => setSuggestedVote({ ...suggestedVote, title: event.target.value })}
+                    className="mt-1 w-full rounded-xl bg-white p-3 text-sm font-bold text-gray-800 outline-none ring-1 ring-gray-200"
+                    placeholder="투표 주제"
+                  />
+                </label>
                 <div className="text-sm text-gray-500 mt-2">선택지:</div>
-                {suggestedVote.options?.map((opt: string, i: number) => (
-                  <div key={i} className="text-sm font-bold text-gray-700 bg-white px-3 py-1.5 rounded-lg border border-gray-200">{i + 1}. {opt}</div>
+                {(suggestedVote.options || ['', '']).map((opt: string, i: number) => (
+                  <input
+                    key={i}
+                    type="text"
+                    value={opt}
+                    onChange={(event) => {
+                      const nextOptions = [...(suggestedVote.options || [])];
+                      nextOptions[i] = event.target.value;
+                      setSuggestedVote({ ...suggestedVote, options: nextOptions });
+                    }}
+                    className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-bold text-gray-700 outline-none"
+                    placeholder={`선택지 ${i + 1}`}
+                  />
                 ))}
+                <button
+                  onClick={() => setSuggestedVote({ ...suggestedVote, options: [...(suggestedVote.options || []), ''] })}
+                  className="w-full rounded-lg bg-purple-50 px-3 py-2 text-xs font-bold text-purple-600"
+                >
+                  선택지 추가
+                </button>
               </div>
               <div className="flex gap-3">
                 <button onClick={() => setSuggestedVote(null)} className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold rounded-xl transition-colors">취소</button>
@@ -2986,8 +3413,9 @@ export default function App() {
         )}
 
         {/* Fixed Bottom Navigation (iOS Style) */}
-        <div className="fixed bottom-0 left-0 right-0 z-50 safe-area-inset-bottom">
-          <div className="bg-white/80 backdrop-blur-xl border-t border-white/20 px-4 py-2 pb-safe flex justify-between items-center h-[70px] shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+        <div className="fixed bottom-0 left-0 right-0 z-50 safe-area-inset-bottom pointer-events-none">
+          <div className="mx-auto max-w-md px-3 pb-3 pointer-events-auto">
+          <div className="flex h-[72px] items-center justify-between rounded-[28px] border border-white/70 bg-white/90 px-3 py-2 shadow-[0_-12px_44px_rgba(15,23,42,0.16)] backdrop-blur-xl">
             {navItems.map((item) => (
               <button
                 key={item.id}
@@ -2998,25 +3426,23 @@ export default function App() {
                     setActiveTab(item.id as any);
                   }
                 }}
-                className={`flex-1 flex flex-col items-center justify-center gap-1 h-full transition-all duration-300 relative group ${activeTab === item.id ? 'text-blue-600' : 'text-gray-400'}`}
+                className={`group relative flex h-full flex-1 flex-col items-center justify-center gap-1 rounded-2xl transition-all duration-300 ${activeTab === item.id ? 'text-slate-950' : 'text-slate-400'}`}
               >
-                <div className="relative p-1 transition-all duration-300 flex items-center justify-center">
+                <div className={`relative flex h-9 w-9 items-center justify-center rounded-2xl transition-all duration-300 ${activeTab === item.id ? 'bg-slate-950 text-white shadow-lg shadow-slate-300/70' : 'bg-transparent'}`}>
                   {item.image ? (
                     <img
                       src={item.image}
                       alt={item.label}
-                      className={`w-[26px] h-[26px] object-contain ${activeTab === item.id ? '-translate-y-0.5 scale-110' : 'translate-y-0'} transition-all duration-300`}
+                      className={`h-[26px] w-[26px] object-contain ${activeTab === item.id ? 'scale-110' : ''} transition-all duration-300`}
                     />
                   ) : (
-                    <span className={`material-icons-round text-[26px] ${activeTab === item.id ? '-translate-y-0.5 scale-110' : 'translate-y-0 text-gray-400'} transition-all duration-300`}>{item.icon}</span>
-                  )}
-                  {activeTab === item.id && (
-                    <div className="absolute -inset-1 bg-blue-50 rounded-full -z-10 animate-pulse-soft opacity-50"></div>
+                    <span className={`material-icons-round text-[23px] transition-all duration-300 ${activeTab === item.id ? 'scale-105' : 'text-slate-400'}`}>{item.icon}</span>
                   )}
                 </div>
-                <span className={`text-[9px] font-extrabold ${activeTab === item.id ? 'text-blue-600' : 'text-gray-400 opacity-60'}`}>{item.label}</span>
+                <span className={`text-[10px] font-black ${activeTab === item.id ? 'text-slate-950' : 'text-slate-400'}`}>{item.label}</span>
               </button>
             ))}
+          </div>
           </div>
         </div>
 

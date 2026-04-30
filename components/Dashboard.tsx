@@ -94,6 +94,14 @@ export default function Dashboard({
       if (!groups[monthKey]) groups[monthKey] = [];
       groups[monthKey].push(t);
     });
+    // 각 월 그룹 내에서 날짜 내림차순 정렬 (최신 먼저)
+    Object.values(groups).forEach(arr => arr.sort((a, b) => {
+      const pa = parseTransactionDate(a.date);
+      const pb = parseTransactionDate(b.date);
+      if (!pa || !pb) return a.id - b.id;
+      const dd = (pb.year - pa.year) || (pb.month - pa.month) || (pb.day - pa.day);
+      return dd !== 0 ? dd : b.id - a.id;
+    }));
     return Object.entries(groups).sort((a, b) => b[0].localeCompare(a[0]));
   }, [filteredTransactions]);
 
@@ -178,13 +186,14 @@ export default function Dashboard({
                     const isSystem = t.content.startsWith('@') || t.content.startsWith('!');
                     const parsedDate = parseTransactionDate(t.date);
                     const day = parsedDate ? String(parsedDate.day).padStart(2, '0') : '';
+                    const dayLabel = t.transactionTime ? `${day} ${t.transactionTime.slice(0, 5)}` : day;
                     const displayTitle = getLedgerTransactionTitle(t);
                     const displaySubtitle = getLedgerTransactionSubtitle(t);
                     return (
                       <div key={t.id} className="flex items-center justify-between px-4 py-1.5 hover:bg-gray-50 transition-colors relative group border-b border-gray-50 last:border-0">
                         <div className="flex items-center gap-3 flex-1 min-w-0">
                           {/* Date text instead of large blob */}
-                          <span className="text-[11px] font-bold text-gray-400 w-4 shrink-0">{day}</span>
+                          <span className="text-[11px] font-bold text-gray-400 w-12 shrink-0">{dayLabel}</span>
 
                           <div className="flex items-center gap-2 min-w-0 flex-1">
                             <span className={`text-[13px] font-bold leading-tight whitespace-normal break-all ${isSystem ? 'text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded-md' : 'text-gray-800'}`}>

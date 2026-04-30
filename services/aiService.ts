@@ -16,6 +16,20 @@ const KST_OFFSET = 9 * 60 * 60 * 1000;
 const TESSERACT_SCRIPT_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
 const RECEIPT_JSON_PATTERN = /\{[\s\S]*\}/;
 
+// YYYY-MM-DD or similar → YY.MM.DD
+const normalizeDate = (d) => {
+  if (!d) return '';
+  // Already YY.MM.DD
+  if (/^\d{2}\.\d{2}\.\d{2}$/.test(d)) return d;
+  // YYYY-MM-DD
+  const m = d.match(/(\d{4})[\-\/\.](\d{1,2})[\-\/\.](\d{1,2})/);
+  if (m) return m[1].slice(2) + '.' + m[2].padStart(2, '0') + '.' + m[3].padStart(2, '0');
+  // YYYY.MM.DD
+  const m2 = d.match(/(\d{2})[\-\/\.](\d{1,2})[\-\/\.](\d{1,2})/);
+  if (m2) return m2[1] + '.' + m2[2].padStart(2, '0') + '.' + m2[3].padStart(2, '0');
+  return d;
+};
+
 let tesseractLoader: Promise<typeof window.Tesseract> | null = null;
 
 const LEDGER_FEEDBACK_RULES = `
@@ -55,6 +69,20 @@ const buildSystemPrompt = (kstString: string, userName: string, context: string)
 - date 는 YYYY-MM-DD 형식만 사용한다.
 - amount 는 숫자만 사용한다.
 
+[관리자 작업 JSON 규칙]
+- 사용자가 공지, 모임공지, 일정, 투표, 영수증 청구를 등록/저장/추가/생성/반영해 달라고 명시하면 JSON 코드블록 하나를 만든다.
+- 일반 공지:
+  {"isNotice": true, "type": "general", "content": "공지 내용", "date": "YYYY-MM-DD"}
+- 모임 공지:
+  {"isNotice": true, "type": "meeting", "content": "공지 내용", "date": "YYYY-MM-DD", "meetingDate": "YYYY-MM-DD", "meetingTime": "HH:mm", "meetingLocation": "장소"}
+- 일정:
+  {"isEvent": true, "title": "일정 제목", "date": "YYYY-MM-DD"}
+- 투표:
+  {"isVote": true, "title": "투표 제목", "options": ["선택지1", "선택지2"], "isMeetingVote": false, "meetingLocation": ""}
+- 영수증 청구:
+  {"isClaim": true, "content": "청구 내용", "amount": 30000, "purchaseDate": "YYYY-MM-DD", "syncToLedger": true, "ledgerMemo": "장부 메모"}
+- 필수값이 부족하면 JSON을 만들지 말고 어떤 양식에 어떤 값이 필요한지 짧게 물어본다.
+
 [응답 규칙]
 - 다른 회원의 민감한 개인정보를 먼저 꺼내지 않는다.
 - 주소가 있으면 [[ADDRESS_PREVIEW|제목|주소]] 형식을 쓴다.
@@ -74,7 +102,7 @@ const normalizeReceiptAnalysis = (value: any, ocrText?: string): ReceiptAnalysis
 
   const amount = Number(value.amount ?? 0);
   const items = String(value.items ?? '').trim();
-  const purchaseDate = String(value.purchaseDate ?? '').trim();
+  const purchaseDate = normalizeDate(String(value.purchaseDate ?? '').trim());
   const category = String(value.category ?? '').trim();
   const merchant = String(value.merchant ?? '').trim();
 
@@ -110,7 +138,7 @@ const inferPurchaseDate = (ocrText: string) => {
     return '';
   }
 
-  return `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`;
+  return match[1].slice(2) + '.' + match[2].padStart(2, '0') + '.' + match[3].padStart(2, '0');
 };
 
 const buildReceiptFallback = (ocrText: string): ReceiptAnalysis | null => {
@@ -154,17 +182,27 @@ const loadTesseract = async () => {
   return tesseractLoader;
 };
 
+const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T> =>
+  Promise.race([
+    promise,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Timeout')), ms)
+    ),
+  ]);
+
 const extractReceiptText = async (dataUrl: string) => {
-  const Tesseract = await loadTesseract();
-  if (!Tesseract) {
-    throw new Error('Tesseract is not available');
+  try {
+    const Tesseract = await withTimeout(loadTesseract(), 10000);
+    if (!Tesseract) return '';
+    const result = await withTimeout(
+      Tesseract.recognize(dataUrl, 'kor+eng', { logger: () => undefined }),
+      30000
+    );
+    return String(result?.data?.text || '').trim();
+  } catch (error) {
+    console.warn('OCR extraction failed, proceeding without OCR:', error);
+    return '';
   }
-
-  const result = await Tesseract.recognize(dataUrl, 'kor+eng', {
-    logger: () => undefined,
-  });
-
-  return String(result?.data?.text || '').trim();
 };
 
 export async function* streamChatResponse(
@@ -215,7 +253,13 @@ export async function analyzeReceiptWithAI(dataUrl: string): Promise<ReceiptAnal
   try {
     const ocrText = await extractReceiptText(dataUrl);
     if (!ocrText) {
-      return null;
+      return {
+        amount: 0,
+        items: 'OCR 불가 - 수동 확인 필요',
+        purchaseDate: (() => { const d = new Date(); return String(d.getFullYear()).slice(2) + '.' + String(d.getMonth()+1).padStart(2,'0') + '.' + String(d.getDate()).padStart(2,'0'); })(),
+        category: '기타',
+        ocrText: '',
+      };
     }
 
     const response = await fetch('/api/chat', {
