@@ -311,7 +311,7 @@ export default function AdminPanel({ onUpdateData, onShowChatLogs, initialView =
   }
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto bg-[#f5f7fa] p-6 pb-24">
+    <div className="flex h-full min-w-0 flex-col overflow-y-auto bg-[#f5f7fa] px-3 py-4 pb-24 sm:p-6">
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-xl font-extrabold text-gray-900">시스템 관리</h1>
@@ -385,7 +385,9 @@ export default function AdminPanel({ onUpdateData, onShowChatLogs, initialView =
       )}
 
       {viewMode === 'architecture' && (
-        <AdminArchitectureMap />
+        <div className="min-w-0">
+          <AdminArchitectureMap />
+        </div>
       )}
 
       {viewMode === 'manage' && (

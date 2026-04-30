@@ -181,7 +181,7 @@ export default function AdminArchitectureMap() {
   );
 
   return (
-    <div className="space-y-5 text-slate-900">
+    <div className="w-full min-w-0 space-y-5 overflow-x-hidden text-slate-900 [word-break:keep-all]">
       <section className="rounded-3xl bg-slate-950 p-5 text-white shadow-xl">
         <p className="text-[11px] font-black uppercase tracking-[0.24em] text-cyan-200">Admin Only Architecture HTML View</p>
         <h2 className="mt-2 text-2xl font-black">JOT 프로젝트 구조 마인드맵</h2>
@@ -190,7 +190,7 @@ export default function AdminArchitectureMap() {
         </p>
       </section>
 
-      <section className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
+      <section className="min-w-0 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-black">클릭형 마인드맵</h3>
@@ -198,7 +198,7 @@ export default function AdminArchitectureMap() {
           </div>
           <span className="rounded-full bg-cyan-50 px-3 py-1 text-[11px] font-black text-cyan-700">source based</span>
         </div>
-        <div className="grid gap-3 lg:grid-cols-[220px_1fr]">
+        <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-[220px_minmax(0,1fr)]">
           <button
             onClick={() => setSelectedTopicId('overview')}
             className="flex min-h-[140px] items-center justify-center rounded-3xl bg-slate-900 p-5 text-center text-lg font-black text-white shadow-lg"
@@ -207,18 +207,18 @@ export default function AdminArchitectureMap() {
             <br />
             JOT
           </button>
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+          <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {topics.filter((topic) => topic.id !== 'overview').map((topic) => (
               <button
                 key={topic.id}
                 onClick={() => setSelectedTopicId(topic.id)}
-                className={`rounded-2xl border p-3 text-left transition ${
+                className={`min-w-0 rounded-2xl border p-3 text-left transition ${
                   selectedTopicId === topic.id
                     ? 'border-cyan-400 bg-cyan-50 text-cyan-900'
                     : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-white'
                 }`}
               >
-                <span className="block text-xs font-black">{topic.title}</span>
+                <span className="block text-xs font-black leading-5">{topic.title}</span>
                 <span className="mt-1 block text-[10px] font-semibold leading-4 text-slate-500">{topic.subtitle}</span>
               </button>
             ))}
@@ -226,11 +226,11 @@ export default function AdminArchitectureMap() {
         </div>
       </section>
 
-      <section className="grid gap-4 xl:grid-cols-[1fr_1fr]">
-        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="grid min-w-0 grid-cols-1 gap-4 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="min-w-0 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
           <h3 className="text-lg font-black">{selectedTopic.title}</h3>
           <p className="mt-1 text-sm font-semibold leading-6 text-slate-600">{selectedTopic.subtitle}</p>
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
             <InfoBlock title="기술스택" items={selectedTopic.stack} />
             <InfoBlock title="핵심 파일" items={selectedTopic.files} />
             <InfoBlock title="데이터 흐름" items={selectedTopic.flow} />
@@ -238,11 +238,11 @@ export default function AdminArchitectureMap() {
           </div>
         </div>
 
-        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="min-w-0 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
           <h3 className="text-lg font-black">루트 기준 트리 구조</h3>
           <div className="mt-4 space-y-3">
             {treeGroups.map((group) => (
-              <details key={group.title} open={group.title === 'Root' || group.title === 'services/' || group.title === 'functions/api/'} className="rounded-2xl bg-slate-50 p-3">
+              <details key={group.title} open={group.title === 'Root' || group.title === 'services/' || group.title === 'functions/api/'} className="min-w-0 rounded-2xl bg-slate-50 p-3">
                 <summary className="cursor-pointer text-sm font-black text-slate-800">{group.title}</summary>
                 <ul className="mt-2 space-y-1 border-l-2 border-slate-200 pl-3">
                   {group.items.map((item) => (
@@ -255,7 +255,7 @@ export default function AdminArchitectureMap() {
         </div>
       </section>
 
-      <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="min-w-0 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-lg font-black">역할 그룹별 파일 담당표</h3>
@@ -275,11 +275,11 @@ export default function AdminArchitectureMap() {
             ))}
           </div>
         </div>
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2 2xl:grid-cols-3">
           {groupedFiles.map((node) => (
-            <article key={node.path} className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
+            <article key={node.path} className="min-w-0 rounded-2xl border border-slate-100 bg-slate-50 p-4">
               <p className="text-[11px] font-black text-cyan-700">{node.group}</p>
-              <h4 className="mt-1 break-all text-sm font-black text-slate-900">{node.path}</h4>
+              <h4 className="mt-1 break-words text-sm font-black text-slate-900">{node.path}</h4>
               <p className="mt-2 text-xs font-semibold leading-5 text-slate-600">{node.role}</p>
               <ul className="mt-3 space-y-1">
                 {node.details.map((detail) => (
@@ -296,7 +296,7 @@ export default function AdminArchitectureMap() {
 
 function InfoBlock({ title, items }: { title: string; items: string[] }) {
   return (
-    <div className="rounded-2xl bg-slate-50 p-4">
+    <div className="min-w-0 rounded-2xl bg-slate-50 p-4">
       <h4 className="text-xs font-black text-slate-900">{title}</h4>
       <ul className="mt-2 space-y-1">
         {items.map((item) => (

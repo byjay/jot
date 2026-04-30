@@ -21,8 +21,8 @@ import CalendarView from './components/CalendarView';
 import AdminChatLogs from './components/AdminChatLogs';
 import AppInstallGuide from './components/AppInstallGuide';
 
-// Build Version: 2026.04.30.1352
-const BUILD_VERSION = '2026.04.30.1352';
+// Build Version: 2026.04.30.1404
+const BUILD_VERSION = '2026.04.30.1404';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
