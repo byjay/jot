@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Transaction, Notice, Event } from '../types';
 import AdComponent from './AdComponent';
+import { NICKNAME_MAP } from '../services/memberLedgerService';
 
 interface HomeGridProps {
   onNavigate: (tab: 'ledger' | 'stats' | 'community' | 'admin') => void;
@@ -49,6 +50,7 @@ export default function HomeGrid({
 }: HomeGridProps) {
   const latestDate = transactions[0]?.date || '-';
   const balance = transactions[0]?.balance || 0;
+  const displayName = NICKNAME_MAP[loginName] || loginName || '사이좋계';
 
   const monthSummary = useMemo(() => {
     const latestMonth = latestDate.length >= 5 ? latestDate.slice(0, 5) : '';
@@ -133,7 +135,7 @@ export default function HomeGrid({
           <div className="min-w-0">
             <p className="text-[9px] font-black uppercase tracking-[0.16em] text-slate-700">Journey of Togetherness</p>
             <h2 className="mt-0.5 truncate text-lg font-black tracking-tight text-slate-950">
-              {loginName ? `${loginName}님, 반갑습니다` : '사이좋계'}
+              {loginName ? `${displayName} 왔나!` : '사이좋계'}
             </h2>
           </div>
           <button
