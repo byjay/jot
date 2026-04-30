@@ -21,8 +21,8 @@ import CalendarView from './components/CalendarView';
 import AdminChatLogs from './components/AdminChatLogs';
 import AppInstallGuide from './components/AppInstallGuide';
 
-// Build Version: 2026.04.30.1434
-const BUILD_VERSION = '2026.04.30.1434';
+// Build Version: 2026.04.30.1448
+const BUILD_VERSION = '2026.04.30.1448';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -2613,15 +2613,15 @@ export default function App() {
             {/* Logo - 클릭 시 홈으로 이동 */}
             <button
               onClick={() => setActiveTab('home')}
-              className="flex h-10 w-10 items-center justify-center rounded-[15px] bg-slate-950 text-white shadow-[0_10px_20px_rgba(15,23,42,0.16)] transition-all active:scale-95"
+              className="flex h-10 w-10 items-center justify-center rounded-[15px] bg-slate-950 text-yellow-300 shadow-[0_10px_20px_rgba(15,23,42,0.16)] transition-all active:scale-95"
               title="홈으로"
             >
               <img src="/logo.png" alt="사이좋계" className="h-6 w-6 object-contain" />
             </button>
           </div>
 
-          <div className="flex items-center gap-2 rounded-full border border-slate-200/70 bg-white/[0.72] px-3.5 py-1.5 shadow-[0_7px_18px_rgba(15,23,42,0.045)] ring-1 ring-white/70">
-            <span className="material-icons-round text-[18px] text-slate-700">
+          <div className="flex items-center gap-2 rounded-full border border-emerald-100/80 bg-white/[0.72] px-3.5 py-1.5 shadow-[0_7px_18px_rgba(15,23,42,0.045)] ring-1 ring-white/70">
+            <span className="material-icons-round text-[18px] text-emerald-700">
               {activeTab === 'home' ? 'home' :
                 activeTab === 'ledger' ? 'account_balance_wallet' :
                   activeTab === 'stats' ? 'pie_chart' :
@@ -2640,7 +2640,7 @@ export default function App() {
           <div className="absolute right-4">
             <button
               onClick={handleLogout}
-              className="flex h-10 w-10 items-center justify-center rounded-[15px] bg-white/[0.76] text-slate-400 shadow-sm ring-1 ring-slate-200/70 transition-colors hover:text-red-500 active:scale-95"
+              className="flex h-10 w-10 items-center justify-center rounded-[15px] bg-white/[0.76] text-slate-400 shadow-sm ring-1 ring-emerald-100/80 transition-colors hover:text-emerald-600 active:scale-95"
               title="로그아웃"
             >
               <span className="material-icons-round text-[22px]">logout</span>
@@ -3439,7 +3439,7 @@ export default function App() {
         {/* Fixed Bottom Navigation */}
         <div className="fixed bottom-0 left-0 right-0 z-50 safe-area-inset-bottom pointer-events-none">
           <div className="mx-auto max-w-md px-3 pb-3 pointer-events-auto">
-          <div className="flex h-[62px] items-center justify-between rounded-[23px] border border-slate-200/75 bg-white/[0.92] px-2.5 py-1.5 shadow-[0_-7px_30px_rgba(15,23,42,0.12)] backdrop-blur-2xl">
+          <div className="flex h-[62px] items-center justify-between rounded-[23px] border border-emerald-100/80 bg-white/[0.92] px-2.5 py-1.5 shadow-[0_-7px_30px_rgba(15,23,42,0.12)] backdrop-blur-2xl">
             {navItems.map((item) => (
               <button
                 key={item.id}
@@ -3452,7 +3452,7 @@ export default function App() {
                 }}
                 className={`group relative flex h-full flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl transition-all duration-300 ${activeTab === item.id ? 'text-slate-950' : 'text-slate-400'}`}
               >
-                <div className={`relative flex h-8 w-8 items-center justify-center rounded-[14px] transition-all duration-300 ${activeTab === item.id ? 'bg-slate-950 text-white shadow-[0_8px_18px_rgba(15,23,42,0.20)]' : 'bg-transparent'}`}>
+                <div className={`relative flex h-8 w-8 items-center justify-center rounded-[14px] transition-all duration-300 ${activeTab === item.id ? 'bg-slate-950 text-yellow-300 shadow-[0_8px_18px_rgba(15,23,42,0.20)]' : 'bg-transparent'}`}>
                   {item.image ? (
                     <img
                       src={item.image}

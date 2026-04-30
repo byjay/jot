@@ -71,8 +71,8 @@ export default function HomeGrid({
       label: '장부',
       title: '입출금 내역',
       icon: 'account_balance_wallet',
-      tone: 'text-sky-700',
-      iconBg: 'bg-sky-50',
+      tone: 'text-emerald-700',
+      iconBg: 'bg-emerald-50',
       description: `${transactions.length}건 기록`,
     },
     {
@@ -80,8 +80,8 @@ export default function HomeGrid({
       label: '분석',
       title: '자산 리포트',
       icon: 'monitoring',
-      tone: 'text-violet-700',
-      iconBg: 'bg-violet-50',
+      tone: 'text-yellow-700',
+      iconBg: 'bg-yellow-50',
       description: '월별 흐름 보기',
     },
     {
@@ -89,8 +89,8 @@ export default function HomeGrid({
       label: '모임',
       title: '공지와 영수증',
       icon: 'forum',
-      tone: 'text-emerald-700',
-      iconBg: 'bg-emerald-50',
+      tone: 'text-green-700',
+      iconBg: 'bg-green-50',
       description: `${notices.length}개 공지`,
     },
   ];
@@ -111,56 +111,56 @@ export default function HomeGrid({
         label: '문서',
         title: '구조 문서',
         icon: 'account_tree',
-        tone: 'text-cyan-700',
-        iconBg: 'bg-cyan-50',
+        tone: 'text-lime-700',
+        iconBg: 'bg-lime-50',
         description: '트리와 마인드맵',
       }
     );
   }
 
   const quickActions = [
-    { id: 'event', label: '일정', icon: 'event_available', color: 'text-rose-600', bg: 'bg-rose-50', action: () => setShowCalendar(true) },
-    { id: 'settle', label: '정산', icon: 'calculate', color: 'text-emerald-600', bg: 'bg-emerald-50', action: () => setShowSettlement(true) },
-    { id: 'claim', label: '청구', icon: 'receipt_long', color: 'text-sky-600', bg: 'bg-sky-50', action: onShowClaims },
-    { id: 'install', label: '설치', icon: 'install_mobile', color: 'text-violet-600', bg: 'bg-violet-50', action: onShowInstall },
-    { id: 'guide', label: '가이드', icon: 'menu_book', color: 'text-amber-600', bg: 'bg-amber-50', action: () => setShowUsage(true) },
+    { id: 'event', label: '일정', icon: 'event_available', color: 'text-green-700', bg: 'bg-green-50', action: () => setShowCalendar(true) },
+    { id: 'settle', label: '정산', icon: 'calculate', color: 'text-emerald-700', bg: 'bg-emerald-50', action: () => setShowSettlement(true) },
+    { id: 'claim', label: '청구', icon: 'receipt_long', color: 'text-yellow-700', bg: 'bg-yellow-50', action: onShowClaims },
+    { id: 'install', label: '설치', icon: 'install_mobile', color: 'text-slate-700', bg: 'bg-slate-100', action: onShowInstall },
+    { id: 'guide', label: '가이드', icon: 'menu_book', color: 'text-lime-700', bg: 'bg-lime-50', action: () => setShowUsage(true) },
   ];
 
   return (
     <div className="min-h-full bg-app-surface px-3.5 pb-[88px] pt-2.5 animate-fade-in">
-      <section className="app-hero overflow-hidden rounded-[22px] border border-white/60 p-3.5 text-white shadow-[0_16px_34px_rgba(15,23,42,0.13)]">
+      <section className="app-hero overflow-hidden rounded-[22px] border border-white/70 p-3.5 text-slate-950 shadow-[0_16px_34px_rgba(15,23,42,0.12)]">
         <div className="relative z-10">
           <div className="mb-3.5 flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[9px] font-black uppercase tracking-[0.16em] text-white/55">Journey of Togetherness</p>
-              <h2 className="mt-0.5 truncate text-lg font-black tracking-tight">
+              <p className="text-[9px] font-black uppercase tracking-[0.16em] text-slate-600/70">Journey of Togetherness</p>
+              <h2 className="mt-0.5 truncate text-lg font-black tracking-tight text-slate-950">
                 {loginName ? `${loginName}님, 반갑습니다` : '사이좋계'}
               </h2>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('community')}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[15px] bg-white/[0.13] text-white ring-1 ring-white/15 backdrop-blur-md transition active:scale-95"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[15px] bg-slate-950 text-yellow-300 shadow-[0_8px_18px_rgba(15,23,42,0.16)] transition active:scale-95"
               aria-label="공지 보기"
             >
               <span className="material-icons-round text-[18px]">notifications</span>
             </button>
           </div>
 
-          <div className="rounded-[19px] bg-white/[0.09] px-3.5 py-3 ring-1 ring-white/10 backdrop-blur-sm">
-            <p className="text-[10px] font-bold text-white/58">현재 잔액</p>
-            <p className="mt-0.5 text-[29px] font-black leading-none tracking-tight tabular-nums">₩{formatMoney(balance)}</p>
-            <p className="mt-1 text-[10px] font-semibold text-white/55">최신 기준일 {latestDate}</p>
+          <div className="rounded-[19px] bg-white/[0.72] px-3.5 py-3 ring-1 ring-white/80 backdrop-blur-sm">
+            <p className="text-[10px] font-bold text-slate-500">현재 잔액</p>
+            <p className="mt-0.5 text-[29px] font-black leading-none tracking-tight text-slate-950 tabular-nums">₩{formatMoney(balance)}</p>
+            <p className="mt-1 text-[10px] font-semibold text-slate-500">최신 기준일 {latestDate}</p>
           </div>
 
           <div className="mt-2 grid grid-cols-2 gap-2">
-            <div className="rounded-[17px] bg-white/[0.085] px-3 py-2 ring-1 ring-white/10 backdrop-blur-sm">
-              <p className="text-[9px] font-bold text-white/50">최근 입금</p>
-              <p className="mt-0.5 text-sm font-black tabular-nums">+₩{formatMoney(monthSummary.deposit)}</p>
+            <div className="rounded-[17px] bg-white/[0.62] px-3 py-2 ring-1 ring-white/70 backdrop-blur-sm">
+              <p className="text-[9px] font-bold text-emerald-700/70">최근 입금</p>
+              <p className="mt-0.5 text-sm font-black text-emerald-800 tabular-nums">+₩{formatMoney(monthSummary.deposit)}</p>
             </div>
-            <div className="rounded-[17px] bg-white/[0.085] px-3 py-2 ring-1 ring-white/10 backdrop-blur-sm">
-              <p className="text-[9px] font-bold text-white/50">최근 지출</p>
-              <p className="mt-0.5 text-sm font-black tabular-nums">-₩{formatMoney(monthSummary.withdrawal)}</p>
+            <div className="rounded-[17px] bg-white/[0.62] px-3 py-2 ring-1 ring-white/70 backdrop-blur-sm">
+              <p className="text-[9px] font-bold text-slate-500">최근 지출</p>
+              <p className="mt-0.5 text-sm font-black text-slate-800 tabular-nums">-₩{formatMoney(monthSummary.withdrawal)}</p>
             </div>
           </div>
         </div>
@@ -169,10 +169,10 @@ export default function HomeGrid({
       <section className="mt-4">
         <div className="mb-2 flex items-end justify-between px-0.5">
           <div>
-            <p className="text-[9px] font-black uppercase tracking-[0.18em] text-slate-400">Main</p>
+            <p className="text-[9px] font-black uppercase tracking-[0.18em] text-emerald-600/70">Main</p>
             <h3 className="text-[15px] font-black tracking-tight text-slate-950">오늘 필요한 메뉴</h3>
           </div>
-          <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-black text-slate-400 ring-1 ring-slate-200/70">
+          <span className="rounded-full bg-yellow-100/80 px-2 py-0.5 text-[10px] font-black text-slate-700 ring-1 ring-yellow-200/70">
             {events.length}개 일정
           </span>
         </div>
@@ -188,7 +188,7 @@ export default function HomeGrid({
                 }
                 onNavigate(item.id as any);
               }}
-              className="group min-h-[86px] rounded-[18px] border border-white/80 bg-white/[0.82] px-3 py-2.5 text-left shadow-[0_8px_20px_rgba(15,23,42,0.05)] ring-1 ring-slate-200/55 backdrop-blur-sm transition active:scale-[0.985]"
+              className="group min-h-[86px] rounded-[18px] border border-white/85 bg-white/[0.84] px-3 py-2.5 text-left shadow-[0_8px_20px_rgba(15,23,42,0.045)] ring-1 ring-emerald-100/60 backdrop-blur-sm transition active:scale-[0.985]"
             >
               <div className="flex items-start gap-2.5">
                 <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[14px] ${item.iconBg} ${item.tone} ring-1 ring-white/80`}>
@@ -207,10 +207,10 @@ export default function HomeGrid({
 
       <section className="mt-4">
         <div className="mb-2 px-0.5">
-          <p className="text-[9px] font-black uppercase tracking-[0.18em] text-slate-400">Quick</p>
+          <p className="text-[9px] font-black uppercase tracking-[0.18em] text-emerald-600/70">Quick</p>
           <h3 className="text-[15px] font-black tracking-tight text-slate-950">빠른 실행</h3>
         </div>
-        <div className="grid grid-cols-5 gap-1 rounded-[20px] border border-white/80 bg-white/[0.78] p-1.5 shadow-[0_7px_18px_rgba(15,23,42,0.04)] ring-1 ring-slate-200/55 backdrop-blur-sm">
+        <div className="grid grid-cols-5 gap-1 rounded-[20px] border border-white/85 bg-white/[0.78] p-1.5 shadow-[0_7px_18px_rgba(15,23,42,0.04)] ring-1 ring-emerald-100/60 backdrop-blur-sm">
           {quickActions.map((action) => (
             <button
               key={action.id}
@@ -227,16 +227,16 @@ export default function HomeGrid({
         </div>
       </section>
 
-      <section className="mt-4 overflow-hidden rounded-[18px] border border-white/80 bg-white/[0.82] p-3 shadow-[0_7px_18px_rgba(15,23,42,0.04)] ring-1 ring-slate-200/55 backdrop-blur-sm">
+      <section className="mt-4 overflow-hidden rounded-[18px] border border-white/85 bg-white/[0.82] p-3 shadow-[0_7px_18px_rgba(15,23,42,0.04)] ring-1 ring-emerald-100/60 backdrop-blur-sm">
         <div className="mb-2 flex items-center justify-between">
           <div>
-            <p className="text-[9px] font-black uppercase tracking-[0.18em] text-slate-400">Notice</p>
+            <p className="text-[9px] font-black uppercase tracking-[0.18em] text-emerald-600/70">Notice</p>
             <h3 className="text-[13px] font-black text-slate-950">최근 공지</h3>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('community')}
-            className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-black text-slate-600 active:scale-95"
+            className="rounded-full bg-yellow-100 px-2 py-0.5 text-[10px] font-black text-slate-700 active:scale-95"
           >
             전체보기
           </button>
