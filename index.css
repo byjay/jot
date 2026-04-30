@@ -1,22 +1,22 @@
 /* Vibrant Design System */
 html {
-  background: #e8eef5;
+  background: #eaf0f6;
 }
 
 body {
   margin: 0;
-  background: #e8eef5;
+  background: #eaf0f6;
 }
 
 .app-desktop-bg {
   background:
-    linear-gradient(135deg, rgba(15, 23, 42, 0.07) 0%, rgba(226, 232, 240, 0.78) 46%, rgba(236, 253, 245, 0.58) 100%),
-    #e8eef5;
+    linear-gradient(135deg, rgba(15, 23, 42, 0.055) 0%, rgba(226, 232, 240, 0.72) 44%, rgba(236, 253, 245, 0.52) 100%),
+    #eaf0f6;
 }
 
 .bg-app-surface {
   background:
-    linear-gradient(180deg, rgba(250, 252, 255, 0.98) 0%, rgba(244, 247, 251, 1) 52%, rgba(237, 244, 249, 1) 100%);
+    linear-gradient(180deg, rgba(252, 253, 255, 0.99) 0%, rgba(247, 249, 252, 1) 42%, rgba(239, 245, 250, 1) 100%);
 }
 
 .app-login-bg {
@@ -28,15 +28,15 @@ body {
 .app-hero {
   position: relative;
   background:
-    linear-gradient(135deg, rgba(15, 23, 42, 0.98) 0%, rgba(37, 99, 235, 0.92) 54%, rgba(20, 184, 166, 0.82) 100%);
+    linear-gradient(135deg, rgba(11, 18, 32, 0.98) 0%, rgba(36, 82, 194, 0.94) 55%, rgba(16, 185, 166, 0.82) 100%);
 }
 
 .app-hero::after {
   content: "";
   position: absolute;
-  inset: auto -10% -30% 28%;
-  height: 46%;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03));
+  inset: auto -10% -32% 30%;
+  height: 48%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03));
   transform: skewY(-9deg);
 }
 @keyframes float {
