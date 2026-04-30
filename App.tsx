@@ -2018,11 +2018,11 @@ export default function App() {
   if (!isLoggedIn) {
     return (
       <div className="app-login-bg flex min-h-[100svh] items-center justify-center px-5 py-6">
-        <div className="w-full max-w-[380px] overflow-hidden rounded-[34px] border border-white/70 bg-white/90 p-6 text-center shadow-[0_30px_80px_rgba(15,23,42,0.20)] backdrop-blur-xl animate-fade-in-up">
-          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-slate-950 text-white shadow-xl shadow-slate-300/50">
+        <div className="w-full max-w-[380px] overflow-hidden rounded-[30px] border border-white/80 bg-white/[0.88] p-5 text-center shadow-[0_28px_80px_rgba(15,23,42,0.16)] ring-1 ring-emerald-100/70 backdrop-blur-2xl animate-fade-in-up">
+          <div className="mx-auto mb-5 flex h-[60px] w-[60px] items-center justify-center rounded-[22px] bg-slate-950 text-yellow-300 shadow-xl shadow-emerald-200/50">
             <span className="material-icons-round text-3xl">lock_open</span>
           </div>
-          <p className="mb-2 text-[11px] font-black uppercase tracking-[0.22em] text-slate-400">Private Ledger App</p>
+          <p className="mb-2 text-[11px] font-black uppercase tracking-[0.22em] text-emerald-700/75">Private Ledger App</p>
           <h1 className="mb-2 text-3xl font-black tracking-tight text-slate-950">사이좋계</h1>
           <p className="mb-6 text-sm font-semibold leading-relaxed text-slate-500">
             함께 쓰는 장부, 일정, 공지를<br />
@@ -2038,26 +2038,26 @@ export default function App() {
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
-            className="mb-3 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 text-center text-base font-black text-slate-900 outline-none transition-all placeholder:font-semibold placeholder:text-slate-400 focus:border-slate-950 focus:bg-white focus:shadow-[0_0_0_4px_rgba(15,23,42,0.08)]"
+            className="mb-3 w-full rounded-[18px] border border-emerald-100 bg-white/[0.78] px-4 py-3.5 text-center text-base font-black text-slate-900 outline-none transition-all placeholder:font-semibold placeholder:text-slate-400 focus:border-emerald-400 focus:bg-white focus:shadow-[0_0_0_4px_rgba(34,197,94,0.14)]"
             onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
           />
           {loginError && <p className="mb-3 text-xs font-medium text-red-500">{loginError}</p>}
 
           <button
             onClick={handleLogin}
-            className="w-full rounded-2xl bg-slate-950 py-4 text-base font-black text-white shadow-xl shadow-slate-300/60 transition-all active:scale-[0.98] hover:bg-slate-800"
+            className="w-full rounded-[18px] bg-slate-950 py-3.5 text-base font-black text-yellow-300 shadow-xl shadow-emerald-200/60 transition-all active:scale-[0.98] hover:bg-slate-900"
           >
             입장하기
           </button>
           <div className="mt-5 grid grid-cols-3 gap-2 text-left">
             {[
-              ['장부', '잔액 확인'],
-              ['모임', '공지 공유'],
-              ['청구', '영수증 등록'],
-            ].map(([title, subtitle]) => (
-              <div key={title} className="rounded-2xl bg-slate-50 p-3">
+              ['장부', '잔액 확인', 'bg-yellow-50 text-yellow-700'],
+              ['모임', '공지 공유', 'bg-emerald-50 text-emerald-700'],
+              ['청구', '영수증 등록', 'bg-lime-50 text-lime-700'],
+            ].map(([title, subtitle, chipClass]) => (
+              <div key={title} className={`rounded-[16px] p-3 ${chipClass}`}>
                 <p className="text-xs font-black text-slate-900">{title}</p>
-                <p className="mt-1 text-[10px] font-bold text-slate-400">{subtitle}</p>
+                <p className="mt-1 text-[10px] font-bold opacity-75">{subtitle}</p>
               </div>
             ))}
           </div>
@@ -2815,15 +2815,18 @@ export default function App() {
           )}
 
           {activeTab === 'all' && (
-            <div className="p-5 space-y-4 animate-fade-in">
-              <h2 className="text-lg font-extrabold text-gray-800 mb-2">전체 메뉴</h2>
+            <div className="space-y-3 px-4 py-4 animate-fade-in">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-700/60">ALL MENU</p>
+                <h2 className="mt-1 text-lg font-black text-slate-950">전체 메뉴</h2>
+              </div>
               {[
-                { icon: 'account_balance_wallet', label: '장부 보기', tab: 'ledger', color: 'text-orange-500', bg: 'bg-orange-50' },
-                { icon: 'pie_chart', label: '통계 분석', tab: 'stats', color: 'text-blue-500', bg: 'bg-blue-50' },
-                { icon: 'forum', label: '공지/영수증', tab: 'community', color: 'text-emerald-500', bg: 'bg-emerald-50' },
-                { icon: 'celebration', label: '이벤트/캘린더', tab: 'calendar', color: 'text-pink-500', bg: 'bg-pink-50' },
-                { icon: 'calculate', label: '월별 정산', tab: 'settlement', color: 'text-green-500', bg: 'bg-green-50' },
-                { icon: 'menu_book', label: '사용 매뉴얼', tab: 'usage', color: 'text-indigo-500', bg: 'bg-indigo-50' },
+                { icon: 'account_balance_wallet', label: '장부 보기', tab: 'ledger', color: 'text-emerald-700', bg: 'bg-emerald-50' },
+                { icon: 'pie_chart', label: '통계 분석', tab: 'stats', color: 'text-yellow-700', bg: 'bg-yellow-50' },
+                { icon: 'forum', label: '공지/영수증', tab: 'community', color: 'text-green-700', bg: 'bg-green-50' },
+                { icon: 'celebration', label: '이벤트/캘린더', tab: 'calendar', color: 'text-lime-700', bg: 'bg-lime-50' },
+                { icon: 'calculate', label: '월별 정산', tab: 'settlement', color: 'text-emerald-700', bg: 'bg-emerald-50' },
+                { icon: 'menu_book', label: '사용 매뉴얼', tab: 'usage', color: 'text-slate-950', bg: 'bg-yellow-50' },
               ].map(item => (
                 <button
                   key={item.tab}
@@ -2833,46 +2836,46 @@ export default function App() {
                     else if (item.tab === 'usage') setShowUsage(true);
                     else setActiveTab(item.tab as any);
                   }}
-                  className="w-full flex items-center gap-4 p-4 bg-white rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all active:scale-[0.98]"
+                  className="group flex w-full items-center gap-3 rounded-[20px] border border-white/85 bg-white/[0.84] p-3.5 text-left shadow-[0_14px_35px_rgba(15,23,42,0.06)] ring-1 ring-emerald-100/55 backdrop-blur-xl transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_40px_rgba(15,23,42,0.10)] active:scale-[0.98]"
                 >
-                  <div className={`w-12 h-12 ${item.bg} rounded-xl flex items-center justify-center`}>
-                    <span className={`material-icons-round text-2xl ${item.color}`}>{item.icon}</span>
+                  <div className={`flex h-10 w-10 items-center justify-center rounded-[15px] ${item.bg}`}>
+                    <span className={`material-icons-round text-[22px] ${item.color}`}>{item.icon}</span>
                   </div>
-                  <span className="text-sm font-bold text-gray-700">{item.label}</span>
-                  <span className="material-icons-round text-gray-300 ml-auto">chevron_right</span>
+                  <span className="text-sm font-black text-slate-800">{item.label}</span>
+                  <span className="material-icons-round ml-auto text-emerald-600/35 transition-transform group-hover:translate-x-0.5">chevron_right</span>
                 </button>
               ))}
               {isAdmin && (
                 <>
                   <button
                     onClick={() => openAdminPanel('upload')}
-                    className="w-full flex items-center gap-4 p-4 bg-white rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all active:scale-[0.98]"
+                    className="group flex w-full items-center gap-3 rounded-[20px] border border-white/85 bg-white/[0.84] p-3.5 text-left shadow-[0_14px_35px_rgba(15,23,42,0.06)] ring-1 ring-emerald-100/55 backdrop-blur-xl transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_40px_rgba(15,23,42,0.10)] active:scale-[0.98]"
                   >
-                    <div className="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center">
-                      <span className="material-icons-round text-2xl text-gray-600">admin_panel_settings</span>
+                    <div className="flex h-10 w-10 items-center justify-center rounded-[15px] bg-slate-950">
+                      <span className="material-icons-round text-[22px] text-yellow-300">admin_panel_settings</span>
                     </div>
-                    <span className="text-sm font-bold text-gray-700">관리자 패널</span>
-                    <span className="material-icons-round text-gray-300 ml-auto">chevron_right</span>
+                    <span className="text-sm font-black text-slate-800">관리자 패널</span>
+                    <span className="material-icons-round ml-auto text-emerald-600/35 transition-transform group-hover:translate-x-0.5">chevron_right</span>
                   </button>
                   <button
                     onClick={() => openAdminPanel('architecture')}
-                    className="w-full flex items-center gap-4 p-4 bg-white rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all active:scale-[0.98]"
+                    className="group flex w-full items-center gap-3 rounded-[20px] border border-white/85 bg-white/[0.84] p-3.5 text-left shadow-[0_14px_35px_rgba(15,23,42,0.06)] ring-1 ring-emerald-100/55 backdrop-blur-xl transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_40px_rgba(15,23,42,0.10)] active:scale-[0.98]"
                   >
-                    <div className="w-12 h-12 bg-cyan-50 rounded-xl flex items-center justify-center">
-                      <span className="material-icons-round text-2xl text-cyan-600">account_tree</span>
+                    <div className="flex h-10 w-10 items-center justify-center rounded-[15px] bg-emerald-50">
+                      <span className="material-icons-round text-[22px] text-emerald-700">account_tree</span>
                     </div>
-                    <span className="text-sm font-bold text-gray-700">프로젝트 구조 문서</span>
-                    <span className="material-icons-round text-gray-300 ml-auto">chevron_right</span>
+                    <span className="text-sm font-black text-slate-800">프로젝트 구조 문서</span>
+                    <span className="material-icons-round ml-auto text-emerald-600/35 transition-transform group-hover:translate-x-0.5">chevron_right</span>
                   </button>
                   <button
                     onClick={() => { void openAdminLogs(); }}
-                    className="w-full flex items-center gap-4 p-4 bg-white rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all active:scale-[0.98]"
+                    className="group flex w-full items-center gap-3 rounded-[20px] border border-white/85 bg-white/[0.84] p-3.5 text-left shadow-[0_14px_35px_rgba(15,23,42,0.06)] ring-1 ring-emerald-100/55 backdrop-blur-xl transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_40px_rgba(15,23,42,0.10)] active:scale-[0.98]"
                   >
-                    <div className="w-12 h-12 bg-indigo-50 rounded-xl flex items-center justify-center">
-                      <span className="material-icons-round text-2xl text-indigo-600">chat</span>
+                    <div className="flex h-10 w-10 items-center justify-center rounded-[15px] bg-yellow-50">
+                      <span className="material-icons-round text-[22px] text-yellow-700">chat</span>
                     </div>
-                    <span className="text-sm font-bold text-gray-700">심층 채팅 로그</span>
-                    <span className="material-icons-round text-gray-300 ml-auto">chevron_right</span>
+                    <span className="text-sm font-black text-slate-800">심층 채팅 로그</span>
+                    <span className="material-icons-round ml-auto text-emerald-600/35 transition-transform group-hover:translate-x-0.5">chevron_right</span>
                   </button>
                 </>
               )}
@@ -3260,14 +3263,14 @@ export default function App() {
         {/* Admin Auth Modal for Ledger Edits */}
         {
           showAdminAuth && (
-            <div className="fixed inset-0 z-[120] flex items-center justify-center p-6 bg-black/50 backdrop-blur-sm animate-fade-in">
-              <div className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl animate-scale-in">
+            <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/45 p-6 backdrop-blur-sm animate-fade-in">
+              <div className="w-full max-w-sm rounded-[28px] border border-white/80 bg-white/[0.92] p-5 shadow-[0_28px_80px_rgba(15,23,42,0.24)] ring-1 ring-emerald-100/70 backdrop-blur-xl animate-scale-in">
                 <div className="text-center mb-6">
-                  <div className="w-14 h-14 bg-orange-50 rounded-full flex items-center justify-center mx-auto mb-3">
-                    <span className="material-icons-round text-3xl text-orange-500">admin_panel_settings</span>
+                  <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-[20px] bg-slate-950 shadow-lg shadow-emerald-200/50">
+                    <span className="material-icons-round text-3xl text-yellow-300">admin_panel_settings</span>
                   </div>
-                  <h3 className="text-xl font-bold text-gray-800">관리자 인증</h3>
-                  <p className="text-sm text-gray-500 mt-1">장부 수정은 총무님만 가능합니다.</p>
+                  <h3 className="text-xl font-black text-slate-950">관리자 인증</h3>
+                  <p className="mt-1 text-sm font-semibold text-slate-500">장부 수정은 총무님만 가능합니다.</p>
                 </div>
 
                 <div className="mb-6">
@@ -3278,7 +3281,7 @@ export default function App() {
                     value={adminPassword}
                     onChange={(e) => { setAdminPassword(e.target.value); setAdminAuthError(''); }}
                     placeholder="관리자 비밀번호"
-                    className="w-full bg-gray-100 border border-gray-200 rounded-xl px-4 py-3 text-center text-lg font-bold outline-none focus:bg-white focus:border-blue-500 transition-all tracking-widest"
+                    className="w-full rounded-[18px] border border-emerald-100 bg-white/[0.78] px-4 py-3 text-center text-lg font-black tracking-widest text-slate-900 outline-none transition-all focus:border-emerald-400 focus:bg-white focus:shadow-[0_0_0_4px_rgba(34,197,94,0.14)]"
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         // Verify password
@@ -3306,7 +3309,7 @@ export default function App() {
                 <div className="flex gap-3">
                   <button
                     onClick={() => { setShowAdminAuth(false); setAdminPassword(''); setAdminAuthError(''); }}
-                    className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold rounded-xl transition-colors"
+                    className="flex-1 rounded-[16px] border border-emerald-100 bg-white py-3 font-black text-slate-500 transition-colors hover:bg-emerald-50"
                   >
                     취소
                   </button>
@@ -3332,7 +3335,7 @@ export default function App() {
                         setAdminAuthError('인증 오류가 발생했습니다.');
                       }
                     }}
-                    className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-500/30 transition-all active:scale-95"
+                    className="flex-1 rounded-[16px] bg-slate-950 py-3 font-black text-yellow-300 shadow-lg shadow-emerald-200/60 transition-all hover:bg-slate-900 active:scale-95"
                   >
                     인증
                   </button>

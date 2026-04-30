@@ -288,21 +288,22 @@ export default function AdminPanel({ onUpdateData, onShowChatLogs, initialView =
 
   if (!isAuthenticated) {
     return (
-      <div className="flex h-full items-center justify-center bg-[#f5f7fa] p-6">
-        <form onSubmit={handleLogin} className="w-full max-w-sm rounded-3xl border border-gray-100 bg-white p-8 text-center shadow-lg">
-          <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-gray-900 text-white">
+      <div className="flex h-full items-center justify-center bg-app-surface p-6">
+        <form onSubmit={handleLogin} className="w-full max-w-sm rounded-[28px] border border-white/85 bg-white/[0.9] p-6 text-center shadow-[0_24px_70px_rgba(15,23,42,0.14)] ring-1 ring-emerald-100/70 backdrop-blur-xl">
+          <div className="mx-auto mb-5 flex h-[60px] w-[60px] items-center justify-center rounded-[22px] bg-slate-950 text-yellow-300 shadow-xl shadow-emerald-200/50">
             <span className="material-icons-round text-3xl">admin_panel_settings</span>
           </div>
-          <h2 className="mb-2 text-xl font-extrabold text-gray-900">관리자 모드</h2>
-          <p className="mb-6 text-xs text-gray-400">관리자 비밀번호를 입력하면 수정 기능을 사용할 수 있습니다.</p>
+          <p className="mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-700/70">ADMIN GUARD</p>
+          <h2 className="mb-2 text-xl font-black text-slate-950">관리자 모드</h2>
+          <p className="mb-5 text-xs font-semibold leading-relaxed text-slate-500">관리자 비밀번호를 입력하면<br />장부와 공지 수정 기능을 사용할 수 있습니다.</p>
           <input
             type="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             placeholder="관리자 비밀번호"
-            className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 py-4 text-center text-lg font-bold outline-none"
+            className="w-full rounded-[18px] border border-emerald-100 bg-white/[0.8] px-4 py-3.5 text-center text-lg font-black tracking-widest text-slate-900 outline-none transition-all placeholder:text-slate-400 focus:border-emerald-400 focus:bg-white focus:shadow-[0_0_0_4px_rgba(34,197,94,0.14)]"
           />
-          <button type="submit" className="mt-4 w-full rounded-2xl bg-gray-900 py-4 font-bold text-white">
+          <button type="submit" className="mt-4 w-full rounded-[18px] bg-slate-950 py-3.5 font-black text-yellow-300 shadow-xl shadow-emerald-200/60 transition-all hover:bg-slate-900 active:scale-[0.98]">
             관리자 접속
           </button>
         </form>
@@ -311,74 +312,86 @@ export default function AdminPanel({ onUpdateData, onShowChatLogs, initialView =
   }
 
   return (
-    <div className="flex h-full min-w-0 flex-col overflow-y-auto bg-[#f5f7fa] px-3 py-4 pb-24 sm:p-6">
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-extrabold text-gray-900">시스템 관리</h1>
+    <div className="flex h-full min-w-0 flex-col overflow-y-auto bg-app-surface px-3 py-4 pb-24 sm:p-6">
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-700/60">ADMIN</p>
+          <h1 className="mt-1 text-xl font-black text-slate-950">시스템 관리</h1>
           <div className="mt-2 flex flex-wrap gap-2">
             {(['upload', 'logs', 'manage', 'architecture'] as const).map((mode) => (
-              <button key={mode} onClick={() => setViewMode(mode)} className={`rounded-full px-3 py-1 text-[10px] font-bold ${viewMode === mode ? 'bg-gray-900 text-white' : 'bg-white text-gray-500 border border-gray-100'}`}>
+              <button
+                key={mode}
+                onClick={() => setViewMode(mode)}
+                className={`rounded-full px-3 py-1.5 text-[10px] font-black transition-all ${viewMode === mode ? 'bg-slate-950 text-yellow-300 shadow-lg shadow-emerald-200/60' : 'border border-emerald-100/70 bg-white/[0.84] text-emerald-700'}`}
+              >
                 {mode === 'upload' ? '데이터 업로드' : mode === 'logs' ? '기록 확인' : mode === 'manage' ? '데이터 관리' : '구조 문서'}
               </button>
             ))}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             onClick={() => void handleForceLogoutAll()}
-            className="rounded-full border border-red-100 bg-red-50 px-3 py-2 text-[11px] font-bold text-red-600"
+            className="rounded-full border border-red-100 bg-red-50 px-3 py-2 text-[11px] font-black text-red-600"
           >
             전체 로그아웃
           </button>
-          <button onClick={() => setIsAuthenticated(false)} className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-100 bg-white">
-            <span className="material-icons-round text-gray-500">logout</span>
+          <button onClick={() => setIsAuthenticated(false)} className="flex h-10 w-10 items-center justify-center rounded-full border border-emerald-100 bg-white/[0.84] shadow-sm">
+            <span className="material-icons-round text-emerald-700">logout</span>
           </button>
         </div>
       </div>
 
       {viewMode === 'upload' && (
-        <div className="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
-          <h3 className="mb-2 text-sm font-bold text-gray-800">장부 데이터 업로드</h3>
-          <p className="mb-4 text-xs text-gray-500">엑셀 표를 그대로 붙여넣고 장부 반영을 누르면 됩니다.</p>
-          <textarea value={rawData} onChange={(event) => setRawData(event.target.value)} rows={12} className="w-full rounded-2xl bg-gray-50 p-4 text-sm outline-none" />
+        <div className="rounded-[24px] border border-white/85 bg-white/[0.86] p-5 shadow-[0_14px_35px_rgba(15,23,42,0.06)] ring-1 ring-emerald-100/55 backdrop-blur-xl">
+          <h3 className="mb-2 text-sm font-black text-slate-900">장부 데이터 업로드</h3>
+          <p className="mb-4 text-xs font-semibold text-slate-500">입출금 표를 그대로 붙여넣고 장부 반영을 누르면 됩니다.</p>
+          <textarea
+            value={rawData}
+            onChange={(event) => setRawData(event.target.value)}
+            rows={12}
+            className="w-full rounded-[18px] border border-emerald-100 bg-white/[0.78] p-4 text-sm font-semibold text-slate-700 outline-none transition-all focus:border-emerald-400 focus:bg-white"
+          />
           <div className="mt-4 flex gap-2">
-            <button onClick={handlePasteClipboard} className="flex-1 rounded-xl bg-green-600 py-3 text-sm font-bold text-white">클립보드 붙여넣기</button>
-            <button onClick={() => setRawData('')} className="rounded-xl bg-gray-100 px-4 py-3 text-sm font-bold text-gray-600">초기화</button>
-            <button onClick={handleSaveUpload} className="flex-1 rounded-xl bg-blue-600 py-3 text-sm font-bold text-white">장부 반영</button>
+            <button onClick={handlePasteClipboard} className="flex-1 rounded-[16px] bg-emerald-600 py-3 text-sm font-black text-white shadow-lg shadow-emerald-200/60">클립보드 붙여넣기</button>
+            <button onClick={() => setRawData('')} className="rounded-[16px] border border-emerald-100 bg-white px-4 py-3 text-sm font-black text-slate-500">초기화</button>
+            <button onClick={handleSaveUpload} className="flex-1 rounded-[16px] bg-slate-950 py-3 text-sm font-black text-yellow-300 shadow-lg shadow-emerald-200/60">장부 반영</button>
           </div>
         </div>
       )}
 
       {viewMode === 'logs' && (
         <div className="grid flex-1 gap-4 md:grid-cols-2">
-          <div className="rounded-3xl border border-gray-100 bg-white p-4 shadow-sm">
+          <div className="rounded-[24px] border border-white/85 bg-white/[0.86] p-4 shadow-[0_14px_35px_rgba(15,23,42,0.06)] ring-1 ring-emerald-100/55 backdrop-blur-xl">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-xs font-black uppercase tracking-widest text-gray-500">활동 로그</h3>
-              <button onClick={() => void fetchLogs()} className="rounded-lg bg-gray-100 px-3 py-1 text-[11px] font-bold text-gray-600">새로고침</button>
+              <h3 className="text-xs font-black uppercase tracking-widest text-emerald-700">활동 로그</h3>
+              <button onClick={() => void fetchLogs()} className="rounded-lg bg-emerald-50 px-3 py-1 text-[11px] font-black text-emerald-700">새로고침</button>
             </div>
             <div className="space-y-2 text-[11px]">
               {logs.activity.map((log) => (
-                <div key={log.id} className="rounded-xl bg-gray-50 p-3">
-                  <div className="font-bold text-blue-600">{log.user}</div>
-                  <div className="font-medium text-gray-700">{log.action}</div>
-                  <div className="mt-1 text-[10px] font-medium text-gray-400">{formatLogTime(log.timestamp)}</div>
+                <div key={log.id} className="rounded-xl bg-white/80 p-3 ring-1 ring-emerald-100/60">
+                  <div className="font-black text-emerald-700">{log.user}</div>
+                  <div className="font-semibold text-slate-700">{log.action}</div>
+                  <div className="mt-1 text-[10px] font-medium text-slate-400">{formatLogTime(log.timestamp)}</div>
                 </div>
               ))}
+              {logs.activity.length === 0 && <div className="py-8 text-center text-sm font-semibold text-slate-400">활동 로그가 없습니다.</div>}
             </div>
           </div>
-          <div className="rounded-3xl border border-gray-100 bg-white p-4 shadow-sm">
+          <div className="rounded-[24px] border border-white/85 bg-white/[0.86] p-4 shadow-[0_14px_35px_rgba(15,23,42,0.06)] ring-1 ring-emerald-100/55 backdrop-blur-xl">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-xs font-black uppercase tracking-widest text-purple-600">채팅 로그</h3>
-              <button onClick={onShowChatLogs} className="rounded-lg bg-indigo-100 px-3 py-1 text-[11px] font-bold text-indigo-600">상세 보기</button>
+              <h3 className="text-xs font-black uppercase tracking-widest text-yellow-700">채팅 로그</h3>
+              <button onClick={onShowChatLogs} className="rounded-lg bg-yellow-50 px-3 py-1 text-[11px] font-black text-yellow-700">상세 보기</button>
             </div>
             <div className="space-y-2 text-[11px]">
               {logs.chat.filter((log) => log.role !== 'assistant_chunk').map((log) => (
-                <div key={log.id} className="rounded-xl bg-gray-50 p-3">
-                  <div className="font-bold text-gray-700">{log.user} ({log.role})</div>
-                  <div className="text-gray-500">{log.content}</div>
-                  <div className="mt-1 text-[10px] font-medium text-gray-400">{formatLogTime(log.timestamp)}</div>
+                <div key={log.id} className="rounded-xl bg-white/80 p-3 ring-1 ring-emerald-100/60">
+                  <div className="font-black text-slate-700">{log.user} ({log.role})</div>
+                  <div className="text-slate-500">{log.content}</div>
+                  <div className="mt-1 text-[10px] font-medium text-slate-400">{formatLogTime(log.timestamp)}</div>
                 </div>
               ))}
+              {logs.chat.length === 0 && <div className="py-8 text-center text-sm font-semibold text-slate-400">채팅 로그가 없습니다.</div>}
             </div>
           </div>
         </div>
@@ -399,131 +412,100 @@ export default function AdminPanel({ onUpdateData, onShowChatLogs, initialView =
               ['votes', `투표 (${votes.length})`],
               ['members', `회원 (${members.length})`],
             ] as const).map(([tab, label]) => (
-              <button key={tab} onClick={() => setManageTab(tab)} className={`rounded-xl py-2 text-xs font-bold ${manageTab === tab ? 'bg-gray-900 text-white' : 'bg-white text-gray-500 border border-gray-200'}`}>
+              <button key={tab} onClick={() => setManageTab(tab)} className={`rounded-[14px] py-2 text-xs font-black transition-all ${manageTab === tab ? 'bg-slate-950 text-yellow-300 shadow-lg shadow-emerald-200/60' : 'border border-emerald-100/70 bg-white/[0.84] text-emerald-700'}`}>
                 {label}
               </button>
             ))}
           </div>
-          <div className="rounded-3xl border border-gray-100 bg-white p-4 shadow-sm">
+
+          <div className="rounded-[24px] border border-white/85 bg-white/[0.86] p-4 shadow-[0_14px_35px_rgba(15,23,42,0.06)] ring-1 ring-emerald-100/55 backdrop-blur-xl">
             {manageTab === 'notices' && (
               <div className="space-y-3">
                 {notices.map((notice) => (
-                  <div key={notice.id} className="rounded-2xl bg-gray-50 p-4">
+                  <div key={notice.id} className="rounded-2xl bg-white/80 p-4 ring-1 ring-emerald-100/60">
                     {editingNotice?.id === notice.id ? (
                       <div className="space-y-2">
-                        <input
-                          type="text"
-                          value={editingNotice.user}
-                          onChange={(event) => setEditingNotice({ ...editingNotice, user: event.target.value })}
-                          placeholder="등록자"
-                          className="w-full rounded-xl bg-white px-3 py-2 text-sm outline-none"
-                        />
-                        <input
-                          type="text"
-                          value={editingNotice.date}
-                          onChange={(event) => setEditingNotice({ ...editingNotice, date: event.target.value })}
-                          placeholder="날짜"
-                          className="w-full rounded-xl bg-white px-3 py-2 text-sm outline-none"
-                        />
-                        <textarea
-                          value={editingNotice.content}
-                          onChange={(event) => setEditingNotice({ ...editingNotice, content: event.target.value })}
-                          rows={4}
-                          className="w-full rounded-2xl bg-white px-4 py-3 text-sm outline-none"
-                        />
+                        <input type="text" value={editingNotice.user} onChange={(event) => setEditingNotice({ ...editingNotice, user: event.target.value })} placeholder="등록자" className="w-full rounded-xl border border-emerald-100 bg-white px-3 py-2 text-sm outline-none" />
+                        <input type="text" value={editingNotice.date} onChange={(event) => setEditingNotice({ ...editingNotice, date: event.target.value })} placeholder="날짜" className="w-full rounded-xl border border-emerald-100 bg-white px-3 py-2 text-sm outline-none" />
+                        <textarea value={editingNotice.content} onChange={(event) => setEditingNotice({ ...editingNotice, content: event.target.value })} rows={4} className="w-full rounded-2xl border border-emerald-100 bg-white px-4 py-3 text-sm outline-none" />
                         <div className="flex gap-2">
-                          <button onClick={() => void handleSaveNotice()} className="flex-1 rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white">수정 저장</button>
-                          <button onClick={() => setEditingNotice(null)} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-gray-500">취소</button>
+                          <button onClick={() => void handleSaveNotice()} className="flex-1 rounded-xl bg-slate-950 py-2.5 text-sm font-black text-yellow-300">수정 저장</button>
+                          <button onClick={() => setEditingNotice(null)} className="rounded-xl border border-emerald-100 bg-white px-4 py-2.5 text-sm font-black text-slate-500">취소</button>
                         </div>
                       </div>
                     ) : (
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-bold leading-relaxed text-gray-800 whitespace-pre-wrap">{notice.content}</p>
-                          <p className="mt-2 text-[11px] text-gray-400">{notice.user} · {notice.date}</p>
+                          <p className="whitespace-pre-wrap text-sm font-bold leading-relaxed text-slate-800">{notice.content}</p>
+                          <p className="mt-2 text-[11px] font-semibold text-slate-400">{notice.user} · {notice.date}</p>
                         </div>
                         <div className="flex gap-2">
-                          <button onClick={() => setEditingNotice({ ...notice })} className="rounded-lg bg-blue-100 p-2 text-blue-600">
-                            <span className="material-icons-round text-sm">edit</span>
-                          </button>
-                          <button onClick={() => void handleDeleteNotice(notice.id)} className="rounded-lg bg-red-100 p-2 text-red-500">
-                            <span className="material-icons-round text-sm">delete</span>
-                          </button>
+                          <button onClick={() => setEditingNotice({ ...notice })} className="rounded-lg bg-emerald-50 p-2 text-emerald-700"><span className="material-icons-round text-sm">edit</span></button>
+                          <button onClick={() => void handleDeleteNotice(notice.id)} className="rounded-lg bg-red-50 p-2 text-red-500"><span className="material-icons-round text-sm">delete</span></button>
                         </div>
                       </div>
                     )}
                   </div>
                 ))}
-                {notices.length === 0 && <div className="py-10 text-center text-sm text-gray-400">등록된 공지사항이 없습니다.</div>}
+                {notices.length === 0 && <div className="py-10 text-center text-sm font-semibold text-slate-400">등록된 공지사항이 없습니다.</div>}
               </div>
             )}
+
             {manageTab === 'members' && (
               <div className="space-y-3">
                 <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={newMemberName}
-                    onChange={(event) => setNewMemberName(event.target.value)}
-                    placeholder="새 회원 이름"
-                    className="flex-1 rounded-xl bg-gray-50 px-4 py-3 text-sm outline-none"
-                  />
-                  <button onClick={() => void handleAddMember()} className="rounded-xl bg-amber-500 px-4 py-3 text-sm font-bold text-white">추가</button>
+                  <input type="text" value={newMemberName} onChange={(event) => setNewMemberName(event.target.value)} placeholder="새 회원 이름" className="flex-1 rounded-xl border border-emerald-100 bg-white px-4 py-3 text-sm outline-none" />
+                  <button onClick={() => void handleAddMember()} className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-black text-white">추가</button>
                 </div>
                 {members.map((member) => (
-                  <div key={member.id} className="rounded-2xl bg-gray-50 p-4">
+                  <div key={member.id} className="rounded-2xl bg-white/80 p-4 ring-1 ring-emerald-100/60">
                     {editingMemberId === member.id ? (
                       <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={editingMemberName}
-                          onChange={(event) => setEditingMemberName(event.target.value)}
-                          className="flex-1 rounded-xl bg-white px-4 py-2.5 text-sm outline-none"
-                        />
-                        <button onClick={() => void handleSaveMember()} className="rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-white">저장</button>
-                        <button onClick={() => { setEditingMemberId(null); setEditingMemberName(''); }} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-gray-500">취소</button>
+                        <input type="text" value={editingMemberName} onChange={(event) => setEditingMemberName(event.target.value)} className="flex-1 rounded-xl border border-emerald-100 bg-white px-4 py-2.5 text-sm outline-none" />
+                        <button onClick={() => void handleSaveMember()} className="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-black text-yellow-300">저장</button>
+                        <button onClick={() => { setEditingMemberId(null); setEditingMemberName(''); }} className="rounded-xl border border-emerald-100 bg-white px-4 py-2.5 text-sm font-black text-slate-500">취소</button>
                       </div>
                     ) : (
                       <div className="flex items-center justify-between gap-3">
-                        <div className="text-sm font-bold text-gray-800">{member.name}</div>
+                        <div className="text-sm font-black text-slate-800">{member.name}</div>
                         <div className="flex gap-2">
-                          <button onClick={() => { setEditingMemberId(member.id); setEditingMemberName(member.name); }} className="rounded-lg bg-amber-100 p-2 text-amber-600">
-                            <span className="material-icons-round text-sm">edit</span>
-                          </button>
-                          <button onClick={() => void handleDeleteMember(member.id)} className="rounded-lg bg-red-100 p-2 text-red-500">
-                            <span className="material-icons-round text-sm">delete</span>
-                          </button>
+                          <button onClick={() => { setEditingMemberId(member.id); setEditingMemberName(member.name); }} className="rounded-lg bg-emerald-50 p-2 text-emerald-700"><span className="material-icons-round text-sm">edit</span></button>
+                          <button onClick={() => void handleDeleteMember(member.id)} className="rounded-lg bg-red-50 p-2 text-red-500"><span className="material-icons-round text-sm">delete</span></button>
                         </div>
                       </div>
                     )}
                   </div>
                 ))}
-                {members.length === 0 && <div className="py-10 text-center text-sm text-gray-400">등록된 회원이 없습니다.</div>}
+                {members.length === 0 && <div className="py-10 text-center text-sm font-semibold text-slate-400">등록된 회원이 없습니다.</div>}
               </div>
             )}
+
             {manageTab === 'events' && (
               <div className="space-y-2">
                 {events.map((item) => (
-                  <div key={item.id} className="rounded-2xl bg-gray-50 p-4">
-                    <div className="text-sm font-bold text-gray-800">{item.title}</div>
-                    <div className="mt-1 text-[11px] text-gray-400">{item.user} · {item.date}</div>
+                  <div key={item.id} className="rounded-2xl bg-white/80 p-4 ring-1 ring-emerald-100/60">
+                    <div className="text-sm font-black text-slate-800">{item.title}</div>
+                    <div className="mt-1 text-[11px] font-semibold text-slate-400">{item.user} · {item.date}</div>
                   </div>
                 ))}
-                {events.length === 0 && <div className="py-10 text-center text-sm text-gray-400">등록된 일정이 없습니다.</div>}
+                {events.length === 0 && <div className="py-10 text-center text-sm font-semibold text-slate-400">등록된 일정이 없습니다.</div>}
               </div>
             )}
+
             {manageTab === 'votes' && (
               <div className="space-y-2">
                 {votes.map((vote) => (
-                  <div key={vote.id} className="rounded-2xl bg-gray-50 p-4">
-                    <div className="text-sm font-bold text-gray-800">{vote.title}</div>
-                    <div className="mt-1 text-[11px] text-gray-400">{vote.createdBy} · 항목 {vote.options.length}개</div>
+                  <div key={vote.id} className="rounded-2xl bg-white/80 p-4 ring-1 ring-emerald-100/60">
+                    <div className="text-sm font-black text-slate-800">{vote.title}</div>
+                    <div className="mt-1 text-[11px] font-semibold text-slate-400">{vote.createdBy} · 항목 {vote.options.length}개</div>
                   </div>
                 ))}
-                {votes.length === 0 && <div className="py-10 text-center text-sm text-gray-400">등록된 투표가 없습니다.</div>}
+                {votes.length === 0 && <div className="py-10 text-center text-sm font-semibold text-slate-400">등록된 투표가 없습니다.</div>}
               </div>
             )}
           </div>
-          <button onClick={() => void fetchManageData()} className="rounded-xl bg-gray-100 py-3 text-sm font-bold text-gray-600">새로고침</button>
+
+          <button onClick={() => void fetchManageData()} className="rounded-[16px] border border-emerald-100 bg-white/[0.84] py-3 text-sm font-black text-emerald-700 shadow-sm">새로고침</button>
         </div>
       )}
     </div>
