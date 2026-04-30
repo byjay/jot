@@ -57,9 +57,9 @@ export default function UsageGuide({ onClose }: UsageGuideProps) {
                         <div className="bg-indigo-50 p-5 rounded-2xl border border-indigo-100">
                             <p className="text-xs font-black text-indigo-400 uppercase mb-3 tracking-widest">이렇게 물어보세요!</p>
                             <div className="space-y-3">
-                                <div className="bg-white p-3 rounded-xl shadow-sm border border-indigo-50 text-sm font-bold text-gray-700">"봉구야, 내 미납금 얼마야?"</div>
-                                <div className="bg-white p-3 rounded-xl shadow-sm border border-indigo-50 text-sm font-bold text-gray-700">"3월 정기 모임 언제야?"</div>
-                                <div className="bg-white p-3 rounded-xl shadow-sm border border-indigo-50 text-sm font-bold text-gray-700">"지난달 소고기에 얼마 썼어?"</div>
+                                <div className="jot-card p-3 text-sm font-bold text-gray-700">"봉구야, 내 미납금 얼마야?"</div>
+                                <div className="jot-card p-3 text-sm font-bold text-gray-700">"3월 정기 모임 언제야?"</div>
+                                <div className="jot-card p-3 text-sm font-bold text-gray-700">"지난달 소고기에 얼마 썼어?"</div>
                             </div>
                         </div>
                         <p className="text-sm text-gray-500 font-semibold leading-relaxed text-center px-4">
@@ -124,10 +124,10 @@ export default function UsageGuide({ onClose }: UsageGuideProps) {
     };
 
     return (
-        <div className="fixed inset-0 z-[150] bg-white flex flex-col animate-fade-in-up">
-            <header className="flex h-16 shrink-0 items-center justify-between border-b border-gray-100 bg-white px-4 shadow-sm sm:h-20 sm:px-6">
+        <div className="jot-page fixed inset-0 z-[150] flex flex-col animate-fade-in-up">
+            <header className="jot-panel mx-3 mt-3 flex h-16 shrink-0 items-center justify-between px-4 sm:h-20 sm:px-6">
                 <div className="flex items-center gap-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gray-900 text-white shadow-xl sm:h-12 sm:w-12">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-950 text-[#FEE500] shadow-xl sm:h-12 sm:w-12">
                         <span className="material-icons-round text-xl sm:text-2xl">menu_book</span>
                     </div>
                     <div>
@@ -145,14 +145,14 @@ export default function UsageGuide({ onClose }: UsageGuideProps) {
 
             <div className="flex-1 overflow-y-auto no-scrollbar">
                 {/* Tabs */}
-                <div className="sticky top-0 z-20 flex gap-2 overflow-x-auto bg-white/80 px-3 py-3 border-b border-gray-50 backdrop-blur-md no-scrollbar sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-4">
+                <div className="sticky top-0 z-20 mx-3 mt-3 flex gap-2 overflow-x-auto rounded-[18px] border-2 border-[#FEE500] bg-[#FFF8B5] px-3 py-3 backdrop-blur-md no-scrollbar sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-4">
                     {tabs.map((tab) => (
                         <button
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id)}
                             className={`flex min-w-[82px] flex-1 flex-col items-center justify-center rounded-xl p-2 transition-all sm:min-w-0 ${activeTab === tab.id
-                                ? 'bg-gray-900 text-white shadow-lg'
-                                : 'bg-gray-50 text-gray-400 hover:bg-gray-100'
+                                ? 'bg-slate-950 text-[#FEE500] shadow-lg'
+                                : 'bg-white text-slate-500 hover:bg-[#F7FBF8]'
                                 }`}
                         >
                             <span className="material-icons-round text-lg mb-1">{tab.icon}</span>

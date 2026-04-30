@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { VoteOption, VoteResult } from '../types';
+import { VoteOption, VoteResult, VoteComment } from '../types';
 
 interface VoteComponentProps {
     voteId: number;
@@ -8,387 +8,333 @@ interface VoteComponentProps {
     createdBy: string;
     isMeetingVote: boolean;
     meetingLocation?: string;
+    anonymous?: boolean;
+    expiresAt?: number;
+    active?: boolean;
+    comments?: VoteComment[];
     loginName: string;
+    isAdmin?: boolean;
+    adminPassword?: string;
     onClose: () => void;
     onVoteComplete?: (selectedOption: string) => void;
 }
 
 export default function VoteComponent({
-    voteId,
-    title,
-    options: initialOptions,
-    createdBy,
-    isMeetingVote,
-    meetingLocation,
-    loginName,
-    onClose,
-    onVoteComplete
+    voteId, title, options: initialOptions, createdBy,
+    isMeetingVote, meetingLocation, anonymous, expiresAt,
+    active = true, comments: initialComments = [],
+    loginName, isAdmin, adminPassword, onClose, onVoteComplete
 }: VoteComponentProps) {
     const [options, setOptions] = useState<VoteOption[]>(initialOptions);
     const [hasVoted, setHasVoted] = useState(false);
     const [selectedOptionIds, setSelectedOptionIds] = useState<string[]>([]);
-    const [showResults, setShowResults] = useState(false);
+    const [showResults, setShowResults] = useState(!active);
+    const [comments, setComments] = useState<VoteComment[]>(initialComments);
+    const [newComment, setNewComment] = useState('');
+    const [remainingTime, setRemainingTime] = useState('');
 
-    // 투표 여부 확인
     useEffect(() => {
         const voted = options.some(opt => opt.voters.includes(loginName));
         setHasVoted(voted);
         if (voted) {
-            const myVotes = options.filter(opt => opt.voters.includes(loginName)).map(opt => opt.id);
-            setSelectedOptionIds(myVotes);
+            setSelectedOptionIds(options.filter(opt => opt.voters.includes(loginName)).map(opt => opt.id));
         }
     }, [options, loginName]);
 
-    // 결과 계산
+    // 남은 시간 계산
+    useEffect(() => {
+        if (!expiresAt || !active) return;
+        const update = () => {
+            const diff = expiresAt - Date.now();
+            if (diff <= 0) { setRemainingTime('종료됨'); return; }
+            const days = Math.floor(diff / 86400000);
+            const hours = Math.floor((diff % 86400000) / 3600000);
+            setRemainingTime(days > 0 ? `${days}일 ${hours}시간 남음` : `${hours}시간 남음`);
+        };
+        update();
+        const timer = setInterval(update, 60000);
+        return () => clearInterval(timer);
+    }, [expiresAt, active]);
+
     const calculateResults = (): VoteResult[] => {
         const totalVoters = new Set(options.flatMap(opt => opt.voters)).size;
         return options.map(opt => ({
-            optionId: opt.id,
-            label: opt.label,
-            count: opt.voters.length,
+            optionId: opt.id, label: opt.label, count: opt.voters.length,
             percentage: totalVoters > 0 ? Math.round((opt.voters.length / totalVoters) * 100) : 0,
             voters: opt.voters
         })).sort((a, b) => b.count - a.count);
     };
-
     const results = calculateResults();
     const totalVoters = new Set(options.flatMap(opt => opt.voters)).size;
     const winner = results[0];
 
-    // 투표 처리 (중복 선택 가능)
     const handleToggleSelect = (optionId: string) => {
-        if (hasVoted) return;
+        if (hasVoted || !active) return;
         setSelectedOptionIds(prev =>
-            prev.includes(optionId)
-                ? prev.filter(id => id !== optionId)
-                : [...prev, optionId]
+            prev.includes(optionId) ? prev.filter(id => id !== optionId) : [...prev, optionId]
         );
     };
 
     const handleVoteSubmit = async () => {
         if (hasVoted || selectedOptionIds.length === 0) return;
-
         try {
-            // 중복 투표를 위해 여러 개의 POST 요청 또는 백엔드 수정 필요
-            // 현재 백엔드는 단일 optionId만 처리하므로 루프 실행 (또는 백엔드 나중에 통합 고려)
             await Promise.all(selectedOptionIds.map(optionId =>
                 fetch('/api/votes', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        voteId,
-                        optionId,
-                        voter: loginName
-                    })
+                    body: JSON.stringify({ voteId, optionId, voter: loginName })
                 })
             ));
-
-            setOptions(prev => prev.map(opt => {
-                if (selectedOptionIds.includes(opt.id)) {
-                    return { ...opt, voters: [...opt.voters, loginName] };
-                }
-                return opt;
-            }));
+            setOptions(prev => prev.map(opt =>
+                selectedOptionIds.includes(opt.id)
+                    ? { ...opt, voters: [...opt.voters, anonymous ? '익명' : loginName] }
+                    : opt
+            ));
             setHasVoted(true);
-
             if (onVoteComplete) {
-                const labels = options
-                    .filter(o => selectedOptionIds.includes(o.id))
-                    .map(o => o.label)
-                    .join(', ');
-                onVoteComplete(labels);
+                onVoteComplete(options.filter(o => selectedOptionIds.includes(o.id)).map(o => o.label).join(', '));
             }
-        } catch (e) {
-            console.error('Vote error:', e);
-        }
+        } catch (e) { console.error('Vote error:', e); }
     };
 
-    // 투표 취소
     const handleCancelVote = async () => {
         if (!hasVoted) return;
-
         try {
             await fetch('/api/votes', {
                 method: 'DELETE',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ voteId, voter: loginName })
             });
-
             setOptions(prev => prev.map(opt => ({
-                ...opt,
-                voters: opt.voters.filter(v => v !== loginName)
+                ...opt, voters: opt.voters.filter(v => v !== loginName && v !== '익명')
             })));
             setHasVoted(false);
             setSelectedOptionIds([]);
-        } catch (e) {
-            console.error('Cancel vote error:', e);
-        }
+        } catch (e) { console.error('Cancel vote error:', e); }
     };
 
-    // 투표 삭제
-    const handleDeleteVote = async () => {
-        if (!confirm('정말 이 투표를 삭제하시겠습니까?')) return;
-
+    // 관리자 완료
+    const handleAdminClose = async () => {
+        if (!confirm('투표를 종료하고 결과를 공지에 등록하시겠습니까?')) return;
         try {
-            await fetch(`/api/votes?id=${voteId}`, {
-                method: 'DELETE'
-            });
-            alert('투표가 삭제되었습니다.');
-            onClose();
-        } catch (e) {
-            console.error('Delete vote error:', e);
-            alert('삭제 중 오류가 발생했습니다.');
-        }
-    };
-
-    // 투표 종료 및 모임 등록
-    const handleFinalizeVote = async () => {
-        if (!winner || !isMeetingVote) return;
-
-        try {
-            // 1. 투표 종료
             await fetch(`/api/votes?id=${voteId}`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', Authorization: adminPassword || '' },
                 body: JSON.stringify({ active: false })
             });
+            alert('투표가 종료되고 공지에 등록되었습니다.');
+            onClose();
+        } catch (e) { alert('종료 처리 중 오류 발생'); }
+    };
 
-            // 2. 공지사항 자동 등록
-            const noticeContent = `📅 ${title} 결과\n` +
-                `✅ 확정 일정: ${winner.label}\n` +
-                `${meetingLocation ? `📍 장소: ${meetingLocation}\n` : ''}` +
-                `👥 참여: ${totalVoters}명\n\n` +
-                `투표 결과 요약:\n` +
-                results.map((r, i) => `${i + 1}. ${r.label} - ${r.count}표 (${r.percentage}%)`).join('\n');
-
-            await fetch('/api/notices', {
+    // 댓글 추가
+    const handleAddComment = async () => {
+        const text = newComment.trim();
+        if (!text) return;
+        try {
+            await fetch('/api/votes', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    user: createdBy,
-                    content: noticeContent,
-                    date: new Date().toLocaleDateString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit' }).replace(/\. /g, '.').replace(/\.$/, ''),
-                    type: 'meeting',
-                    meetingDate: winner.label.match(/\d+월 \d+일/)?.[0] || winner.label
-                })
+                body: JSON.stringify({ action: 'comment', voteId, user: loginName, content: text })
             });
+            setComments(prev => [...prev, { id: Date.now(), voteId, user: loginName, content: text, createdAt: Date.now() }]);
+            setNewComment('');
+        } catch (e) { console.error('Comment error:', e); }
+    };
 
-            alert('투표가 종료되고 모임 일정이 공지에 등록되었습니다!');
+    const handleDeleteVote = async () => {
+        if (!confirm('투표를 삭제하시겠습니까?')) return;
+        try {
+            await fetch(`/api/votes?id=${voteId}&admin=true`, {
+                method: 'DELETE',
+                headers: { Authorization: adminPassword || '' }
+            });
             onClose();
-        } catch (e) {
-            console.error('Finalize error:', e);
-            alert('처리 중 오류가 발생했습니다.');
-        }
+        } catch (e) { alert('삭제 실패'); }
     };
 
     return (
-        <div className="fixed inset-0 z-[160] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
-            <div className="w-full max-w-sm bg-white rounded-[28px] overflow-hidden shadow-2xl animate-scale-in">
+        <div className="fixed inset-0 z-[160] bg-slate-950/45 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+            <div className="jot-page w-full max-w-sm rounded-[28px] overflow-hidden shadow-2xl animate-scale-in max-h-[90vh] flex flex-col border border-white/70">
                 {/* Header */}
-                <header className="px-5 pt-5 pb-4 border-b border-gray-100">
+                <header className="px-5 pt-5 pb-4 border-b border-[#03C75A]/15 shrink-0 bg-white">
                     <div className="flex justify-between items-start">
                         <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-2">
-                                <span className="text-[10px] font-black text-white bg-gradient-to-r from-purple-500 to-pink-500 px-2 py-0.5 rounded-full uppercase tracking-wider">
+                            <div className="flex items-center gap-2 mb-2 flex-wrap">
+                                <span className="text-[10px] font-black text-white bg-gradient-to-r from-[#03C75A] to-[#00B050] px-2 py-0.5 rounded-full">
                                     {isMeetingVote ? '모임 투표' : '일반 투표'}
                                 </span>
+                                {anonymous && <span className="text-[10px] font-bold text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">무기명</span>}
+                                {!active && <span className="text-[10px] font-bold text-red-500 bg-red-50 px-2 py-0.5 rounded-full">종료</span>}
                                 <span className="text-[10px] text-gray-400 font-bold">{totalVoters}명 참여</span>
                             </div>
                             <h3 className="text-lg font-black text-gray-900 leading-tight">{title}</h3>
-                            {meetingLocation && (
-                                <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
-                                    <span className="material-icons-round text-sm">place</span>
-                                    {meetingLocation}
-                                </p>
-                            )}
+                            <div className="flex items-center gap-3 mt-1">
+                                {meetingLocation && (
+                                    <p className="text-xs text-gray-500 flex items-center gap-1">
+                                        <span className="material-icons-round text-sm">place</span>{meetingLocation}
+                                    </p>
+                                )}
+                                {remainingTime && active && (
+                                    <p className="text-[10px] text-[#03C75A] font-bold flex items-center gap-1">
+                                        <span className="material-icons-round text-sm">schedule</span>{remainingTime}
+                                    </p>
+                                )}
+                            </div>
                         </div>
-                        <button onClick={onClose} className="w-9 h-9 flex items-center justify-center rounded-xl bg-gray-100 text-gray-400 hover:text-gray-600 active:scale-90 transition-all">
+                        <button onClick={onClose} className="w-9 h-9 flex items-center justify-center rounded-xl bg-gray-100 text-gray-400 shrink-0">
                             <span className="material-icons-round text-xl">close</span>
                         </button>
                     </div>
                 </header>
 
-                {/* Vote Options */}
-                <div className="px-5 py-4 space-y-3 max-h-[50vh] overflow-y-auto no-scrollbar">
-                    {!showResults ? (
-                        <>
-                            {options.map((opt) => {
+                {/* Vote Options / Results */}
+                <div className="flex-1 overflow-y-auto px-5 py-4 space-y-2">
+                    {showResults ? (
+                        /* 결과 보기 */
+                        <div className="space-y-3">
+                            {winner && winner.count > 0 && (
+                                <div className="text-center py-3 bg-gradient-to-r from-[#F7FBF8] to-[#FFF8B5] rounded-2xl mb-3">
+                                    <p className="text-[10px] text-[#03C75A] font-bold mb-1">최다 득표</p>
+                                    <p className="text-base font-black text-gray-900">{winner.label}</p>
+                                    <p className="text-xs text-gray-500 mt-1">{winner.count}표 ({winner.percentage}%)</p>
+                                </div>
+                            )}
+                            {results.map((r, idx) => (
+                                <div key={r.optionId} className="relative">
+                                    <div className="flex justify-between items-center mb-1">
+                                        <span className={`text-sm font-bold ${idx === 0 && r.count > 0 ? 'text-[#03C75A]' : 'text-gray-700'}`}>
+                                            {idx === 0 && r.count > 0 ? '🏆 ' : ''}{r.label}
+                                        </span>
+                                        <span className="text-xs text-gray-500 font-bold">{r.count}표 ({r.percentage}%)</span>
+                                    </div>
+                                    <div className="w-full h-3 bg-gray-100 rounded-full overflow-hidden">
+                                        <div className={`h-full rounded-full transition-all duration-700 ${idx === 0 ? 'bg-gradient-to-r from-[#03C75A] to-[#00B050]' : 'bg-gray-300'}`}
+                                            style={{ width: `${r.percentage}%` }} />
+                                    </div>
+                                    {!anonymous && r.voters.length > 0 && (
+                                        <p className="text-[10px] text-gray-400 mt-1 truncate">
+                                            {r.voters.join(', ')}
+                                        </p>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    ) : (
+                        /* 투표 선택 */
+                        <div className="space-y-2">
+                            {options.map(opt => {
                                 const isSelected = selectedOptionIds.includes(opt.id);
-                                const percentage = hasVoted && results.find(r => r.optionId === opt.id)?.percentage || 0;
-
+                                const voterCount = opt.voters.length;
                                 return (
-                                    <button
-                                        key={opt.id}
-                                        onClick={() => !hasVoted && handleToggleSelect(opt.id)}
-                                        disabled={hasVoted}
-                                        className={`w-full text-left p-4 rounded-2xl border-2 transition-all relative overflow-hidden ${hasVoted
-                                            ? 'cursor-default'
-                                            : 'cursor-pointer active:scale-[0.98]'
-                                            } ${isSelected
-                                                ? 'border-purple-500 bg-purple-50'
-                                                : hasVoted
-                                                    ? 'border-gray-100 bg-gray-50'
-                                                    : 'border-gray-100 bg-white hover:border-purple-200 hover:bg-purple-50/30'
-                                            }`}
+                                    <button key={opt.id}
+                                        onClick={() => handleToggleSelect(opt.id)}
+                                        disabled={hasVoted || !active}
+                                        className={`w-full text-left px-4 py-3 rounded-2xl border-2 transition-all duration-200 ${
+                                            isSelected
+                                                ? 'border-purple-500 bg-purple-50 shadow-md'
+                                                : hasVoted && opt.voters.includes(loginName)
+                                                    ? 'border-purple-300 bg-purple-50/50'
+                                                    : 'border-gray-100 bg-white hover:border-gray-200'
+                                        } ${(hasVoted || !active) ? 'opacity-70 cursor-default' : 'cursor-pointer active:scale-[0.98]'}`}
                                     >
-                                        {/* Progress Bar */}
-                                        {hasVoted && (
-                                            <div
-                                                className={`absolute left-0 top-0 bottom-0 transition-all duration-500 ${isSelected ? 'bg-purple-200/50' : 'bg-gray-200/50'}`}
-                                                style={{ width: `${percentage}%` }}
-                                            />
-                                        )}
-
-                                        <div className="relative z-10 flex justify-between items-center">
-                                            <div className="flex items-center gap-3">
-                                                <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${isSelected
-                                                    ? 'border-purple-500 bg-purple-500'
-                                                    : 'border-gray-300 bg-white'
-                                                    }`}>
-                                                    {isSelected && (
-                                                        <span className="material-icons-round text-white text-[14px]">check</span>
-                                                    )}
-                                                </div>
-                                                <span className={`font-bold ${isSelected ? 'text-purple-700' : 'text-gray-700'}`}>
-                                                    {opt.label}
-                                                </span>
-                                            </div>
-
-                                            {hasVoted && (
-                                                <div className="text-right">
-                                                    <span className="text-xs font-black text-gray-600">{opt.voters.length}명</span>
-                                                    <span className="text-[10px] text-gray-400 ml-1">({percentage}%)</span>
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        {/* Voter Avatars */}
-                                        {hasVoted && opt.voters.length > 0 && (
-                                            <div className="mt-3 flex items-center gap-1 relative z-10">
-                                                <div className="flex -space-x-2">
-                                                    {opt.voters.slice(0, 6).map((name, i) => (
-                                                        <div
-                                                            key={i}
-                                                            className="w-6 h-6 rounded-full bg-gradient-to-br from-purple-400 to-pink-400 flex items-center justify-center text-[10px] font-bold text-white border-2 border-white shadow-sm"
-                                                            title={name}
-                                                        >
-                                                            {name[0]}
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                                {opt.voters.length > 6 && (
-                                                    <span className="text-[10px] text-gray-400 font-medium">
-                                                        +{opt.voters.length - 6}
-                                                    </span>
+                                        <div className="flex justify-between items-center">
+                                            <span className={`text-sm font-bold ${isSelected ? 'text-[#03C75A]' : 'text-gray-700'}`}>{opt.label}</span>
+                                            <div className="flex items-center gap-2">
+                                                {voterCount > 0 && (
+                                                    <span className="text-[10px] text-gray-400 font-bold">{voterCount}명</span>
+                                                )}
+                                                {isSelected && (
+                                                    <span className="material-icons-round text-[#03C75A] text-lg">check_circle</span>
                                                 )}
                                             </div>
-                                        )}
+                                        </div>
                                     </button>
                                 );
                             })}
-                        </>
-                    ) : (
-                        /* Results View */
-                        <div className="space-y-4">
-                            <div className="bg-gradient-to-r from-purple-500 to-pink-500 rounded-2xl p-4 text-white">
-                                <p className="text-xs font-bold opacity-80 mb-1">최다 득표 🏆</p>
-                                <p className="text-lg font-black">{winner?.label}</p>
-                                <p className="text-sm opacity-90">{winner?.count}표 ({winner?.percentage}%)</p>
-                            </div>
+                        </div>
+                    )}
 
-                            <div className="space-y-2">
-                                {results.slice(1).map((r, i) => (
-                                    <div key={r.optionId} className="flex justify-between items-center p-3 bg-gray-50 rounded-xl">
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-xs font-bold text-gray-400">{i + 2}위</span>
-                                            <span className="text-sm font-bold text-gray-700">{r.label}</span>
+                    {/* 댓글 섹션 */}
+                    <div className="mt-4 pt-4 border-t border-gray-100">
+                        <p className="text-xs font-bold text-gray-500 mb-2 flex items-center gap-1">
+                            <span className="material-icons-round text-sm">chat_bubble_outline</span>
+                            댓글 {comments.length > 0 && `(${comments.length})`}
+                        </p>
+                        {comments.length > 0 ? (
+                            <div className="space-y-2 max-h-40 overflow-y-auto">
+                                {comments.map(c => (
+                                    <div key={c.id} className="flex gap-2 items-start">
+                                        <div className="w-6 h-6 rounded-full bg-gradient-to-br from-purple-400 to-pink-400 flex items-center justify-center shrink-0">
+                                            <span className="text-[10px] text-white font-bold">{c.user[0]}</span>
                                         </div>
-                                        <span className="text-xs text-gray-500">{r.count}표</span>
+                                        <div className="flex-1 min-w-0">
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-xs font-bold text-gray-700">{c.user}</span>
+                                                <span className="text-[10px] text-gray-300">{new Date(c.createdAt).toLocaleDateString('ko-KR')}</span>
+                                            </div>
+                                            <p className="text-xs text-gray-600 break-words">{c.content}</p>
+                                        </div>
                                     </div>
                                 ))}
                             </div>
-
-                            <div className="bg-gray-100 rounded-xl p-3">
-                                <p className="text-xs font-bold text-gray-500 mb-2">투표 참여자</p>
-                                <div className="flex flex-wrap gap-1">
-                                    {Array.from(new Set(options.flatMap(o => o.voters))).map((name, i) => (
-                                        <span key={i} className="text-[10px] bg-white px-2 py-1 rounded-full font-medium text-gray-600">
-                                            {name}
-                                        </span>
-                                    ))}
-                                </div>
-                            </div>
+                        ) : (
+                            <p className="text-xs text-gray-300 text-center py-2">아직 댓글이 없습니다</p>
+                        )}
+                        <div className="flex gap-2 mt-3">
+                            <input
+                                type="text"
+                                value={newComment}
+                                onChange={e => setNewComment(e.target.value)}
+                                onKeyDown={e => e.key === 'Enter' && handleAddComment()}
+                                placeholder="댓글을 입력하세요"
+                                className="flex-1 text-xs px-3 py-2 rounded-xl border border-gray-200 focus:border-purple-400 focus:ring-1 focus:ring-purple-200 outline-none"
+                            />
+                            <button onClick={handleAddComment}
+                                className="px-3 py-2 bg-[#03C75A] text-white text-xs font-bold rounded-xl hover:bg-purple-600 transition-colors shrink-0">
+                                등록
+                            </button>
                         </div>
-                    )}
+                    </div>
                 </div>
 
                 {/* Footer */}
-                <div className="p-4 bg-gray-50 border-t border-gray-100 space-y-2">
-                    {hasVoted && !showResults && (
-                        <div className="flex gap-2">
-                            <button
-                                onClick={handleCancelVote}
-                                className="flex-1 py-3 bg-gray-200 text-gray-700 font-bold rounded-xl active:scale-95 transition-all text-sm"
-                            >
+                <footer className="px-5 py-4 border-t border-gray-100 space-y-2 shrink-0">
+                    <div className="flex gap-2">
+                        {active && !hasVoted && (
+                            <button onClick={handleVoteSubmit} disabled={selectedOptionIds.length === 0}
+                                className={`flex-1 py-3 rounded-2xl text-sm font-black transition-all ${
+                                    selectedOptionIds.length > 0
+                                        ? 'bg-gradient-to-r from-[#03C75A] to-[#00B050] text-white shadow-lg shadow-purple-200 active:scale-[0.98]'
+                                        : 'bg-gray-100 text-gray-300 cursor-not-allowed'
+                                }`}>
+                                투표하기
+                            </button>
+                        )}
+                        {active && hasVoted && (
+                            <button onClick={handleCancelVote}
+                                className="flex-1 py-3 rounded-2xl text-sm font-bold bg-gray-100 text-gray-500 hover:bg-gray-200 transition-colors">
                                 투표 취소
                             </button>
-                            <button
-                                onClick={() => setShowResults(true)}
-                                className="flex-1 py-3 bg-purple-600 text-white font-bold rounded-xl active:scale-95 transition-all text-sm"
-                            >
-                                결과 보기
-                            </button>
-                        </div>
-                    )}
-
-                    {showResults && (
-                        <button
-                            onClick={() => setShowResults(false)}
-                            className="w-full py-3 bg-gray-200 text-gray-700 font-bold rounded-xl active:scale-95 transition-all text-sm"
-                        >
-                            돌아가기
+                        )}
+                        <button onClick={() => setShowResults(!showResults)}
+                            className="flex-1 py-3 rounded-2xl text-sm font-bold bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors">
+                            {showResults ? '옵션 보기' : '결과 보기'}
+                        </button>
+                    </div>
+                    {isAdmin && active && (
+                        <button onClick={handleAdminClose}
+                            className="w-full py-2.5 rounded-2xl text-xs font-bold bg-red-50 text-red-500 hover:bg-red-100 transition-colors">
+                            관리자: 투표 종료
                         </button>
                     )}
-
-                    {!hasVoted && (
-                        <div className="space-y-2">
-                            <button
-                                onClick={handleVoteSubmit}
-                                disabled={selectedOptionIds.length === 0}
-                                className={`w-full py-4 font-black rounded-xl shadow-lg transition-all active:scale-95 ${selectedOptionIds.length > 0
-                                    ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white'
-                                    : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
-                            >
-                                {selectedOptionIds.length > 0 ? `${selectedOptionIds.length}개 날짜 선택 완료` : '날짜를 선택해 주세요'}
-                            </button>
-                            <p className="text-center text-[10px] text-gray-400 font-medium">
-                                가능한 날짜를 모두 선택해 주세요 (중복 가능)
-                            </p>
-                        </div>
+                    {isAdmin && (
+                        <button onClick={handleDeleteVote}
+                            className="w-full py-2 rounded-2xl text-[10px] font-bold text-gray-300 hover:text-red-400 transition-colors">
+                            투표 삭제
+                        </button>
                     )}
-
-                    {/* 관리자용: 투표 종료 버튼 */}
-                    {hasVoted && isMeetingVote && (createdBy === loginName || loginName === '김봉정') && (
-                        <>
-                            <button
-                                onClick={handleFinalizeVote}
-                                className="w-full py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white font-bold rounded-xl active:scale-95 transition-all text-sm shadow-lg"
-                            >
-                                투표 종료 & 모임 등록
-                            </button>
-                            <button
-                                onClick={handleDeleteVote}
-                                className="w-full py-3 bg-red-500 text-white font-bold rounded-xl active:scale-95 transition-all text-sm shadow-lg"
-                            >
-                                투표 삭제
-                            </button>
-                        </>
-                    )}
-                </div>
-
-                <p className="text-center text-[10px] text-gray-300 pb-4">
-                    {createdBy}님이 생성
-                </p>
+                </footer>
             </div>
         </div>
     );

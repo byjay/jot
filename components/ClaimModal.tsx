@@ -304,7 +304,7 @@ export default function ClaimModal({
                 onChange={(event) => setAmount(event.target.value)}
                 placeholder="지출 금액을 입력하세요"
                 disabled={!isAdmin}
-                className="h-12 w-full rounded-xl border border-gray-100 bg-gray-50 px-4 text-sm font-bold text-blue-600 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-gray-100"
+                className="h-12 w-full rounded-xl border border-gray-100 bg-gray-50 px-4 text-sm font-bold text-[#03C75A] outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-gray-100"
               />
             </div>
 
@@ -353,12 +353,12 @@ export default function ClaimModal({
             )}
 
             {isAdmin && editingClaimId === null && (
-              <label className="flex items-center gap-3 rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-700">
+              <label className="flex items-center gap-3 rounded-2xl border border-[#03C75A]/20 bg-[#F7FBF8] px-4 py-3 text-sm font-medium text-blue-700">
                 <input
                   type="checkbox"
                   checked={syncToLedger}
                   onChange={(event) => setSyncToLedger(event.target.checked)}
-                  className="h-4 w-4 rounded border-blue-300 text-blue-600 focus:ring-blue-500"
+                  className="h-4 w-4 rounded border-blue-300 text-[#03C75A] focus:ring-blue-500"
                 />
                 청구 등록과 함께 장부 지출에도 반영
               </label>
@@ -374,7 +374,7 @@ export default function ClaimModal({
             <button
               onClick={handleSubmit}
               disabled={loading || !isAdmin}
-              className="h-14 w-full rounded-2xl bg-blue-600 text-lg font-bold text-white shadow-lg shadow-blue-200 transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-14 w-full rounded-2xl bg-[#03C75A] text-lg font-bold text-white shadow-lg shadow-blue-200 transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? '저장 중...' : editingClaimId !== null ? '수정 저장' : '청구 등록'}
             </button>
@@ -406,7 +406,7 @@ export default function ClaimModal({
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <p className="text-base font-black text-blue-600">{formatMoney(claim.amount)}</p>
+                      <p className="text-base font-black text-[#03C75A]">{formatMoney(claim.amount)}</p>
                       <div className="flex flex-wrap items-center gap-2">
                         {claim.receipt_url && (
                           <button
@@ -420,7 +420,7 @@ export default function ClaimModal({
                           <button
                             type="button"
                             onClick={() => handleEditClaim(claim)}
-                            className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] font-bold text-blue-700"
+                            className="rounded-xl border border-blue-200 bg-[#F7FBF8] px-3 py-2 text-[11px] font-bold text-blue-700"
                           >
                             수정
                           </button>

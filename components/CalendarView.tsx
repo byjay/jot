@@ -149,28 +149,28 @@ export default function CalendarView({
     };
 
     return (
-        <div className="absolute inset-0 z-[80] bg-white flex flex-col animate-fade-in-up">
+        <div className="jot-page absolute inset-0 z-[80] flex flex-col animate-fade-in-up">
             {/* Header */}
-            <header className="h-14 bg-gradient-to-r from-indigo-600 to-purple-600 flex items-center justify-between px-4 shrink-0 text-white shadow-md">
+            <header className="h-14 bg-slate-950 flex items-center justify-between px-4 shrink-0 text-[#FEE500] shadow-md">
                 <div className="flex items-center gap-2">
                     <span className="material-icons-round text-xl">calendar_month</span>
                     <span className="text-sm font-bold">활동 달력</span>
                 </div>
-                <button onClick={onClose} className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 transition-all">
+                <button onClick={onClose} className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20 transition-all">
                     <span className="material-icons-round text-2xl">close</span>
                 </button>
             </header>
 
-            <div className="flex-1 overflow-y-auto p-4 pb-10 space-y-6 bg-gray-50 no-scrollbar">
+            <div className="flex-1 overflow-y-auto p-4 pb-10 space-y-6 no-scrollbar">
                 {/* Calendar Card */}
-                <div className="bg-white rounded-3xl p-5 shadow-sm border border-gray-100">
+                <div className="jot-panel p-5">
                     <div className="flex items-center justify-between mb-6">
                         <h2 className="text-lg font-extrabold text-gray-800">{year}년 {month + 1}월</h2>
                         <div className="flex gap-2">
-                            <button onClick={prevMonth} className="w-9 h-9 rounded-xl bg-gray-50 flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors">
+                            <button onClick={prevMonth} className="w-9 h-9 rounded-xl bg-[#FFF8B5] border border-[#FEE500] flex items-center justify-center text-slate-950 hover:bg-[#FEE500] transition-colors">
                                 <span className="material-icons-round">chevron_left</span>
                             </button>
-                            <button onClick={nextMonth} className="w-9 h-9 rounded-xl bg-gray-50 flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors">
+                            <button onClick={nextMonth} className="w-9 h-9 rounded-xl bg-[#FFF8B5] border border-[#FEE500] flex items-center justify-center text-slate-950 hover:bg-[#FEE500] transition-colors">
                                 <span className="material-icons-round">chevron_right</span>
                             </button>
                         </div>
