@@ -5,6 +5,7 @@ import { BattingPanel } from './BattingPanel';
 interface BattingModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onExpand?: () => void;  // 팝업을 클릭하면 풀스크린으로 확대
   currentUser?: string;
   matches: BattingMatch[];
   onPlaceBet?: (matchId: number, team: string) => void;
@@ -13,6 +14,7 @@ interface BattingModalProps {
 export default function BattingModal({
   isOpen,
   onClose,
+  onExpand,
   currentUser,
   matches,
   onPlaceBet,
@@ -21,8 +23,11 @@ export default function BattingModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm animate-fade-in">
-      {/* 모달 카드 */}
-      <div className="w-full max-w-2xl max-h-[90vh] sm:rounded-3xl rounded-t-3xl bg-white shadow-2xl overflow-hidden flex flex-col animate-slide-up sm:animate-scale-in">
+      {/* 모달 카드 - 클릭하면 풀스크린으로 확대 */}
+      <div
+        onClick={onExpand}
+        className="w-full max-w-2xl max-h-[90vh] sm:rounded-3xl rounded-t-3xl bg-white shadow-2xl overflow-hidden flex flex-col animate-slide-up sm:animate-scale-in cursor-pointer hover:shadow-3xl transition-all duration-300"
+      >
         {/* 헤더 - 닫기 버튼 */}
         <div className="sticky top-0 z-10 flex items-center justify-between bg-gradient-to-r from-amber-50 to-yellow-50 px-6 py-4 border-b border-amber-200">
           <h2 className="text-lg font-black text-amber-900">🌍 월드컵 베팅</h2>

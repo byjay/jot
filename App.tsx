@@ -309,6 +309,7 @@ export default function App() {
 
   // Betting Modal State
   const [showBattingModal, setShowBattingModal] = useState(false);
+  const [showBattingFullscreen, setShowBattingFullscreen] = useState(false);
 
   // Notification Modal State
   const [showNotification, setShowNotification] = useState(false);
@@ -2678,18 +2679,16 @@ export default function App() {
             <span className="material-icons-round text-[18px] text-emerald-700">
               {activeTab === 'home' ? 'home' :
                 activeTab === 'ledger' ? 'account_balance_wallet' :
-                  activeTab === 'batting' ? 'sports_soccer' :
-                    activeTab === 'stats' ? 'pie_chart' :
-                      activeTab === 'community' ? 'forum' :
-                        activeTab === 'admin' ? 'settings' : 'apps'}
+                  activeTab === 'stats' ? 'pie_chart' :
+                    activeTab === 'community' ? 'forum' :
+                      activeTab === 'admin' ? 'settings' : 'apps'}
             </span>
             <h1 className="text-[13px] font-black tracking-tight text-slate-950">
               {activeTab === 'home' ? '사이좋계' :
                 activeTab === 'ledger' ? '장부내역' :
-                  activeTab === 'batting' ? '경기배팅' :
-                    activeTab === 'stats' ? '자산분석' :
-                      activeTab === 'community' ? '공지/영수증' :
-                        activeTab === 'admin' ? '관리자' : '전체메뉴'}
+                  activeTab === 'stats' ? '자산분석' :
+                    activeTab === 'community' ? '공지/영수증' :
+                      activeTab === 'admin' ? '관리자' : '전체메뉴'}
             </h1>
           </div>
 
@@ -2832,7 +2831,29 @@ export default function App() {
 
         {/* Main Content - Active Tab Based Rendering */}
         <div className="flex-1 overflow-y-auto bg-app-surface no-scrollbar">
-          {activeTab === 'home' && (
+          {/* Fullscreen Betting View */}
+          {showBattingFullscreen && (
+            <div className="h-full flex flex-col">
+              <div className="flex items-center justify-between bg-gradient-to-r from-amber-50 to-yellow-50 px-4 py-3 border-b-2 border-amber-300 sticky top-0 z-10">
+                <h2 className="text-lg font-black text-amber-900">🌍 월드컵 베팅</h2>
+                <button
+                  onClick={() => setShowBattingFullscreen(false)}
+                  className="p-2 hover:bg-white/50 rounded-full active:scale-95 transition"
+                >
+                  <span className="material-icons-round text-2xl text-slate-600">close</span>
+                </button>
+              </div>
+              <div className="flex-1">
+                <BattingPanel
+                  currentUser={loginName}
+                  matches={BATTING_MATCHES}
+                  onPlaceBet={(matchId, team) => console.log(`Bet: ${matchId} ${team}`)}
+                />
+              </div>
+            </div>
+          )}
+
+          {!showBattingFullscreen && activeTab === 'home' && (
             <HomeGrid
               onNavigate={(tab) => {
                 if (tab === 'admin') {
@@ -2860,7 +2881,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'ledger' && (
+          {!showBattingFullscreen && activeTab === 'ledger' && (
             <Dashboard
               transactions={transactions}
               totalBalance={totalBalance}
@@ -2878,19 +2899,11 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'stats' && (
+          {!showBattingFullscreen && activeTab === 'stats' && (
             <Statistics transactions={transactions} />
           )}
 
-          {activeTab === 'batting' && (
-            <BattingPanel
-              currentUser={loginName}
-              matches={BATTING_MATCHES}
-              onPlaceBet={() => {}}
-            />
-          )}
-
-          {activeTab === 'community' && (
+          {!showBattingFullscreen && activeTab === 'community' && (
             <Community
               notices={notices}
               currentUser={loginName}
@@ -2902,7 +2915,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'admin' && isAdmin && (
+          {!showBattingFullscreen && activeTab === 'admin' && isAdmin && (
             <AdminPanel
               onUpdateData={handleUpdateData}
               onShowChatLogs={openAdminLogs}
@@ -2910,7 +2923,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'all' && (
+          {!showBattingFullscreen && activeTab === 'all' && (
             <div className="space-y-3 px-4 py-4 animate-fade-in">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-700/60">ALL MENU</p>
@@ -3706,6 +3719,10 @@ export default function App() {
         <BattingModal
           isOpen={showBattingModal}
           onClose={() => setShowBattingModal(false)}
+          onExpand={() => {
+            setShowBattingModal(false);
+            setShowBattingFullscreen(true);
+          }}
           currentUser={loginName}
           matches={BATTING_MATCHES}
           onPlaceBet={(matchId, team) => {
