@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { INITIAL_DATA, BATTING_MATCHES, CONTENT_NORMALIZE_MAP } from './constants';
 import { BattingPanel } from './components/BattingPanel';
+import BattingModal from './components/BattingModal';
 import type { Transaction, Notice, Receipt, ChatAttachment, ChatMessage, Event, ReceiptAnalysis, ReceiptMemory, ClaimDraft } from './types';
 import { processExcelData, mapContent, getTransactionMergeKey } from './services/dataService';
 import { detectLedgerTransactionsFromChat, extractTransactionsFromAiPayload, isFutureLedgerDate, mergeTransactionsWithoutDuplicates, normalizeLedgerDate } from './services/aiLedgerImport';
@@ -259,7 +260,7 @@ export default function App() {
   }, []);
 
   // Navigation State
-  const [activeTab, setActiveTab] = useState<'home' | 'ledger' | 'stats' | 'community' | 'admin' | 'batting' | 'all'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'ledger' | 'stats' | 'community' | 'admin' | 'all'>('home');
 
   // Data State
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -305,6 +306,9 @@ export default function App() {
   const [loginName, setLoginName] = useState('');
   const [loginError, setLoginError] = useState('');
   const [memberOptions, setMemberOptions] = useState<string[]>([...LOGIN_MEMBER_NAMES]);
+
+  // Betting Modal State
+  const [showBattingModal, setShowBattingModal] = useState(false);
 
   // Notification Modal State
   const [showNotification, setShowNotification] = useState(false);
@@ -2838,6 +2842,7 @@ export default function App() {
               onShowAdminArchitecture={() => openAdminPanel('architecture')}
               onShowClaims={() => openClaimModalWithDraft(null)}
               onShowInstall={() => setShowAppInstallGuide(true)}
+              onShowBetting={() => setShowBattingModal(true)}
               isAdmin={isAdmin}
               transactions={transactions}
               loginName={loginName}
@@ -3694,6 +3699,17 @@ export default function App() {
             </div>
           )
         }
+
+        {/* Betting Modal */}
+        <BattingModal
+          isOpen={showBattingModal}
+          onClose={() => setShowBattingModal(false)}
+          currentUser={loginName}
+          matches={BATTING_MATCHES}
+          onPlaceBet={(matchId, team) => {
+            console.log(`Bet placed: Match ${matchId}, Team ${team}`);
+          }}
+        />
 
         {/* App Install Guide Modal */}
         {
