@@ -160,6 +160,8 @@ export interface BattingMatch {
   team1Flag?: string;
   team2Flag?: string;
   startTime: string;
+  location?: string;
+  description?: string;
   status: 'upcoming' | 'ongoing' | 'closed' | 'finished';
   image?: string;
 }

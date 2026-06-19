@@ -225,13 +225,23 @@ export function BattingPanel({ currentUser, matches = [], onPlaceBet }: BattingP
 
             {/* 매치 제목 - 월드컵 스타일 */}
             <div className="mb-4 text-center relative z-10">
-              <h3 className="text-[13px] font-black uppercase text-amber-700 tracking-widest">⚽ 월드컵 경기 베팅 ⚽</h3>
+              <h3 className="text-[13px] font-black uppercase text-amber-700 tracking-widest">{match.title}</h3>
               <p className="mt-3 text-3xl font-black text-slate-950 animate-pulse-glow">
                 {korea} <span className="text-amber-500 mx-2 text-2xl">VS</span> {southAfrica}
               </p>
-              <p className="mt-3 text-[10px] font-bold text-amber-700 bg-amber-100 rounded-full px-3 py-1 inline-block">
-                ⏰ {match.startTime}
-              </p>
+              <div className="mt-3 space-y-1">
+                <p className="text-[10px] font-bold text-amber-700 bg-amber-100 rounded-full px-3 py-1 inline-block">
+                  ⏰ 2026-06-25 10:00 KST
+                </p>
+                {match.location && (
+                  <p className="text-[9px] font-bold text-amber-600">📍 {match.location}</p>
+                )}
+              </div>
+              {match.description && (
+                <p className="mt-2 text-[9px] text-amber-700 bg-amber-50 rounded px-2 py-1 inline-block">
+                  {match.description}
+                </p>
+              )}
             </div>
 
             {/* 베팅 버튼 */}

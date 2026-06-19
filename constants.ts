@@ -17,10 +17,12 @@ export const CONTENT_NORMALIZE_MAP: Record<string, string> = {
 export const BATTING_MATCHES = [
   {
     id: 1,
-    title: '한국 vs 남아공',
+    title: '⚽ 2026 FIFA 월드컵 | 조별리그 최종전',
     team1: '🇰🇷 대한민국',
     team2: '🇿🇦 남아공',
-    startTime: '2026-06-15 20:00',
+    startTime: '2026-06-25 10:00',
+    location: '몬테레이 스타디움, 멕시코',
+    description: 'A조 조별리그 최종전 - 조 1·2위 경쟁을 결정하는 경기',
     status: 'upcoming' as const
   }
 ];

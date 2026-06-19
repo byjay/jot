@@ -28,7 +28,8 @@
       "Bash(npx:*)",
       "Bash(npm run build:*)",
       "Bash(taskkill:*)",
-      "Bash(npm run *)"
+      "Bash(npm run *)",
+      "WebSearch"
     ]
   }
 }
