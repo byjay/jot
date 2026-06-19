@@ -1752,6 +1752,7 @@ export default function App() {
         setIsLoggedIn(true);
         setLoginName(savedUser);
         setIsAdmin(isAdminMemberName(savedUser));
+        setShowBattingModal(true); // ⚽ 로그인 시 자동 팝업
 
         // 2. Load User's Chat History
         const userChatHistory = await loadChatHistory(savedUser);
@@ -1932,6 +1933,7 @@ export default function App() {
     clearChatAttachment();
     sessionStorage.setItem('memberName', memberName);
     loginNotificationCheckedRef.current = false;
+    setShowBattingModal(true); // ⚽ 로그인 시 자동 팝업
     setFilterContent(memberName);
     await logActivity('LOGIN', { member: memberName }, memberName);
   };

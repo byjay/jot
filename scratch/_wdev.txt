@@ -47,3 +47,26 @@ _headers modified. Re-evaluating...
 ⎔ Local server updated and ready
 ⎔ Reloading local server...
 ⎔ Local server updated and ready
+✨ Compiled Worker successfully
+✨ Compiled Worker successfully
+⎔ Reloading local server...
+⎔ Local server updated and ready
+⎔ Reloading local server...
+⎔ Local server updated and ready
+Using secrets defined in .dev.vars
+Your Worker has access to the following bindings:
+Binding                                                                   Resource                  Mode
+env.BAT_KV (2142bf01827b40db81dd7f3ceca7342a)                             KV Namespace              local
+env.DB (jot-db)                                                           D1 Database               local
+env.CF_PAGES ("1")                                                        Environment Variable      local
+env.CF_PAGES_BRANCH ("main")                                              Environment Variable      local
+env.CF_PAGES_COMMIT_SHA ("a64f8dd065be1ab9ea5337ee06912c266f771...")      Environment Variable      local
+env.CF_PAGES_URL ("https://a64f8dd.jot.pages.dev")                        Environment Variable      local
+env.VITE_GROQ_ENDPOINT ("https://api.groq.com/openai/v1/chat/c...")       Environment Variable      local
+env.VITE_GROQ_MODEL ("openai/gpt-oss-120b")                               Environment Variable      local
+env.ADMIN_PASSWORD ("(hidden)")                                           Environment Variable      local
+env.VITE_GROQ_API_KEY ("(hidden)")                                        Environment Variable      local
+env.GROQ_API_KEY ("(hidden)")                                             Environment Variable      local
+
+⎔ Reloading local server...
+⎔ Local server updated and ready
