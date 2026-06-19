@@ -3,6 +3,16 @@ import { Transaction } from './types';
 export const BUILD_TIME = '2026-06-08 00:23';
 export const DATA_SYNC_DATE = '2026-06-07 10:11';
 
+// 거래내역 content 정규화 (rawContent → content)
+export const CONTENT_NORMALIZE_MAP: Record<string, string> = {
+  '김봉정계비': '김봉정',
+  '이금자': '배정길',
+  '김봉철(성찬)': '김봉철',
+  '3대서가밀면': '3대서가밀면',
+  '@이자': '@이자',
+  '!정규모임': '!정규모임',
+};
+
 // 배팅 경기 및 경품 정의
 export const BATTING_MATCHES = [
   {

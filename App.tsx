@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { INITIAL_DATA, BATTING_MATCHES } from './constants';
+import { INITIAL_DATA, BATTING_MATCHES, CONTENT_NORMALIZE_MAP } from './constants';
 import { BattingPanel } from './components/BattingPanel';
 import type { Transaction, Notice, Receipt, ChatAttachment, ChatMessage, Event, ReceiptAnalysis, ReceiptMemory, ClaimDraft } from './types';
 import { processExcelData, mapContent, getTransactionMergeKey } from './services/dataService';
@@ -1967,6 +1967,12 @@ export default function App() {
         return;
       }
 
+      // Normalize content (김봉정계비 → 김봉정, 이금자 → 배정길, 등)
+      newTransactions = newTransactions.map(tx => ({
+        ...tx,
+        content: CONTENT_NORMALIZE_MAP[tx.content] || tx.content
+      }));
+
       const mergedByKey = new Map<string, Transaction>();
 
       for (const transaction of transactions) {
@@ -1981,7 +1987,7 @@ export default function App() {
 
     const verifiedPassword = await getVerifiedAdminPassword({
       forcePrompt: true,
-      promptMessage: 'AI 투표를 생성하려면 관리자 비밀번호를 입력해주세요.'
+      promptMessage: '거래내역 장부를 저장하려면 관리자 비밀번호를 입력해주세요.'
     });
       if (!verifiedPassword) {
         return;
@@ -2014,6 +2020,33 @@ export default function App() {
 
     setTransactions(updatedList);
     await saveLedger(updatedList, false, verifiedPassword);
+  };
+
+  const handleUpdateTransactions = async (updatedList: Transaction[]): Promise<boolean> => {
+    try {
+      // Normalize content before saving
+      const normalized = updatedList.map(tx => ({
+        ...tx,
+        content: CONTENT_NORMALIZE_MAP[tx.content] || tx.content
+      }));
+
+      const verifiedPassword = await getVerifiedAdminPassword({
+        forcePrompt: true,
+        promptMessage: '거래내역을 저장하려면 관리자 비밀번호를 입력해주세요.'
+      });
+      if (!verifiedPassword) {
+        return false;
+      }
+
+      const balanced = calculateBalances(normalized);
+      setTransactions(balanced);
+      await saveLedger(balanced, false, verifiedPassword);
+      return true;
+    } catch (error) {
+      console.error('Failed to update transactions:', error);
+      alert('거래내역 저장에 실패했습니다.');
+      return false;
+    }
   };
 
   // Login Overlay (SOL Style)
@@ -2815,6 +2848,7 @@ export default function App() {
               transactions={transactions}
               totalBalance={totalBalance}
               onEditTransaction={handleEditTransaction}
+              onUpdateTransactions={handleUpdateTransactions}
               filterYear={filterYear}
               filterMonth={filterMonth}
               filterContent={filterContent}
