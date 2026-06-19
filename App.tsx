@@ -346,6 +346,16 @@ export default function App() {
     }
   }, [showChat]);
 
+  // URL-based routing (e.g., /bat for betting)
+  useEffect(() => {
+    const path = window.location.pathname;
+    if (path === '/bat' || path.endsWith('/bat')) {
+      if (isLoggedIn) {
+        setActiveTab('batting');
+      }
+    }
+  }, [isLoggedIn]);
+
   // Presence Tracking (Heartbeat)
   const [activeUsers, setActiveUsers] = useState<string[]>([]);
 
