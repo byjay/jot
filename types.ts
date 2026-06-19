@@ -163,6 +163,8 @@ export interface BattingMatch {
   location?: string;
   description?: string;
   status: 'upcoming' | 'ongoing' | 'closed' | 'finished';
+  score?: { team1: number; team2: number };
+  resultNotes?: string;
   image?: string;
 }
 

@@ -244,8 +244,30 @@ export function BattingPanel({ currentUser, matches = [], onPlaceBet }: BattingP
               )}
             </div>
 
+            {/* 경기 결과 표시 (경기 종료시) */}
+            {match.status === 'finished' && match.score && (
+              <div className="mt-4 rounded-2xl bg-gradient-to-b from-blue-50 to-blue-100 border-2 border-blue-300 p-4 text-center">
+                <p className="text-[10px] font-bold uppercase text-blue-700 mb-3">⏱️ 경기 종료</p>
+                <div className="flex items-center justify-center gap-4">
+                  <div className="text-center">
+                    <p className="text-3xl font-black text-blue-900">{match.score.team1}</p>
+                    <p className="mt-1 text-[9px] font-bold text-blue-700">{korea}</p>
+                  </div>
+                  <p className="text-2xl font-black text-blue-500">:</p>
+                  <div className="text-center">
+                    <p className="text-3xl font-black text-red-900">{match.score.team2}</p>
+                    <p className="mt-1 text-[9px] font-bold text-red-700">{southAfrica}</p>
+                  </div>
+                </div>
+                {match.resultNotes && (
+                  <p className="mt-3 text-[9px] text-blue-600 bg-white rounded px-2 py-1">{match.resultNotes}</p>
+                )}
+              </div>
+            )}
+
             {/* 베팅 버튼 */}
-            <div className="grid grid-cols-2 gap-2">
+            {match.status === 'upcoming' && (
+            <div className="grid grid-cols-2 gap-2 mt-4">
               {/* 대한민국 */}
               <button
                 onClick={() => handlePlaceBet(match.id, korea)}
@@ -278,6 +300,7 @@ export function BattingPanel({ currentUser, matches = [], onPlaceBet }: BattingP
                 <p className="mt-1 text-[10px]">{getTeamBets(match.id, southAfrica).length}명</p>
               </button>
             </div>
+            )}
 
             {/* 베팅 현황 */}
             {(getTeamBets(match.id, korea).length > 0 || getTeamBets(match.id, southAfrica).length > 0) && (
