@@ -106,19 +106,52 @@ export function BattingPanel({ currentUser, matches = [], onPlaceBet }: BattingP
   const southAfrica = match?.team2 || '🇿🇦 남아공';
 
   return (
-    <div className="flex h-full w-full flex-col overflow-y-auto pb-20">
-      {/* 경품 정보 */}
-      <div className="sticky top-0 z-20 space-y-3 border-b border-slate-200 bg-gradient-to-b from-yellow-50 to-white/80 px-4 py-4 backdrop-blur-sm">
-        <div className="space-y-1">
-          <p className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-700/60">PRIZE</p>
-          <h2 className="text-lg font-black text-slate-950">경품 안내</h2>
+    <div className="flex h-full w-full flex-col overflow-y-auto pb-20 relative">
+      {/* World Cup Background Animation */}
+      <style>{`
+        @keyframes float {
+          0%, 100% { transform: translateY(0px) rotate(0deg); }
+          50% { transform: translateY(-20px) rotate(5deg); }
+        }
+        @keyframes pulse-glow {
+          0%, 100% { box-shadow: 0 0 20px rgba(251, 191, 36, 0.3); }
+          50% { box-shadow: 0 0 40px rgba(251, 191, 36, 0.6); }
+        }
+        @keyframes spin-slow {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        @keyframes bounce-in {
+          0% { transform: scale(0) rotate(-180deg); opacity: 0; }
+          100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+        .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+        .animate-spin-slow { animation: spin-slow 20s linear infinite; }
+        .animate-bounce-in { animation: bounce-in 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
+      `}</style>
+
+      {/* 경품 정보 - 월드컵 테마 */}
+      <div className="sticky top-0 z-20 space-y-3 border-b-4 border-amber-400 bg-gradient-to-b from-amber-100 via-yellow-50 to-white px-4 py-4 backdrop-blur-sm relative overflow-hidden">
+        {/* Decorative Balls */}
+        <div className="absolute top-2 right-4 text-2xl animate-float">⚽</div>
+        <div className="absolute top-8 left-6 text-xl animate-float" style={{animationDelay: '0.5s'}}>🏆</div>
+
+        <div className="space-y-1 relative z-10">
+          <p className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-700">🌍 WORLD CUP BETTING 🌍</p>
+          <h2 className="text-xl font-black text-slate-950 animate-pulse-glow">🏅 경품 안내</h2>
         </div>
+
         <div className="grid grid-cols-3 gap-2">
-          {BATTING_PRIZES.map(prize => (
-            <div key={prize.rank} className="rounded-2xl border border-amber-100 bg-white/70 p-3 text-center">
-              <div className="text-2xl">{prize.icon}</div>
-              <p className="mt-1 text-[10px] font-bold text-slate-600">{prize.name}</p>
-              <p className="mt-1 text-[9px] leading-tight text-amber-700">{prize.reward}</p>
+          {BATTING_PRIZES.map((prize, idx) => (
+            <div
+              key={prize.rank}
+              className="rounded-2xl border-2 border-amber-300 bg-gradient-to-b from-white to-amber-50 p-3 text-center animate-bounce-in shadow-lg hover:shadow-2xl transition-all duration-300 transform hover:scale-105"
+              style={{animationDelay: `${idx * 0.15}s`}}
+            >
+              <div className="text-4xl animate-float">{prize.icon}</div>
+              <p className="mt-2 text-[11px] font-black text-slate-800">{prize.name}</p>
+              <p className="mt-1 text-[9px] font-bold leading-tight text-amber-700 bg-amber-100 rounded-lg py-1 px-1">{prize.reward}</p>
             </div>
           ))}
         </div>
@@ -185,12 +218,20 @@ export function BattingPanel({ currentUser, matches = [], onPlaceBet }: BattingP
             <p className="text-sm font-bold text-slate-500">진행 중인 경기가 없습니다.</p>
           </div>
         ) : (
-          <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
-            {/* 매치 제목 */}
-            <div className="mb-4 text-center">
-              <h3 className="text-sm font-black text-slate-950">축구 경기 베팅</h3>
-              <p className="mt-2 text-2xl font-black">{korea} <span className="text-slate-400 mx-2">vs</span> {southAfrica}</p>
-              <p className="mt-2 text-[10px] text-slate-500">⏰ {match.startTime}</p>
+          <div className="rounded-3xl border-3 border-amber-300 bg-gradient-to-b from-white via-amber-50 to-yellow-50 p-4 shadow-xl relative overflow-hidden">
+            {/* 월드컵 데코레이션 */}
+            <div className="absolute top-2 right-3 text-xl animate-bounce-in">🏆</div>
+            <div className="absolute bottom-4 left-2 text-lg opacity-30 animate-float">⚽</div>
+
+            {/* 매치 제목 - 월드컵 스타일 */}
+            <div className="mb-4 text-center relative z-10">
+              <h3 className="text-[13px] font-black uppercase text-amber-700 tracking-widest">⚽ 월드컵 경기 베팅 ⚽</h3>
+              <p className="mt-3 text-3xl font-black text-slate-950 animate-pulse-glow">
+                {korea} <span className="text-amber-500 mx-2 text-2xl">VS</span> {southAfrica}
+              </p>
+              <p className="mt-3 text-[10px] font-bold text-amber-700 bg-amber-100 rounded-full px-3 py-1 inline-block">
+                ⏰ {match.startTime}
+              </p>
             </div>
 
             {/* 베팅 버튼 */}
