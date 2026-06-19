@@ -129,7 +129,7 @@ export function BettingApp({ onClose, currentUser, matches }: BettingAppProps) {
         <div className="flex items-center justify-between mb-3">
           <div>
             <div className="text-3xl font-black animate-float">⚽</div>
-            <h1 className="text-2xl font-black mt-2">사이좋계 베팅</h1>
+            <h1 className="text-2xl font-black mt-2">사이좋계 배팅게임</h1>
             <p className="text-xs text-amber-100 mt-1">2026 FIFA 월드컵 4쿼터 예측</p>
           </div>
           <button
