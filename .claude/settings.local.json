@@ -27,7 +27,8 @@
       "Bash(npx tailwindcss --help:*)",
       "Bash(npx:*)",
       "Bash(npm run build:*)",
-      "Bash(taskkill:*)"
+      "Bash(taskkill:*)",
+      "Bash(npm run *)"
     ]
   }
 }
