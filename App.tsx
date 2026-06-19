@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { INITIAL_DATA, BATTING_MATCHES, CONTENT_NORMALIZE_MAP } from './constants';
 import { BattingPanel } from './components/BattingPanel';
 import BattingModal from './components/BattingModal';
+import { BettingApp } from './components/BettingApp';
 import type { Transaction, Notice, Receipt, ChatAttachment, ChatMessage, Event, ReceiptAnalysis, ReceiptMemory, ClaimDraft } from './types';
 import { processExcelData, mapContent, getTransactionMergeKey } from './services/dataService';
 import { detectLedgerTransactionsFromChat, extractTransactionsFromAiPayload, isFutureLedgerDate, mergeTransactionsWithoutDuplicates, normalizeLedgerDate } from './services/aiLedgerImport';
@@ -2831,26 +2832,13 @@ export default function App() {
 
         {/* Main Content - Active Tab Based Rendering */}
         <div className="flex-1 overflow-y-auto bg-app-surface no-scrollbar">
-          {/* Fullscreen Betting View */}
+          {/* Fullscreen Betting App */}
           {showBattingFullscreen && (
-            <div className="h-full flex flex-col">
-              <div className="flex items-center justify-between bg-gradient-to-r from-amber-50 to-yellow-50 px-4 py-3 border-b-2 border-amber-300 sticky top-0 z-10">
-                <h2 className="text-lg font-black text-amber-900">🌍 월드컵 베팅</h2>
-                <button
-                  onClick={() => setShowBattingFullscreen(false)}
-                  className="p-2 hover:bg-white/50 rounded-full active:scale-95 transition"
-                >
-                  <span className="material-icons-round text-2xl text-slate-600">close</span>
-                </button>
-              </div>
-              <div className="flex-1">
-                <BattingPanel
-                  currentUser={loginName}
-                  matches={BATTING_MATCHES}
-                  onPlaceBet={(matchId, team) => console.log(`Bet: ${matchId} ${team}`)}
-                />
-              </div>
-            </div>
+            <BettingApp
+              onClose={() => setShowBattingFullscreen(false)}
+              currentUser={loginName}
+              matches={BATTING_MATCHES}
+            />
           )}
 
           {!showBattingFullscreen && activeTab === 'home' && (
