@@ -3,6 +3,16 @@ import { Transaction } from './types';
 export const BUILD_TIME = '2026-06-08 00:23';
 export const DATA_SYNC_DATE = '2026-06-07 10:11';
 
+// ⚽ 4쿼터(하이드레이션 브레이크) + 연장 = 5구간 (warehouse 기준)
+export const QUARTERS = [
+  { id: 0, name: '1쿼터', timeRange: '전반 0-23\'' },
+  { id: 1, name: '2쿼터', timeRange: '전반 23-45\'' },
+  { id: 2, name: '3쿼터', timeRange: '후반 45-68\'' },
+  { id: 3, name: '4쿼터', timeRange: '후반 68-90\'' },
+  { id: 4, name: '연장', timeRange: '90-120\'' },
+];
+export const QUARTER_COUNT = QUARTERS.length;
+
 // 거래내역 content 정규화 (rawContent → content)
 export const CONTENT_NORMALIZE_MAP: Record<string, string> = {
   '김봉정계비': '김봉정',

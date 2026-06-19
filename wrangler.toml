@@ -7,6 +7,11 @@ binding = "DB"
 database_name = "jot-db"
 database_id = "4f4d41be-cb6d-409a-b61c-fa41f2811ea6"
 
+# 🏆 /bat 멀티테넌트 배팅 게임 (functions/bat/) 전용 KV
+[[kv_namespaces]]
+binding = "BAT_KV"
+id = "2142bf01827b40db81dd7f3ceca7342a"
+
 # Cloudflare Pages Environment Variables
 # 주의: API_KEY는 wrangler.toml에 직접 저장하지 말 것 (보안)
 # Cloudflare Dashboard에서 설정하거나 GitHub Secrets 사용

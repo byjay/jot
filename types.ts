@@ -168,6 +168,31 @@ export interface BattingMatch {
   image?: string;
 }
 
+// 4쿼터(하이드레이션 브레이크) + 연장 = 5구간 예측
+export interface QuarterPrediction {
+  name: string;           // 이름
+  k: number[];            // 한국 쿼터별 예상 골 수 (5개)
+  m: number[];            // 상대팀 쿼터별 예상 골 수 (5개)
+  first?: 'KOR' | 'MEX' | null;  // 선제골 예측 (누가 먼저 득점)
+  ts: number;             // 등록 타임스탬프
+  pw: string;             // 수정용 비밀번호 (4자리)
+}
+
+export interface BattingResult {
+  k: number[];            // 한국 쿼터별 실제 골 수 (5개)
+  m: number[];            // 상대팀 쿼터별 실제 골 수 (5개)
+  first?: 'KOR' | 'MEX' | 'NONE' | null;  // 선제골 (실제)
+}
+
+// 순위 산정 결과
+export interface RankEntry extends QuarterPrediction {
+  firstHit?: 'hit' | 'miss' | 'na';  // 선제골 적중 여부
+  base: number;           // 기본 오차 (구간별 |차이| 합산)
+  diff: number;           // 최종 오차 (base + 선제골 보정)
+  halfHit: number;        // 전반·후반 합계 정확도 (동점 우선순위용)
+  totalHit: number;       // 전체 점수 정확도 (동점 우선순위용)
+}
+
 export interface BattingBet {
   id: number;
   userId: string;
@@ -178,11 +203,4 @@ export interface BattingBet {
   createdAt: string;
   result?: 'pending' | 'won' | 'lost';
   prize?: string;
-}
-
-export interface BattingResult {
-  matchId: number;
-  winnerId: number;
-  winner: string;
-  finishedAt: string;
 }

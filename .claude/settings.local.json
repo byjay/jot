@@ -29,7 +29,10 @@
       "Bash(npm run build:*)",
       "Bash(taskkill:*)",
       "Bash(npm run *)",
-      "WebSearch"
+      "WebSearch",
+      "mcp__Claude_in_Chrome__navigate",
+      "mcp__Claude_in_Chrome__read_page",
+      "mcp__Claude_in_Chrome__tabs_context_mcp"
     ]
   }
 }
