@@ -1,0 +1,13 @@
+const fs = require('fs');
+let f = fs.readFileSync('E:/code-project/jot/App.tsx', 'utf8');
+const lines = f.split('\n');
+console.log('Before fix:');
+console.log('L52:', JSON.stringify(lines[52]));
+console.log('L53:', JSON.stringify(lines[53]));
+lines[52] = lines[52].replace(/includes\('[^']*'\)/, "includes('\uBE44')");
+lines[53] = lines[53].replace(/includes\('[^']*'\)/, "includes('\uB208')");
+console.log('After fix:');
+console.log('L52:', JSON.stringify(lines[52]));
+console.log('L53:', JSON.stringify(lines[53]));
+fs.writeFileSync('E:/code-project/jot/App.tsx', lines.join('\n'), 'utf8');
+console.log('DONE');

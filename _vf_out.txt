@@ -1,0 +1,9 @@
+=== AFTER FIX VERIFICATION ===
+
+김봉철: shortage_before=270000, carry=270000, FINAL=0
+김봉정: shortage_before=30000, carry=30000, FINAL=0
+배정길: shortage_before=60000, carry=60000, FINAL=0
+이해경: shortage_before=90000, carry=90000, FINAL=0
+황상호: shortage_before=30000, carry=30000, FINAL=0
+곽상태: shortage_before=20000, carry=20000, FINAL=0
+이한욱: shortage_before=180000, carry=120000, FINAL=60000

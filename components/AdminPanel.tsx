@@ -80,6 +80,63 @@ export default function AdminPanel({ onUpdateData, onShowChatLogs, initialView =
   const [newMemberName, setNewMemberName] = useState('');
   const [editingMemberId, setEditingMemberId] = useState<number | null>(null);
   const [editingMemberName, setEditingMemberName] = useState('');
+  const [expandedSessions, setExpandedSessions] = useState<string[]>([]);
+
+  const sessions = React.useMemo(() => {
+    if (!logs.activity || logs.activity.length === 0) return [];
+
+    const sorted = [...logs.activity]
+      .filter(log => log && log.action && log.action !== 'presence')
+      .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+
+    const list: any[] = [];
+    const active: Record<string, any> = {};
+    const timeLimit = 30 * 60 * 1000;
+
+    sorted.forEach(log => {
+      const user = log.user || '익명';
+      let meta: any = null;
+      try {
+        meta = log.metadata ? (typeof log.metadata === 'string' ? JSON.parse(log.metadata) : log.metadata) : null;
+      } catch (e) {}
+
+      const timestamp = log.timestamp || Date.now();
+      const isExpired = active[user] && (timestamp - active[user].lastTimestamp > timeLimit);
+
+      if (log.action === 'LOGIN' || !active[user] || isExpired) {
+        const sess = {
+          id: `session-${log.id || Math.random()}-${timestamp}`,
+          user: user,
+          loginTime: timestamp,
+          logoutTime: log.action === 'LOGOUT' ? timestamp : null,
+          lastTimestamp: timestamp,
+          actions: [] as any[]
+        };
+        if (log.action !== 'LOGIN') {
+          sess.actions.push(log);
+        }
+        list.push(sess);
+        active[user] = sess;
+      } else {
+        const sess = active[user];
+        sess.lastTimestamp = timestamp;
+        if (log.action === 'LOGOUT') {
+          sess.logoutTime = timestamp;
+        }
+        sess.actions.push(log);
+      }
+    });
+
+    return list.reverse();
+  }, [logs.activity]);
+
+  const toggleSession = (sessionId: string) => {
+    setExpandedSessions(prev =>
+      prev.includes(sessionId)
+        ? prev.filter(id => id !== sessionId)
+        : [...prev, sessionId]
+    );
+  };
 
   const authHeaders = {
     'Content-Type': 'application/json',
@@ -362,33 +419,212 @@ export default function AdminPanel({ onUpdateData, onShowChatLogs, initialView =
 
       {viewMode === 'logs' && (
         <div className="grid flex-1 gap-4 md:grid-cols-2">
-          <div className="rounded-[24px] border border-white/85 bg-white/[0.86] p-4 shadow-[0_14px_35px_rgba(15,23,42,0.06)] ring-1 ring-emerald-100/55 backdrop-blur-xl">
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-xs font-black uppercase tracking-widest text-emerald-700">활동 로그</h3>
-              <button onClick={() => void fetchLogs()} className="rounded-lg bg-emerald-50 px-3 py-1 text-[11px] font-black text-emerald-700">새로고침</button>
+          {/* 활동 로그 세션 타임라인 */}
+          <div className="rounded-[24px] border border-white/85 bg-white/[0.86] p-4 shadow-[0_14px_35px_rgba(15,23,42,0.06)] ring-1 ring-emerald-100/55 backdrop-blur-xl flex flex-col h-[70vh]">
+            <div className="mb-4 flex items-center justify-between shrink-0">
+              <div>
+                <h3 className="text-xs font-black uppercase tracking-widest text-emerald-700">로그인 세션별 활동 기록</h3>
+                <p className="text-[10px] text-slate-500 font-semibold mt-0.5">사용자 접속 시간대별 상세 타임라인</p>
+              </div>
+              <button onClick={() => void fetchLogs()} className="rounded-lg bg-emerald-50 px-3 py-1 text-[11px] font-black text-emerald-700 hover:bg-emerald-100 transition">새로고침</button>
             </div>
-            <div className="space-y-2 text-[11px]">
-              {logs.activity.map((log) => (
-                <div key={log.id} className="rounded-xl bg-white/80 p-3 ring-1 ring-emerald-100/60">
-                  <div className="font-black text-emerald-700">{log.user}</div>
-                  <div className="font-semibold text-slate-700">{log.action}</div>
-                  <div className="mt-1 text-[10px] font-medium text-slate-400">{formatLogTime(log.timestamp)}</div>
-                </div>
-              ))}
-              {logs.activity.length === 0 && <div className="py-8 text-center text-sm font-semibold text-slate-400">활동 로그가 없습니다.</div>}
+            
+            <div className="flex-1 overflow-y-auto pr-1 space-y-3 custom-scrollbar text-[11px]">
+              {sessions.map((session: any) => {
+                const isExpanded = expandedSessions.includes(session.id);
+                const formattedDate = new Date(session.loginTime).toLocaleDateString('ko-KR', {
+                  month: 'short',
+                  day: 'numeric',
+                  weekday: 'short'
+                });
+                const loginTimeString = new Date(session.loginTime).toLocaleTimeString('ko-KR', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                  hour12: false
+                });
+
+                return (
+                  <div key={session.id} className="rounded-2xl border border-slate-100 bg-white shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
+                    {/* 세션 요약 헤더 */}
+                    <button 
+                      onClick={() => toggleSession(session.id)}
+                      className="w-full text-left p-3.5 flex items-center justify-between gap-3 bg-slate-50/50 hover:bg-slate-50 transition-colors"
+                    >
+                      <div className="min-w-0 flex-1 flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-xl bg-slate-900 flex items-center justify-center shrink-0 text-white font-black text-xs shadow-sm">
+                          {(session.user || '익명').substring(0, 2)}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-extrabold text-slate-800 text-xs">{session.user}</span>
+                            <span className="text-[9px] bg-slate-200/60 text-slate-600 px-1 rounded font-bold">
+                              {session.actions.length + 1}개 행동
+                            </span>
+                          </div>
+                          <p className="text-[10px] text-slate-500 font-semibold mt-0.5">
+                            {formattedDate} {loginTimeString} 로그인
+                          </p>
+                        </div>
+                      </div>
+                      <span className="material-icons-round text-slate-400 text-lg transition-transform duration-300" style={{ transform: isExpanded ? 'rotate(180deg)' : 'none' }}>
+                        expand_more
+                      </span>
+                    </button>
+
+                    {/* 세션 상세 타임라인 */}
+                    {isExpanded && (
+                      <div className="p-3.5 border-t border-slate-50 bg-white/70 space-y-4 relative">
+                        {/* 수직 타임라인 라인 */}
+                        <div className="absolute left-[25px] top-[24px] bottom-[24px] w-0.5 bg-slate-100"></div>
+
+                        {/* 1. 로그인 이벤트 표시 */}
+                        <div className="relative flex gap-3 items-start z-10">
+                          <div className="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[10px] shadow-sm ml-1 ring-4 ring-white">
+                            <span className="material-icons-round text-xs font-bold">login</span>
+                          </div>
+                          <div className="flex-1 min-w-0 pt-0.5">
+                            <div className="flex justify-between items-center gap-2">
+                              <span className="font-bold text-slate-700">서비스 접속 (로그인)</span>
+                              <span className="text-[9px] font-bold text-slate-400 font-mono">
+                                {new Date(session.loginTime).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* 2. 세부 액션들 */}
+                        {session.actions.map((log: any) => {
+                          let meta: any = null;
+                          try {
+                            meta = log.metadata ? (typeof log.metadata === 'string' ? JSON.parse(log.metadata) : log.metadata) : null;
+                          } catch (e) {}
+
+                          let badgeColor = 'bg-slate-100 text-slate-700 ring-slate-100';
+                          let iconName = 'touch_app';
+                          let actionText = log.action;
+                          let detailsText = '';
+
+                          switch (log.action) {
+                            case 'LOGOUT':
+                              badgeColor = 'bg-slate-100 text-slate-500 ring-slate-100';
+                              iconName = 'logout';
+                              actionText = '로그아웃';
+                              detailsText = '접속 종료';
+                              break;
+                            case 'TAB_CHANGE':
+                              badgeColor = 'bg-indigo-50 text-indigo-700 ring-indigo-50';
+                              iconName = 'tab';
+                              actionText = '화면 전환';
+                              const tabNames: Record<string, string> = {
+                                home: '🏠 홈',
+                                ledger: '📒 장부내역',
+                                stats: '📊 자산분석',
+                                community: '💬 공지/영수증',
+                                admin: '⚙ 관리자'
+                              };
+                              detailsText = `[${tabNames[meta?.to] || meta?.to || '홈'}] 탭으로 이동`;
+                              break;
+                            case 'BUTTON_CLICK':
+                              badgeColor = 'bg-sky-50 text-sky-700 ring-sky-50';
+                              iconName = 'touch_app';
+                              actionText = '버튼 클릭';
+                              detailsText = `"${meta?.button || '특정'}" 기능 버튼 클릭`;
+                              break;
+                            case 'TRANSACTION_EDIT':
+                              badgeColor = 'bg-amber-50 text-amber-700 ring-amber-50';
+                              iconName = 'edit_note';
+                              actionText = '장부 수정';
+                              detailsText = meta ? `적요: "${meta.content || ''}" (${meta.amount ? `${meta.amount.toLocaleString()}원` : ''})` : '';
+                              break;
+                            case 'TRANSACTION_BATCH_UPDATE':
+                              badgeColor = 'bg-purple-50 text-purple-700 ring-purple-50';
+                              iconName = 'save_as';
+                              actionText = '장부 일괄 변경';
+                              detailsText = `장부 내역 ${meta?.count || 0}건 일괄 변경`;
+                              break;
+                            case 'EVENT_CREATE':
+                              badgeColor = 'bg-pink-50 text-pink-700 ring-pink-50';
+                              iconName = 'event';
+                              actionText = '일정 등록';
+                              detailsText = meta ? `"${meta.title || ''}" (${meta.date || ''})` : '';
+                              break;
+                            case 'NOTICE_DELETE':
+                              badgeColor = 'bg-rose-50 text-rose-700 ring-rose-50';
+                              iconName = 'delete_forever';
+                              actionText = '공지 삭제';
+                              detailsText = `공지 ID: ${meta?.id || log.metadata || ''}`;
+                              break;
+                            case 'VOTE_DELETE':
+                              badgeColor = 'bg-rose-50 text-rose-700 ring-rose-50';
+                              iconName = 'delete_sweep';
+                              actionText = '투표 삭제';
+                              detailsText = `투표 ID: ${meta?.id || log.metadata || ''}`;
+                              break;
+                            case 'NOTICE_DELETE_ALL':
+                              badgeColor = 'bg-red-50 text-red-700 ring-red-50';
+                              iconName = 'delete_sweep';
+                              actionText = '공지 전체 삭제';
+                              detailsText = '모든 공지사항을 일괄 삭제함';
+                              break;
+                            case 'EXCEL_UPLOAD':
+                              badgeColor = 'bg-emerald-50 text-emerald-700 ring-emerald-50';
+                              iconName = 'file_upload';
+                              actionText = '엑셀 업로드';
+                              detailsText = `장부 엑셀 데이터 반영 (${meta?.rawLength || 0}자)`;
+                              break;
+                          }
+
+                          return (
+                            <div key={log.id} className="relative flex gap-3 items-start z-10">
+                              <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 border border-white ring-4 ring-white ${badgeColor}`}>
+                                <span className="material-icons-round text-[13px]">{iconName}</span>
+                              </div>
+                              <div className="flex-1 min-w-0 pt-0.5">
+                                <div className="flex justify-between items-center gap-2">
+                                  <span className="font-bold text-slate-700">{actionText}</span>
+                                  <span className="text-[9px] font-bold text-slate-400 font-mono">
+                                    {new Date(log.timestamp).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}
+                                  </span>
+                                </div>
+                                {detailsText && (
+                                  <p className="text-slate-500 font-medium mt-0.5 break-all break-keep">
+                                    {detailsText}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              {sessions.length === 0 && (
+                <div className="py-12 text-center text-sm font-semibold text-slate-400">활동 로그가 없습니다.</div>
+              )}
             </div>
           </div>
-          <div className="rounded-[24px] border border-white/85 bg-white/[0.86] p-4 shadow-[0_14px_35px_rgba(15,23,42,0.06)] ring-1 ring-emerald-100/55 backdrop-blur-xl">
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-xs font-black uppercase tracking-widest text-yellow-700">채팅 로그</h3>
-              <button onClick={onShowChatLogs} className="rounded-lg bg-yellow-50 px-3 py-1 text-[11px] font-black text-yellow-700">상세 보기</button>
+          
+          {/* 채팅 로그 */}
+          <div className="rounded-[24px] border border-white/85 bg-white/[0.86] p-4 shadow-[0_14px_35px_rgba(15,23,42,0.06)] ring-1 ring-emerald-100/55 backdrop-blur-xl flex flex-col h-[70vh]">
+            <div className="mb-4 flex items-center justify-between shrink-0">
+              <div>
+                <h3 className="text-xs font-black uppercase tracking-widest text-yellow-700">채팅 로그</h3>
+                <p className="text-[10px] text-slate-500 font-semibold mt-0.5">AI 비서 봉구와 나눈 대화 기록</p>
+              </div>
+              <button onClick={onShowChatLogs} className="rounded-lg bg-yellow-50 px-3 py-1 text-[11px] font-black text-yellow-700 hover:bg-yellow-100 transition">상세 보기</button>
             </div>
-            <div className="space-y-2 text-[11px]">
+            
+            <div className="flex-1 overflow-y-auto pr-1 space-y-2 custom-scrollbar text-[11px]">
               {logs.chat.filter((log) => log.role !== 'assistant_chunk').map((log) => (
-                <div key={log.id} className="rounded-xl bg-white/80 p-3 ring-1 ring-emerald-100/60">
-                  <div className="font-black text-slate-700">{log.user} ({log.role})</div>
-                  <div className="text-slate-500">{log.content}</div>
-                  <div className="mt-1 text-[10px] font-medium text-slate-400">{formatLogTime(log.timestamp)}</div>
+                <div key={log.id} className="rounded-xl bg-white/80 p-3 ring-1 ring-emerald-100/60 shadow-sm transition hover:shadow">
+                  <div className="flex justify-between items-center gap-2 mb-1">
+                    <span className="font-extrabold text-slate-700">{log.user} ({log.role === 'user' ? '사용자' : '봉구'})</span>
+                    <span className="text-[9px] font-bold text-slate-400 font-mono">{formatLogTime(log.timestamp)}</span>
+                  </div>
+                  <div className="text-slate-600 font-semibold whitespace-pre-wrap leading-relaxed">{log.content}</div>
                 </div>
               ))}
               {logs.chat.length === 0 && <div className="py-8 text-center text-sm font-semibold text-slate-400">채팅 로그가 없습니다.</div>}

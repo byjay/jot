@@ -1,0 +1,25 @@
+=== Fixing encoding ===
+Fixed line 53 :             data.weather.includes('비') ? 'umbrella' :
+Fixed line 54 :               data.weather.includes('눈') ? 'ac_unit' : 'cloud'}
+DONE
+=== Fix Exit: 0 ===
+=== Building ===
+[36mvite v4.5.14 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 17 modules transformed.
+[32m✓ built in 145ms[39m
+=== Build Exit: 1 ===
+=== Deploying ===
+
+ ⛅️ wrangler 4.68.1 (update available 4.78.0)
+─────────────────────────────────────────────
+✨ Compiled Worker successfully
+Uploading... (14/14)
+✨ Success! Uploaded 0 files (14 already uploaded) (0.30 sec)
+
+✨ Uploading _headers
+✨ Uploading _redirects
+✨ Uploading Functions bundle
+🌎 Deploying...
+✨ Deployment complete! Take a peek over at https://189fea81.jot-8pj.pages.dev
+=== Deploy Exit: 0 ===

@@ -182,17 +182,16 @@ export const getLedger = async (): Promise<Transaction[]> => {
     if (!res.ok) throw new Error("Failed to fetch ledger");
     const data = await res.json() as Transaction[];
 
-    // INITIAL_DATA = 기본 장부 (권위적 데이터)
-    // DB/localStorage에서는 동기화 시점 이후에 추가된 것만 병합
-    const newDbEntries = data.filter(isEntryAfterSync);
-    const newLocalEntries = localLedger.filter(isEntryAfterSync);
+    // D1 DB에서 가져온 데이터(data)는 전체가 유효하고 무결함 (필터링하지 않음)
+    // LocalStorage 데이터(localLedger)는 사용자가 수동으로 추가한 항목(id > 999)만 필터링하여 병합에 반영
+    const newLocalEntries = localLedger.filter(tx => tx.id > 999);
 
-    const canonicalLedger = mergeLedgerTransactions(INITIAL_DATA, newDbEntries, newLocalEntries);
+    const canonicalLedger = mergeLedgerTransactions(INITIAL_DATA, data, newLocalEntries);
     localStorage.setItem(STORAGE_KEYS.LEDGER, JSON.stringify(canonicalLedger));
     return canonicalLedger;
   } catch (err) {
     console.error("Ledger fetch error:", err);
-    const newLocalEntries = localLedger.filter(isEntryAfterSync);
+    const newLocalEntries = localLedger.filter(tx => tx.id > 999);
     const mergedLedger = mergeLedgerTransactions(INITIAL_DATA, newLocalEntries);
     localStorage.setItem(STORAGE_KEYS.LEDGER, JSON.stringify(mergedLedger));
     return mergedLedger;

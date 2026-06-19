@@ -12,7 +12,7 @@ const getDelegatedNoticeWriter = (request: Request) => {
 export const onRequestGet = async (context: any) => {
     try {
         const { results } = await context.env.DB.prepare(
-            "SELECT * FROM notices ORDER BY timestamp DESC"
+            "SELECT * FROM notices WHERE (expiresAt IS NULL OR expiresAt > ?) ORDER BY timestamp DESC"
         ).all();
         return successResponse(results);
     } catch (e: any) {

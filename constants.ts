@@ -1,16 +1,46 @@
 import { Transaction } from './types';
 
-export const BUILD_TIME = '2026-04-30 13:38';
-export const DATA_SYNC_DATE = '2026-04-28 00:26';
+export const BUILD_TIME = '2026-06-08 00:23';
+export const DATA_SYNC_DATE = '2026-06-07 10:11';
+
+// 배팅 경기 및 경품 정의
+export const BATTING_MATCHES = [
+  {
+    id: 1,
+    title: '한국 vs 남아공',
+    team1: '🇰🇷 대한민국',
+    team2: '🇿🇦 남아공',
+    startTime: '2026-06-15 20:00',
+    status: 'upcoming' as const
+  }
+];
+
+export const BATTING_PRIZES = [
+  { rank: 1, name: '1등', reward: '5만원 배달의민족 상품권', icon: '🥇' },
+  { rank: 2, name: '2등', reward: '1만원 스타벅스 상품권', icon: '🥈' },
+  { rank: 3, name: '3등', reward: '5천원 스타벅스 상품권', icon: '🥉' },
+];
 
 // Initial data processed from the provided historical records
 export const INITIAL_DATA: Transaction[] = [
+  { id: 310, date: '26.06.07', transactionTime: '10:11', rawContent: '황상호', content: '황상호', withdrawal: 0, deposit: 30000, balance: 2418128, memo: '' },
+  { id: 309, date: '26.06.04', transactionTime: '08:57', rawContent: '이한욱', content: '이한욱', withdrawal: 0, deposit: 30000, balance: 2388128, memo: '' },
+  { id: 308, date: '26.05.27', transactionTime: '08:57', rawContent: '김봉정계비', content: '김봉정', withdrawal: 0, deposit: 30000, balance: 2358128, memo: '' },
+  { id: 307, date: '26.05.26', transactionTime: '11:09', rawContent: '3대서가밀면', content: '3대서가밀면', withdrawal: 14000, deposit: 0, balance: 2328128, memo: '' },
+  { id: 306, date: '26.05.26', transactionTime: '09:58', rawContent: '이해경', content: '이해경', withdrawal: 0, deposit: 30000, balance: 2342128, memo: '' },
+  { id: 305, date: '26.05.25', transactionTime: '14:21', rawContent: '이금자', content: '배정길', withdrawal: 0, deposit: 30000, balance: 2312128, memo: '' },
+  { id: 304, date: '26.05.22', transactionTime: '14:02', rawContent: '김봉철', content: '김봉철', withdrawal: 0, deposit: 30000, balance: 2282128, memo: '' },
+  { id: 303, date: '26.05.20', transactionTime: '12:29', rawContent: '곽상태', content: '곽상태', withdrawal: 0, deposit: 20000, balance: 2252128, memo: '' },
+  { id: 302, date: '26.05.16', transactionTime: '08:59', rawContent: '@이자', content: '@이자', withdrawal: 0, deposit: 78, balance: 2232128, memo: '예금결산이자' },
+  { id: 301, date: '26.05.07', transactionTime: '21:06', rawContent: '황상호', content: '황상호', withdrawal: 0, deposit: 30000, balance: 2232050, memo: '' },
+  { id: 300, date: '26.05.04', transactionTime: '09:07', rawContent: '이한욱', content: '이한욱', withdrawal: 0, deposit: 30000, balance: 2202050, memo: '' },
   { id: 298, date: '26.04.28', transactionTime: '00:26', rawContent: '김봉철', content: '김봉철', withdrawal: 0, deposit: 30000, balance: 2172050, memo: '' },
   { id: 297, date: '26.04.27', transactionTime: '09:41', rawContent: '이해경', content: '이해경', withdrawal: 0, deposit: 30000, balance: 2142050, memo: '' },
   { id: 296, date: '26.04.27', transactionTime: '09:00', rawContent: '김봉정계비', content: '김봉정', withdrawal: 0, deposit: 30000, balance: 2112050, memo: '' },
   { id: 295, date: '26.04.25', transactionTime: '14:22', rawContent: '이금자', content: '배정길', withdrawal: 0, deposit: 30000, balance: 2082050, memo: '' },
   { id: 294, date: '26.04.20', transactionTime: '11:30', rawContent: '곽상태', content: '곽상태', withdrawal: 0, deposit: 20000, balance: 2052050, memo: '' },
   { id: 293, date: '26.04.18', transactionTime: '09:14', rawContent: '@이자', content: '@이자', withdrawal: 0, deposit: 81, balance: 2032050, memo: '예금결산이자' },
+  { id: 292, date: '26.04.17', transactionTime: '16:03', rawContent: '씨유(CU)정관이지', content: '씨유(CU)정관이지', withdrawal: 4500, deposit: 0, balance: 2031969, memo: '' },
   { id: 291, date: '26.04.05', transactionTime: '20:59', rawContent: '황상호', content: '황상호', withdrawal: 0, deposit: 30000, balance: 2036469, memo: '' },
   { id: 290, date: '26.04.03', transactionTime: '08:50', rawContent: '이한욱', content: '이한욱', withdrawal: 0, deposit: 30000, balance: 2006469, memo: '' },
   { id: 289, date: '26.03.30', rawContent: '!정규모임', content: '!정규모임', withdrawal: 653100, deposit: 0, balance: 1976469, memo: '3월정규모임' },

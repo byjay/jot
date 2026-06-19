@@ -151,3 +151,34 @@ export interface ChatMessage {
   receiptRemembered?: boolean;
   attachment?: ChatAttachment;
 }
+
+export interface BattingMatch {
+  id: number;
+  title: string;
+  team1: string;
+  team2: string;
+  team1Flag?: string;
+  team2Flag?: string;
+  startTime: string;
+  status: 'upcoming' | 'ongoing' | 'closed' | 'finished';
+  image?: string;
+}
+
+export interface BattingBet {
+  id: number;
+  userId: string;
+  userName: string;
+  matchId: number;
+  selectedTeam: string;
+  amount?: number;
+  createdAt: string;
+  result?: 'pending' | 'won' | 'lost';
+  prize?: string;
+}
+
+export interface BattingResult {
+  matchId: number;
+  winnerId: number;
+  winner: string;
+  finishedAt: string;
+}

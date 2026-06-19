@@ -1,5 +1,6 @@
-﻿import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { INITIAL_DATA } from './constants';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { INITIAL_DATA, BATTING_MATCHES } from './constants';
+import { BattingPanel } from './components/BattingPanel';
 import type { Transaction, Notice, Receipt, ChatAttachment, ChatMessage, Event, ReceiptAnalysis, ReceiptMemory, ClaimDraft } from './types';
 import { processExcelData, mapContent, getTransactionMergeKey } from './services/dataService';
 import { detectLedgerTransactionsFromChat, extractTransactionsFromAiPayload, isFutureLedgerDate, mergeTransactionsWithoutDuplicates, normalizeLedgerDate } from './services/aiLedgerImport';
@@ -22,7 +23,7 @@ import AdminChatLogs from './components/AdminChatLogs';
 import AppInstallGuide from './components/AppInstallGuide';
 
 // Build Version: 2026.04.30.1448
-const BUILD_VERSION = '2026.04.30.1448';
+const BUILD_VERSION = '2026.06.07.1722';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -258,7 +259,7 @@ export default function App() {
   }, []);
 
   // Navigation State
-  const [activeTab, setActiveTab] = useState<'home' | 'ledger' | 'stats' | 'community' | 'admin' | 'all'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'ledger' | 'stats' | 'community' | 'admin' | 'batting' | 'all'>('home');
 
   // Data State
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -1917,6 +1918,7 @@ export default function App() {
     clearChatAttachment();
     sessionStorage.setItem('memberName', memberName);
     loginNotificationCheckedRef.current = false;
+    setFilterContent(memberName);
     await logActivity('LOGIN', { member: memberName }, memberName);
   };
 
@@ -2073,6 +2075,7 @@ export default function App() {
     { id: 'home', icon: 'home', label: '홈' },
     { id: 'ledger', icon: 'account_balance_wallet', label: '장부' },
     { id: 'chat', image: '/dad_dancing.png', label: '봉구' },
+    { id: 'batting', icon: 'sports_soccer', label: '배팅' },
     { id: 'stats', icon: 'pie_chart', label: '통계' },
     { id: 'all', icon: 'menu', label: '전체' },
   ];
@@ -2626,16 +2629,18 @@ export default function App() {
             <span className="material-icons-round text-[18px] text-emerald-700">
               {activeTab === 'home' ? 'home' :
                 activeTab === 'ledger' ? 'account_balance_wallet' :
-                  activeTab === 'stats' ? 'pie_chart' :
-                    activeTab === 'community' ? 'forum' :
-                      activeTab === 'admin' ? 'settings' : 'apps'}
+                  activeTab === 'batting' ? 'sports_soccer' :
+                    activeTab === 'stats' ? 'pie_chart' :
+                      activeTab === 'community' ? 'forum' :
+                        activeTab === 'admin' ? 'settings' : 'apps'}
             </span>
             <h1 className="text-[13px] font-black tracking-tight text-slate-950">
               {activeTab === 'home' ? '사이좋계' :
                 activeTab === 'ledger' ? '장부내역' :
-                  activeTab === 'stats' ? '자산분석' :
-                    activeTab === 'community' ? '공지/영수증' :
-                      activeTab === 'admin' ? '관리자' : '전체메뉴'}
+                  activeTab === 'batting' ? '경기배팅' :
+                    activeTab === 'stats' ? '자산분석' :
+                      activeTab === 'community' ? '공지/영수증' :
+                        activeTab === 'admin' ? '관리자' : '전체메뉴'}
             </h1>
           </div>
 
@@ -2662,17 +2667,29 @@ export default function App() {
             const isFiltered = filterType !== 'all' || filterYear !== 'all' || filterMonth !== 'all' || filterContent !== 'all';
 
             return (
-              <div className="sticky top-16 z-30 border-b border-slate-200/70 bg-white/90 px-3 py-2 shadow-sm backdrop-blur-xl">
-                <div className="flex justify-between items-center mb-2 px-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="material-icons-round text-base text-blue-600">filter_list</span>
-                    <span className="text-xs font-bold text-gray-800 tracking-tight">상세 필터</span>
+              <div className="sticky top-16 z-30 border-b border-emerald-100/60 bg-gradient-to-b from-white/95 to-emerald-50/30 px-4 py-3 shadow-sm backdrop-blur-xl">
+                {/* Header */}
+                <div className="flex justify-between items-center mb-3 px-1">
+                  <div className="flex items-center gap-2">
+                    <span className="material-icons-round text-base text-emerald-700">filter_list</span>
+                    <span className="text-xs font-black text-slate-950 tracking-wide uppercase">필터</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    {/* Compact Type Toggle (Deposit/Withdrawal/All) */}
-                    <div className="flex items-center bg-gray-100 p-0.5 rounded-lg">
+                    {/* Type Toggle: 입금/출금/전체 */}
+                    <div className="flex items-center bg-slate-100 p-0.5 rounded-full gap-0.5">
                       {['all', 'deposit', 'withdrawal'].map(type => (
-                        <button key={type} onClick={() => setFilterType(type as any)} className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all ${filterType === type ? (type === 'deposit' ? 'bg-emerald-500 text-white shadow' : type === 'withdrawal' ? 'bg-rose-500 text-white shadow' : 'bg-gray-800 text-white shadow') : 'text-gray-500'}`}>
+                        <button
+                          key={type}
+                          onClick={() => setFilterType(type as any)}
+                          className={`px-2.5 py-1.5 rounded-full text-[10px] font-bold transition-all duration-200 ${
+                            filterType === type
+                              ? (type === 'deposit'
+                                ? 'bg-emerald-500 text-white shadow-md'
+                                : type === 'withdrawal'
+                                ? 'bg-rose-500 text-white shadow-md'
+                                : 'bg-slate-950 text-white shadow-md')
+                              : 'text-slate-600 hover:text-slate-950'
+                          }`}>
                           {type === 'all' ? '전체' : type === 'deposit' ? '입금' : '출금'}
                         </button>
                       ))}
@@ -2680,9 +2697,9 @@ export default function App() {
                     {isFiltered && (
                       <button
                         onClick={() => { setFilterYear('all'); setFilterMonth('all'); setFilterContent('all'); setFilterType('all'); setActiveFilterDropdown(null); }}
-                        className="text-[10px] bg-red-100 text-red-600 px-2 py-1 rounded-lg font-black hover:bg-red-200 transition-colors uppercase"
+                        className="text-[10px] bg-rose-100 text-rose-600 px-2.5 py-1.5 rounded-full font-black hover:bg-rose-200 transition-all duration-200 uppercase tracking-wide"
                       >
-                        Reset
+                        초기화
                       </button>
                     )}
                   </div>
@@ -2690,45 +2707,63 @@ export default function App() {
 
                 {/* 3 Dropdown Buttons Row */}
                 <div className="flex gap-2">
-                  <button onClick={() => setActiveFilterDropdown(activeFilterDropdown === 'year' ? null : 'year')} className={`flex-1 flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold border transition-all ${activeFilterDropdown === 'year' ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-gray-50 border-gray-200 text-gray-700'}`}>
-                    <span>{filterYear === 'all' ? '연도 선택' : `${filterYear}년`}</span>
+                  <button
+                    onClick={() => setActiveFilterDropdown(activeFilterDropdown === 'year' ? null : 'year')}
+                    className={`flex-1 flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-bold border-2 transition-all duration-200 ${
+                      activeFilterDropdown === 'year'
+                        ? 'bg-emerald-100 border-emerald-400 text-emerald-800 shadow-md'
+                        : 'bg-white border-slate-200 text-slate-700 hover:border-emerald-200'
+                    }`}>
+                    <span>{filterYear === 'all' ? '연도' : `${filterYear}년`}</span>
                     <span className="material-icons-round text-sm">{activeFilterDropdown === 'year' ? 'expand_less' : 'expand_more'}</span>
                   </button>
-                  <button onClick={() => setActiveFilterDropdown(activeFilterDropdown === 'month' ? null : 'month')} className={`flex-1 flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold border transition-all ${activeFilterDropdown === 'month' ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-gray-50 border-gray-200 text-gray-700'}`}>
-                    <span>{filterMonth === 'all' ? '월 전체' : `${filterMonth}월`}</span>
+                  <button
+                    onClick={() => setActiveFilterDropdown(activeFilterDropdown === 'month' ? null : 'month')}
+                    className={`flex-1 flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-bold border-2 transition-all duration-200 ${
+                      activeFilterDropdown === 'month'
+                        ? 'bg-blue-100 border-blue-400 text-blue-800 shadow-md'
+                        : 'bg-white border-slate-200 text-slate-700 hover:border-blue-200'
+                    }`}>
+                    <span>{filterMonth === 'all' ? '월' : `${filterMonth}월`}</span>
                     <span className="material-icons-round text-sm">{activeFilterDropdown === 'month' ? 'expand_less' : 'expand_more'}</span>
                   </button>
-                  <button onClick={() => setActiveFilterDropdown(activeFilterDropdown === 'member' ? null : 'member')} className={`flex-1 flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold border transition-all ${activeFilterDropdown === 'member' ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'bg-gray-50 border-gray-200 text-gray-700'}`}>
-                    <span className="truncate max-w-[70px]">{filterContent === 'all' ? '전체회원' : filterContent}</span>
+                  <button
+                    onClick={() => setActiveFilterDropdown(activeFilterDropdown === 'member' ? null : 'member')}
+                    className={`flex-1 flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-bold border-2 transition-all duration-200 ${
+                      activeFilterDropdown === 'member'
+                        ? 'bg-amber-100 border-amber-400 text-amber-800 shadow-md'
+                        : 'bg-white border-slate-200 text-slate-700 hover:border-amber-200'
+                    }`}>
+                    <span className="truncate max-w-[70px]">{filterContent === 'all' ? '회원' : filterContent}</span>
                     <span className="material-icons-round text-sm">{activeFilterDropdown === 'member' ? 'expand_less' : 'expand_more'}</span>
                   </button>
                 </div>
 
                 {/* Dropdown Menus */}
                 {activeFilterDropdown && (
-                  <div className="absolute left-0 right-0 top-full mt-1 px-3 z-50">
-                    <div className="bg-white border border-gray-100 shadow-xl rounded-2xl p-2 max-h-[60vh] overflow-y-auto w-full animate-fade-in-down grid gap-1 grid-cols-2">
+                  <div className="absolute left-0 right-0 top-full mt-2 px-3 z-50">
+                    <div className="bg-white border-2 border-slate-100 shadow-2xl rounded-3xl p-3 max-h-[60vh] overflow-y-auto w-full animate-fade-in-down grid gap-1.5 grid-cols-2">
                       {activeFilterDropdown === 'year' && (
                         <>
-                          <button onClick={() => { setFilterYear('all'); setActiveFilterDropdown(null); }} className={`col-span-2 px-3 py-2.5 rounded-xl text-sm font-bold text-center ${filterYear === 'all' ? 'bg-blue-600 text-white' : 'bg-gray-50 text-gray-700 active:bg-gray-100'}`}>전체 연도</button>
+                          <button onClick={() => { setFilterYear('all'); setActiveFilterDropdown(null); }} className={`col-span-2 px-3 py-3 rounded-2xl text-sm font-bold text-center transition-all duration-150 ${filterYear === 'all' ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-lg' : 'bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-95'}`}>전체 연도</button>
                           {years.map(year => (
-                            <button key={year} onClick={() => { setFilterYear(year); setActiveFilterDropdown(null); }} className={`col-span-1 px-3 py-2.5 rounded-xl text-sm font-bold text-center ${filterYear === year ? 'bg-blue-600 text-white' : 'bg-gray-50 text-gray-700 active:bg-gray-100'}`}>{year}년</button>
+                            <button key={year} onClick={() => { setFilterYear(year); setActiveFilterDropdown(null); }} className={`col-span-1 px-3 py-2.5 rounded-xl text-sm font-bold text-center transition-all duration-150 ${filterYear === year ? 'bg-emerald-500 text-white shadow-md' : 'bg-slate-50 text-slate-600 hover:bg-slate-100 active:scale-95'}`}>{year}년</button>
                           ))}
                         </>
                       )}
                       {activeFilterDropdown === 'month' && (
                         <>
-                          <button onClick={() => { setFilterMonth('all'); setActiveFilterDropdown(null); }} className={`col-span-2 px-3 py-2.5 rounded-xl text-sm font-bold text-center ${filterMonth === 'all' ? 'bg-blue-600 text-white' : 'bg-gray-50 text-gray-700 active:bg-gray-100'}`}>전체 월</button>
+                          <button onClick={() => { setFilterMonth('all'); setActiveFilterDropdown(null); }} className={`col-span-2 px-3 py-3 rounded-2xl text-sm font-bold text-center transition-all duration-150 ${filterMonth === 'all' ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-lg' : 'bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-95'}`}>전체 월</button>
                           {months.map(month => (
-                            <button key={month} onClick={() => { setFilterMonth(month); setActiveFilterDropdown(null); }} className={`col-span-1 px-3 py-2.5 rounded-xl text-sm font-bold text-center ${filterMonth === month ? 'bg-blue-600 text-white' : 'bg-gray-50 text-gray-700 active:bg-gray-100'}`}>{month}월</button>
+                            <button key={month} onClick={() => { setFilterMonth(month); setActiveFilterDropdown(null); }} className={`col-span-1 px-3 py-2.5 rounded-xl text-sm font-bold text-center transition-all duration-150 ${filterMonth === month ? 'bg-blue-500 text-white shadow-md' : 'bg-slate-50 text-slate-600 hover:bg-slate-100 active:scale-95'}`}>{month}월</button>
                           ))}
                         </>
                       )}
                       {activeFilterDropdown === 'member' && (
                         <>
-                          <button onClick={() => { setFilterContent('all'); setActiveFilterDropdown(null); }} className={`col-span-2 px-3 py-2.5 rounded-xl text-sm font-bold text-center ${filterContent === 'all' ? 'bg-indigo-600 text-white' : 'bg-gray-50 text-gray-700 active:bg-gray-100'}`}>전체 멤버</button>
+                          <button onClick={() => { setFilterContent('all'); setActiveFilterDropdown(null); }} className={`col-span-2 px-3 py-3 rounded-2xl text-sm font-bold text-center transition-all duration-150 ${filterContent === 'all' ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-lg' : 'bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-95'}`}>전체 멤버</button>
                           {memberOptions.map(name => (
-                            <button key={name} onClick={() => { setFilterContent(name); setActiveFilterDropdown(null); }} className={`col-span-1 px-3 py-2.5 rounded-xl text-sm font-bold text-center ${filterContent === name ? 'bg-indigo-600 text-white' : 'bg-gray-50 text-gray-700 active:bg-gray-100'}`}>{name}</button>
+                            <button key={name} onClick={() => { setFilterContent(name); setActiveFilterDropdown(null); }} className={`col-span-1 px-3 py-2.5 rounded-xl text-sm font-bold text-center transition-all duration-150 ${filterContent === name ? 'bg-amber-500 text-white shadow-md' : 'bg-slate-50 text-slate-600 hover:bg-slate-100 active:scale-95'}`}>{name}</button>
                           ))}
                         </>
                       )}
@@ -2796,6 +2831,14 @@ export default function App() {
             <Statistics transactions={transactions} />
           )}
 
+          {activeTab === 'batting' && (
+            <BattingPanel
+              currentUser={loginName}
+              matches={BATTING_MATCHES}
+              onPlaceBet={() => {}}
+            />
+          )}
+
           {activeTab === 'community' && (
             <Community
               notices={notices}
@@ -2825,6 +2868,7 @@ export default function App() {
               {[
                 { icon: 'account_balance_wallet', label: '장부 보기', tab: 'ledger', color: 'text-emerald-700', bg: 'bg-emerald-50' },
                 { icon: 'pie_chart', label: '통계 분석', tab: 'stats', color: 'text-yellow-700', bg: 'bg-yellow-50' },
+                { icon: 'sports_soccer', label: '경기 배팅', tab: 'batting', color: 'text-orange-700', bg: 'bg-orange-50' },
                 { icon: 'forum', label: '공지/영수증', tab: 'community', color: 'text-green-700', bg: 'bg-green-50' },
                 { icon: 'celebration', label: '이벤트/캘린더', tab: 'calendar', color: 'text-lime-700', bg: 'bg-lime-50' },
                 { icon: 'calculate', label: '월별 정산', tab: 'settlement', color: 'text-emerald-700', bg: 'bg-emerald-50' },

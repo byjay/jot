@@ -1,0 +1,5 @@
+dist/
+node_modules/
+.tmp-chrome-*/
+artifacts-*.png
+artifacts-*.html

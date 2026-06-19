@@ -181,11 +181,18 @@ export const onRequestPut = async (context: any) => {
     const { env, request } = context;
     await ensureReceiptsTable(env);
 
-    if (!(await verifyAdmin(request, env))) {
-      return unauthorizedResponse();
-    }
-
     const body = await request.json() as any;
+
+    // Allow admin OR original uploader
+    const isAdminUser = await verifyAdmin(request, env);
+    const requestUser = String(body.user || '').trim();
+    if (!isAdminUser) {
+      // Check if the requester is the owner
+      const existing = await env.DB.prepare('SELECT user FROM receipts WHERE id = ?').bind(Number(body.id)).first() as any;
+      if (!existing || existing.user !== requestUser) {
+        return unauthorizedResponse();
+      }
+    }
     const id = Number(body.id);
     const user = normalizeText(body.user);
     const name = normalizeText(body.name);
@@ -261,6 +268,45 @@ export const onRequestPut = async (context: any) => {
       analyzed,
       merchant,
     });
+  } catch (error: any) {
+    return errorResponse(error.message);
+  }
+};
+
+
+// DELETE: 영수증 삭제 (올린사람 또는 관리자)
+export const onRequestDelete = async (context: any) => {
+  try {
+    const { env, request } = context;
+    await ensureReceiptsTable(env);
+
+    const url = new URL(request.url);
+    const id = Number(url.searchParams.get('id'));
+    const requestUser = url.searchParams.get('user') || '';
+
+    if (!Number.isFinite(id) || id <= 0) {
+      return errorResponse('영수증 ID가 올바르지 않습니다.', 400);
+    }
+
+    // Check if receipt exists
+    const existing = await env.DB.prepare(
+      'SELECT user FROM receipts WHERE id = ?'
+    ).bind(id).first() as any;
+
+    if (!existing) {
+      return errorResponse('영수증을 찾을 수 없습니다.', 404);
+    }
+
+    // Allow: admin OR the original uploader
+    const isAdminUser = await verifyAdmin(request, env);
+    const isOwner = existing.user === requestUser;
+
+    if (!isAdminUser && !isOwner) {
+      return unauthorizedResponse();
+    }
+
+    await env.DB.prepare('DELETE FROM receipts WHERE id = ?').bind(id).run();
+    return successResponse({ deleted: true, id });
   } catch (error: any) {
     return errorResponse(error.message);
   }

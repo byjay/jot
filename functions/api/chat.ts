@@ -163,7 +163,7 @@ export const onRequestPost = async (context: { request: Request, env: Env, waitU
         return new Response(JSON.stringify({ error: "Invalid JSON body" }), { status: 400 });
     }
 
-    const { prompt, systemPrompt, history = [], provider = 'perplexity', stream = true } = body;
+    const { prompt, systemPrompt, history = [], provider = 'groq', stream = true } = body;
     const apiKeyPplx = env.VITE_PERPLEXITY_API_KEY || env.PERPLEXITY_API_KEY;
     const openRouterKey = env.open_API_KEY;
     // Groq API 키 2개 풀

@@ -53,3 +53,4 @@ CLEANUP_REPORT.md
 CLEANUP_PLAN.md
 .env.production
 .env.local
+.dev.vars

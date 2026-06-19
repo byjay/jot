@@ -1,0 +1,25 @@
+
+ ⛅️ wrangler 4.80.0 (update available 4.102.0)
+──────────────────────────────────────────────
+✨ Compiled Worker successfully
+✨ Parsed 1 valid redirect rule.
+✨ Parsed 4 valid header rules.
+Using secrets defined in .dev.vars
+Your Worker has access to the following bindings:
+Binding                                                                   Resource                  Mode
+env.DB (jot-db)                                                           D1 Database               local
+env.CF_PAGES ("1")                                                        Environment Variable      local
+env.CF_PAGES_BRANCH ("main")                                              Environment Variable      local
+env.CF_PAGES_COMMIT_SHA ("a64f8dd065be1ab9ea5337ee06912c266f771...")      Environment Variable      local
+env.CF_PAGES_URL ("https://a64f8dd.jot.pages.dev")                        Environment Variable      local
+env.VITE_GROQ_ENDPOINT ("https://api.groq.com/openai/v1/chat/c...")       Environment Variable      local
+env.VITE_GROQ_MODEL ("openai/gpt-oss-120b")                               Environment Variable      local
+env.ADMIN_PASSWORD ("(hidden)")                                           Environment Variable      local
+env.VITE_GROQ_API_KEY ("(hidden)")                                        Environment Variable      local
+env.GROQ_API_KEY ("(hidden)")                                             Environment Variable      local
+
+⎔ Starting local server...
+[wrangler:info] Ready on http://127.0.0.1:8788
+_headers modified. Re-evaluating...
+✨ Parsed 1 valid redirect rule.
+✨ Parsed 4 valid header rules.

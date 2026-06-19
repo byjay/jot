@@ -1,0 +1,25 @@
+[31m[vite:esbuild] Transform failed with 1 error:
+E:/code-project/jot/App.tsx:152:104: ERROR: Unterminated string literal[39m
+file: [36mE:/code-project/jot/App.tsx:152:104[39m
+[33m
+[33mUnterminated string literal[33m
+151|      attachment.kind === 'receipt'
+152|        ? `${analysis?.purchaseDate || '?�짜 ?�인 ?�요'} · ${analysis?.category || '미분�?}`
+153|        : attachment.mimeType || (attachment.size ? `${Math.round(attachment.size / 1024)}KB` : '?�일 ?�보');
+   |                    ^
+154|    const bodyText =
+155|      attachment.kind === 'receipt'
+[39m
+[31merror during build:
+Error: Transform failed with 1 error:
+E:/code-project/jot/App.tsx:152:104: ERROR: Unterminated string literal
+    at failureErrorWithLog (E:\code-project\jot\node_modules\vite\node_modules\esbuild\lib\main.js:1649:15)
+    at E:\code-project\jot\node_modules\vite\node_modules\esbuild\lib\main.js:847:29
+    at responseCallbacks.<computed> (E:\code-project\jot\node_modules\vite\node_modules\esbuild\lib\main.js:703:9)
+    at handleIncomingPacket (E:\code-project\jot\node_modules\vite\node_modules\esbuild\lib\main.js:762:9)
+    at Socket.readFromStdout (E:\code-project\jot\node_modules\vite\node_modules\esbuild\lib\main.js:679:7)
+    at Socket.emit (node:events:519:28)
+    at addChunk (node:internal/streams/readable:559:12)
+    at readableAddChunkPushByteMode (node:internal/streams/readable:510:3)
+    at Readable.push (node:internal/streams/readable:390:5)
+    at Pipe.onStreamRead (node:internal/stream_base_commons:191:23)[39m
