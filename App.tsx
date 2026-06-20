@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { INITIAL_DATA, BATTING_MATCHES, CONTENT_NORMALIZE_MAP } from './constants';
 import { BattingPanel } from './components/BattingPanel';
-import BattingModal from './components/BattingModal';
 import { BettingApp } from './components/BettingApp';
 import type { Transaction, Notice, Receipt, ChatAttachment, ChatMessage, Event, ReceiptAnalysis, ReceiptMemory, ClaimDraft } from './types';
 import { processExcelData, mapContent, getTransactionMergeKey } from './services/dataService';
@@ -308,8 +307,7 @@ export default function App() {
   const [loginError, setLoginError] = useState('');
   const [memberOptions, setMemberOptions] = useState<string[]>([...LOGIN_MEMBER_NAMES]);
 
-  // Betting Modal State
-  const [showBattingModal, setShowBattingModal] = useState(false);
+  // Betting Fullscreen State
   const [showBattingFullscreen, setShowBattingFullscreen] = useState(false);
 
   // Notification Modal State
@@ -1754,7 +1752,6 @@ export default function App() {
         setIsLoggedIn(true);
         setLoginName(savedUser);
         setIsAdmin(isAdminMemberName(savedUser));
-        setShowBattingModal(true); // ⚽ 로그인 시 자동 팝업
 
         // 2. Load User's Chat History
         const userChatHistory = await loadChatHistory(savedUser);
@@ -1935,7 +1932,6 @@ export default function App() {
     clearChatAttachment();
     sessionStorage.setItem('memberName', memberName);
     loginNotificationCheckedRef.current = false;
-    setShowBattingModal(true); // ⚽ 로그인 시 자동 팝업
     setFilterContent(memberName);
     await logActivity('LOGIN', { member: memberName }, memberName);
   };
@@ -2853,7 +2849,7 @@ export default function App() {
               onShowAdminArchitecture={() => openAdminPanel('architecture')}
               onShowClaims={() => openClaimModalWithDraft(null)}
               onShowInstall={() => setShowAppInstallGuide(true)}
-              onShowBetting={() => setShowBattingModal(true)}
+              onShowBetting={() => setShowBattingFullscreen(true)}
               isAdmin={isAdmin}
               transactions={transactions}
               loginName={loginName}
@@ -3702,21 +3698,6 @@ export default function App() {
             </div>
           )
         }
-
-        {/* Betting Modal */}
-        <BattingModal
-          isOpen={showBattingModal}
-          onClose={() => setShowBattingModal(false)}
-          onExpand={() => {
-            setShowBattingModal(false);
-            setShowBattingFullscreen(true);
-          }}
-          currentUser={loginName}
-          matches={BATTING_MATCHES}
-          onPlaceBet={(matchId, team) => {
-            console.log(`Bet placed: Match ${matchId}, Team ${team}`);
-          }}
-        />
 
         {/* App Install Guide Modal */}
         {
