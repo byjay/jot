@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { INITIAL_DATA, BATTING_MATCHES, CONTENT_NORMALIZE_MAP } from './constants';
 import { BattingPanel } from './components/BattingPanel';
+import BattingModal from './components/BattingModal';
 import { BettingApp } from './components/BettingApp';
 import type { Transaction, Notice, Receipt, ChatAttachment, ChatMessage, Event, ReceiptAnalysis, ReceiptMemory, ClaimDraft } from './types';
 import { processExcelData, mapContent, getTransactionMergeKey } from './services/dataService';
@@ -307,8 +308,8 @@ export default function App() {
   const [loginError, setLoginError] = useState('');
   const [memberOptions, setMemberOptions] = useState<string[]>([...LOGIN_MEMBER_NAMES]);
 
-  // Betting Fullscreen State
-  const [showBattingFullscreen, setShowBattingFullscreen] = useState(false);
+  // Betting Modal State (임시 접근용 팝업)
+  const [showBattingModal, setShowBattingModal] = useState(false);
 
   // Notification Modal State
   const [showNotification, setShowNotification] = useState(false);
@@ -2828,16 +2829,7 @@ export default function App() {
 
         {/* Main Content - Active Tab Based Rendering */}
         <div className="flex-1 overflow-y-auto bg-app-surface no-scrollbar">
-          {/* Fullscreen Betting App */}
-          {showBattingFullscreen && (
-            <BettingApp
-              onClose={() => setShowBattingFullscreen(false)}
-              currentUser={loginName}
-              matches={BATTING_MATCHES}
-            />
-          )}
-
-          {!showBattingFullscreen && activeTab === 'home' && (
+          {activeTab === 'home' && (
             <HomeGrid
               onNavigate={(tab) => {
                 if (tab === 'admin') {
@@ -2849,7 +2841,6 @@ export default function App() {
               onShowAdminArchitecture={() => openAdminPanel('architecture')}
               onShowClaims={() => openClaimModalWithDraft(null)}
               onShowInstall={() => setShowAppInstallGuide(true)}
-              onShowBetting={() => setShowBattingFullscreen(true)}
               isAdmin={isAdmin}
               transactions={transactions}
               loginName={loginName}
@@ -2865,7 +2856,7 @@ export default function App() {
             />
           )}
 
-          {!showBattingFullscreen && activeTab === 'ledger' && (
+          {activeTab === 'ledger' && (
             <Dashboard
               transactions={transactions}
               totalBalance={totalBalance}
@@ -2883,11 +2874,11 @@ export default function App() {
             />
           )}
 
-          {!showBattingFullscreen && activeTab === 'stats' && (
+          {activeTab === 'stats' && (
             <Statistics transactions={transactions} />
           )}
 
-          {!showBattingFullscreen && activeTab === 'community' && (
+          {activeTab === 'community' && (
             <Community
               notices={notices}
               currentUser={loginName}
@@ -2899,7 +2890,7 @@ export default function App() {
             />
           )}
 
-          {!showBattingFullscreen && activeTab === 'admin' && isAdmin && (
+          {activeTab === 'admin' && isAdmin && (
             <AdminPanel
               onUpdateData={handleUpdateData}
               onShowChatLogs={openAdminLogs}
@@ -2907,7 +2898,7 @@ export default function App() {
             />
           )}
 
-          {!showBattingFullscreen && activeTab === 'all' && (
+          {activeTab === 'all' && (
             <div className="space-y-3 px-4 py-4 animate-fade-in">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-700/60">ALL MENU</p>
@@ -3698,6 +3689,19 @@ export default function App() {
             </div>
           )
         }
+
+        {/* Betting Modal - 임시 팝업 접근용 */}
+        {showBattingModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+            <div className="w-full h-full max-w-2xl rounded-3xl bg-white overflow-hidden flex flex-col">
+              <BettingApp
+                onClose={() => setShowBattingModal(false)}
+                currentUser={loginName}
+                matches={BATTING_MATCHES}
+              />
+            </div>
+          </div>
+        )}
 
         {/* App Install Guide Modal */}
         {
