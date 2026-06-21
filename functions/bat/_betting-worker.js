@@ -488,8 +488,8 @@ load();setInterval(load,4000);loadNotice();setInterval(loadNotice,10000);
 }
 
 // ── 라우터 ──────────────────────────────────────
-const html = (body) => new Response(body, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
-const json = (code, obj) => new Response(JSON.stringify(obj), { status: code, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+const html = (body) => new Response(body, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache', 'Expires': '0' } });
+const json = (code, obj) => new Response(JSON.stringify(obj), { status: code, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache', 'Expires': '0' } });
 async function readBody(request) { try { return await request.json(); } catch { return {}; } }
 
 export default {
