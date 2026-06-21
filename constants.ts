@@ -51,8 +51,6 @@ export const BATTING_MATCHES = [
 
 export const BATTING_PRIZES = [
   { rank: 1, name: '1등', reward: '5만원 배달의민족 상품권', icon: '🥇' },
-  { rank: 2, name: '2등', reward: '3만원 스타벅스 상품권', icon: '🥈' },
-  { rank: 3, name: '3등', reward: '1만원 스타벅스 상품권', icon: '🥉' },
 ];
 
 // Initial data processed from the provided historical records
