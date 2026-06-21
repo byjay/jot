@@ -1,8 +1,28 @@
 # 요청 원장 (REQUEST_LEDGER)
 
-마스터 2026-06-21 요청사항 추적
+마스터 2026-06-21~22 요청사항 추적
 
 ## 미완료 (❌)
+
+### ❌ 3. bat.blogreet.com 배포 (별도 도메인)
+- **요청**: "https://bat.seastar.work/을 차용한 페이지를 https://bat.blogreet.com/으로 연동해"
+- **현재 상태**: jot.blogreet.com/bat만 배포됨
+- **필요한 작업**:
+  1. bat.blogreet.com을 Cloudflare에 등록
+  2. 같은 worker 코드를 bat.blogreet.com으로도 라우팅
+  3. wrangler.toml에 routes 추가 또는 Pages 대시보드 설정
+
+---
+
+## 완료됨 (✅)
+
+### ✅ 2026-06-22: 점수 시스템 변경
+- **요청**: "점수는 마이너스가 아니라 가산제노하고 높은사람이 이기는것으로해"
+- **구현**: 
+  - ✅ 마이너스 → 가산제 (높을수록 이김)
+  - ✅ 정확한 쿼터당 10점, 보너스 포인트 추가
+  - ✅ 정렬: 높은 점수 우선 (내림차순)
+  - ✅ UI: "구간" → "점수", 점수 표시 방식 변경
 
 ### ✅ 2. 배팅 게임 UI 개선 (완료!)
 - **✅ 요청 1**: "1등만 경품" 
@@ -14,14 +34,6 @@
   - BettingApp: "👀 결과 보기" + "💰 장부 돌아가기" 버튼 추가
   - Worker /bat: "← 돌아가기" → "← 장부로 돌아가기" (명확성)
   - 모두 jot.blogreet.com으로 연결
-
-### 3. ❌ bat.blogreet.com 배포 (별도 도메인)
-- **요청**: "https://bat.seastar.work/을 차용한 페이지를 https://bat.blogreet.com/으로 연동해"
-- **현재 상태**: jot.blogreet.com/bat만 배포됨
-- **필요한 작업**:
-  1. bat.blogreet.com을 Cloudflare에 등록
-  2. 같은 worker 코드를 bat.blogreet.com으로도 라우팅
-  3. wrangler.toml에 routes 추가 또는 Pages 대시보드 설정
 
 ---
 
@@ -58,20 +70,4 @@
 - jot 배팅 팝업: ✅
 
 ### ✅ 메인으로 돌아가는 버튼
-- /bat: "← 돌아가기" (jot.blogreet.com으로): ✅
-
----
-
-## 다음 루프 순서
-
-1️⃣ /bat 로그인 게이트 (가장 높은 우선순위)
-   - Step 1: jot의 로그인 로직에서 sessionStorage + **쿠키도 저장**
-   - Step 2: Worker의 fetch 핸들러에서 쿠키 확인
-   - Step 3: 쿠키 없으면 → 로그인 페이지로 리다이렉트 (Location 헤더)
-
-2️⃣ 로그인 사용자명 /bat으로 전달 및 동기화
-   - 쿠키에서 사용자명 추출 → Worker가 자동 입력에 사용
-
-3️⃣ bat.blogreet.com 별도 도메인 배포
-   - wrangler.toml routes 설정 또는 Cloudflare 대시보드 설정
-
+- /bat: "← 장부로 돌아가기" (jot.blogreet.com으로): ✅
