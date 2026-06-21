@@ -9,7 +9,7 @@ const SN = SEGS.length;
 const KOREA_ID = '134517';
 const MOUNT = '/bat'; // jot Pages 마운트 경로
 const SPORTSDB = 'https://www.thesportsdb.com/api/v1/json/3';
-const DEFAULT_FX = { idEvent: '2391747', oppName: 'Mexico', oppKo: '멕시코', oppFlag: '🇲🇽', kickoffMs: Date.UTC(2026, 5, 19, 1, 0, 0), dateEvent: '2026-06-19' };
+const DEFAULT_FX = { idEvent: '2391748', oppName: 'South Africa', oppKo: '남아공', oppFlag: '🇿🇦', kickoffMs: Date.UTC(2026, 5, 25, 1, 0, 0), dateEvent: '2026-06-25' };
 
 const NATIONS = {
   'Mexico': { ko: '멕시코', flag: '🇲🇽' }, 'Czech Republic': { ko: '체코', flag: '🇨🇿' },
@@ -57,7 +57,7 @@ async function loadConfig(env, tenant) {
   let c = null;
   try { c = await env.BAT_KV.get(kvKey(tenant, 'config'), 'json'); } catch {}
   if (c && c.title) return { title: c.title, adminPin: c.adminPin || null, setup: !!c.adminPin };
-  if (tenant === 'sista') return { title: '씨스타 배팅 게임', adminPin: '2026', setup: true };
+  if (tenant === 'sista') return { title: '사이좋계 월드컵 이벤트', adminPin: '2026', setup: true };
   return { title: tenant + ' 배팅 게임', adminPin: null, setup: false };
 }
 
