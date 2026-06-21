@@ -16,16 +16,19 @@
 
 ## 완료 (✅)
 
-### ✅ 1. /bat에 로그인 게이트 추가
+### ✅ 1. /bat에 로그인 게이트 + 배팅 타이틀 반영
 - **구현**: 
   - ✅ App.tsx: 로그인 시 `jot_user` 쿠키 저장 (max-age=86400)
   - ✅ App.tsx: 로그아웃 시 쿠키 삭제
   - ✅ Worker: 요청 쿠키에서 `jot_user` 확인
-  - ✅ 비로그인: jot.blogreet.com으로 302 리다이렉트
-  - ✅ 로그인: 사용자명 자동 입력 (decodeURIComponent)
-  - ✅ 돌아가기 버튼: jot.blogreet.com으로 링크
+  - ✅ 비로그인: `jot.blogreet.com/?from=bat&next=%2Fbat`로 302 리다이렉트
+  - ✅ Login Screen: from=bat 파라미터로 배팅 모드 감지
+  - ✅ Login Screen Title: 배팅 모드 시 "사이좋계 월드컵 이벤트" + "한국 vs 남아공 ⚽ 쿼터별 골 예측 게임"
+  - ✅ 로그인 후: handleLogin에서 isBattingMode인 경우 /bat으로 자동 리다이렉트
+  - ✅ /bat: 사용자명 자동 입력 (decodeURIComponent)
+  - ✅ /bat: "← 돌아가기" 버튼: jot.blogreet.com으로 링크
 - **검증**: curl로 확인됨
-  - 비로그인 요청 → `HTTP 302 Location: https://jot.blogreet.com/?login=required`
+  - 비로그인 요청 → `HTTP 302 Location: https://jot.blogreet.com/?from=bat&next=%2Fbat`
   - 로그인 요청 (쿠키 포함) → 배팅 게임 표시, value="이혜경" 자동 입력
 
 ### ✅ 제목 변경: "씨스타 배팅 게임" → "사이좋계 월드컵 이벤트"
