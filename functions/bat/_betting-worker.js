@@ -223,7 +223,7 @@ ${scoreboardHTML(fx)}
     <a href="https://jot.blogreet.com/" style="font-size:0.85rem;color:#9bb6ff;text-decoration:none">← 장부로 돌아가기</a>
   </div>
   <input type="text" id="name" placeholder="이름을 입력하세요" maxlength="10" value="${userDisplay}">
-  <div class="sub" style="text-align:left;margin-top:6px">※ 제출 시 <b style="color:#9bb6ff">수정용 비밀번호(숫자 4자리)</b>를 정합니다. 이후 본인 비번으로만 수정 가능. 수정은 '👀 전체 배팅 현황'의 ✏️.</div>
+  <div class="sub" style="text-align:left;margin-top:6px">※ 제출 후 '👀 전체 배팅 현황'에서 이름 클릭으로 수정 가능합니다.</div>
   <div class="sub" id="editMsg" style="text-align:left;margin-top:4px"></div>
 </div>
 <div class="card">
@@ -307,8 +307,7 @@ async function submit(){
   if(bothScore&&!firstPick){alert('양 팀 모두 득점 예측! 선제골(첫 골)을 넣을 팀을 선택하세요.');return;}
   const first=bothScore?firstPick:null;
   const editing=_loaded||!!new URLSearchParams(location.search).get('edit');
-  const pw=(prompt(editing?'수정하려면 등록 시 정한 비밀번호 4자리를 입력하세요:':'전송하려면 수정용 비밀번호를 정하세요 (숫자 4자리):')||'').trim();
-  if(!/^[0-9]{4}$/.test(pw)){alert('비밀번호는 숫자 4자리여야 합니다.');return;}
+  const pw=''; // 비밀번호 제거
   const r=await fetch(BASE+'/api/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,k:K,m:M,first,pw})});
   const d=await r.json();
   if(d.ok){
