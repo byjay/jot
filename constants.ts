@@ -35,6 +35,17 @@ export const BATTING_MATCHES = [
     description: 'A조 조별리그 최종전 - 조 1·2위 경쟁을 결정하는 경기',
     status: 'upcoming' as const,
     hasOvertime: false  // 48강(조별리그)은 연장전 없음
+  },
+  {
+    id: 3,
+    title: '⚽ 2026 FIFA 월드컵 | 16강 (Round of 16)',
+    team1: '🇰🇷 대한민국',
+    team2: '🏁 미정 (A조 2위 예상)',
+    startTime: '2026-06-29 12:00',
+    location: '보고타, 콜롬비아',
+    description: '16강 (한국이 A조를 통과할 경우)',
+    status: 'pending' as const,
+    hasOvertime: true  // 16강부터 연장전 있음
   }
 ];
 
