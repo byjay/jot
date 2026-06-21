@@ -357,6 +357,9 @@ export default function App() {
     if (path === '/bat' || path.endsWith('/bat')) {
       if (isLoggedIn) {
         setActiveTab('batting');
+      } else {
+        // 로그인 안 되면 로그인 페이지로 리다이렉트
+        setActiveTab('login');
       }
     }
   }, [isLoggedIn]);
