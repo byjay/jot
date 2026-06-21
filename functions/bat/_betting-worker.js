@@ -220,7 +220,7 @@ ${scoreboardHTML(fx)}
 <div class="card">
   <div style="display:flex;justify-content:space-between;align-items:center">
     <span class="label">👤 내 이름</span>
-    <a href="https://jot.blogreet.com/" style="font-size:0.85rem;color:#9bb6ff;text-decoration:none">← 돌아가기</a>
+    <a href="https://jot.blogreet.com/" style="font-size:0.85rem;color:#9bb6ff;text-decoration:none">← 장부로 돌아가기</a>
   </div>
   <input type="text" id="name" placeholder="이름을 입력하세요" maxlength="10" value="${userDisplay}">
   <div class="sub" style="text-align:left;margin-top:6px">※ 제출 시 <b style="color:#9bb6ff">수정용 비밀번호(숫자 4자리)</b>를 정합니다. 이후 본인 비번으로만 수정 가능. 수정은 '👀 전체 배팅 현황'의 ✏️.</div>

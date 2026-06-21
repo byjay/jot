@@ -190,13 +190,13 @@ export function BettingApp({ onClose, currentUser, matches }: BettingAppProps) {
         {/* 예측 입력 탭 */}
         {activeTab === 'home' && (
           <div className="space-y-4">
-            {/* 경품 */}
-            <div className="grid grid-cols-3 gap-2">
+            {/* 경품: 1등만 중앙 정렬 */}
+            <div className="flex justify-center">
               {BATTING_PRIZES.map((prize, idx) => (
-                <div key={idx} className="bg-gradient-to-b from-amber-100 to-yellow-100 rounded-lg p-3 text-center border-2 border-amber-300">
-                  <div className="text-2xl">{prize.icon}</div>
-                  <p className="text-xs font-bold text-amber-900 mt-1">{prize.name}</p>
-                  <p className="text-[9px] text-amber-700 mt-1">{prize.reward}</p>
+                <div key={idx} className="w-48 bg-gradient-to-br from-amber-50 via-amber-100 to-yellow-100 rounded-2xl p-5 text-center border-2 border-amber-400 shadow-lg">
+                  <div className="text-5xl mb-2">{prize.icon}</div>
+                  <p className="text-lg font-black text-amber-950 mb-2">{prize.name}</p>
+                  <p className="text-sm font-bold text-amber-800 whitespace-pre-wrap">{prize.reward}</p>
                 </div>
               ))}
             </div>
@@ -311,6 +311,22 @@ export function BettingApp({ onClose, currentUser, matches }: BettingAppProps) {
                 >
                   📤 예측 제출하기
                 </button>
+
+                {/* 추가 버튼들 */}
+                <div className="grid grid-cols-2 gap-2 mt-3">
+                  <button
+                    onClick={() => setActiveTab('result')}
+                    className="bg-blue-600 text-white font-bold py-2 rounded-lg hover:bg-blue-700 active:scale-95 transition text-sm"
+                  >
+                    👀 결과 보기
+                  </button>
+                  <button
+                    onClick={() => window.location.href = 'https://jot.blogreet.com'}
+                    className="bg-slate-600 text-white font-bold py-2 rounded-lg hover:bg-slate-700 active:scale-95 transition text-sm"
+                  >
+                    💰 장부 돌아가기
+                  </button>
+                </div>
               </div>
             )}
 
