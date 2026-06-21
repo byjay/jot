@@ -4,14 +4,6 @@
 
 ## 미완료 (❌)
 
-### 1. ❌ /bat에 로그인 게이트 추가
-- **요청**: "/bat로 들어가면 https://jot.blogreet.com/처럼 로그인을 받아야지 바로 손님 받을거니"
-- **현재 상태**: 로그인 없이 직접 접속 가능 (미완료)
-- **필요한 작업**:
-  1. App.tsx의 /bat 라우팅에 로그인 체크 추가
-  2. 로그인 안 되면 → 로그인 페이지로 리다이렉트
-  3. 로그인 후 → /bat 페이지로 접속
-
 ### 2. ❌ bat.blogreet.com 배포 (별도 도메인)
 - **요청**: "https://bat.seastar.work/을 차용한 페이지를 https://bat.blogreet.com/으로 연동해"
 - **현재 상태**: jot.blogreet.com/bat만 배포됨
@@ -20,19 +12,21 @@
   2. 같은 worker 코드를 bat.blogreet.com으로도 라우팅
   3. wrangler.toml에 routes 추가 또는 Pages 대시보드 설정
 
-### 3. ❌ /bat에서 로그인 사용자 동기화
-- **요청**: "단 이름으로 로그인한 다음에 접속가능하게하고 그 이름을 배팅하는 이름으로연동"
-- **현재 상태**: 
-  - jot.blogreet.com에서 팝업 클릭 시: 로그인 사용자명 자동 입력 ✅
-  - /bat 직접 접속: 로그인 게이트 없음, 사용자명 동기화 없음 ❌
-- **필요한 작업**:
-  1. /bat 라우트 보호 (로그인 필수)
-  2. 로그인된 사용자명을 /bat으로 전달
-  3. worker에서 받은 사용자명 자동 입력
-
 ---
 
 ## 완료 (✅)
+
+### ✅ 1. /bat에 로그인 게이트 추가
+- **구현**: 
+  - ✅ App.tsx: 로그인 시 `jot_user` 쿠키 저장 (max-age=86400)
+  - ✅ App.tsx: 로그아웃 시 쿠키 삭제
+  - ✅ Worker: 요청 쿠키에서 `jot_user` 확인
+  - ✅ 비로그인: jot.blogreet.com으로 302 리다이렉트
+  - ✅ 로그인: 사용자명 자동 입력 (decodeURIComponent)
+  - ✅ 돌아가기 버튼: jot.blogreet.com으로 링크
+- **검증**: curl로 확인됨
+  - 비로그인 요청 → `HTTP 302 Location: https://jot.blogreet.com/?login=required`
+  - 로그인 요청 (쿠키 포함) → 배팅 게임 표시, value="이혜경" 자동 입력
 
 ### ✅ 제목 변경: "씨스타 배팅 게임" → "사이좋계 월드컵 이벤트"
 - jot SPA (constants.ts): ✅
@@ -50,7 +44,7 @@
 - jot 배팅 팝업: ✅
 
 ### ✅ 메인으로 돌아가는 버튼
-- 팝업 X 버튼: ✅
+- /bat: "← 돌아가기" (jot.blogreet.com으로): ✅
 
 ---
 
