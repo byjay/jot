@@ -1958,6 +1958,8 @@ export default function App() {
     setChatMessages(userChatHistory);
     clearChatAttachment();
     sessionStorage.setItem('memberName', memberName);
+    // 쿠키에도 저장 (Worker에서 접근 가능하게)
+    document.cookie = `jot_user=${encodeURIComponent(memberName)}; path=/; max-age=86400; Secure; SameSite=Strict`;
     loginNotificationCheckedRef.current = false;
     setFilterContent(memberName);
     await logActivity('LOGIN', { member: memberName }, memberName);
@@ -1969,6 +1971,8 @@ export default function App() {
       void logActivity('LOGOUT', { member: currentMember }, currentMember);
     }
 
+    // 쿠키 삭제
+    document.cookie = 'jot_user=; path=/; max-age=0; Secure; SameSite=Strict';
     setIsLoggedIn(false);
     setIsAdmin(false);
     setAdminPassword(null);

@@ -203,8 +203,9 @@ function scoreboardHTML(fx) {
 }
 
 // ── 1) 개인 입력 페이지 ────────────────────────
-function pageHome(fx, cfg, base) {
+function pageHome(fx, cfg, base, loginUser = '') {
   const OF = fx.oppFlag, OK = fx.oppKo;
+  const userDisplay = loginUser ? decodeURIComponent(loginUser) : '';
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>${cfg.title} - 예측 입력</title>${STYLE}</head><body><div class="wrap">
@@ -217,8 +218,11 @@ ${scoreboardHTML(fx)}
   <div class="sub" id="dlInfo">마감: ${fx.deadlineLabel}</div>
 </div>
 <div class="card">
-  <span class="label">👤 내 이름</span>
-  <input type="text" id="name" placeholder="이름을 입력하세요" maxlength="10">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <span class="label">👤 내 이름</span>
+    <a href="https://jot.blogreet.com/" style="font-size:0.85rem;color:#9bb6ff;text-decoration:none">← 돌아가기</a>
+  </div>
+  <input type="text" id="name" placeholder="이름을 입력하세요" maxlength="10" value="${userDisplay}">
   <div class="sub" style="text-align:left;margin-top:6px">※ 제출 시 <b style="color:#9bb6ff">수정용 비밀번호(숫자 4자리)</b>를 정합니다. 이후 본인 비번으로만 수정 가능. 수정은 '👀 전체 배팅 현황'의 ✏️.</div>
   <div class="sub" id="editMsg" style="text-align:left;margin-top:4px"></div>
 </div>
@@ -502,10 +506,24 @@ export default {
     const tm = path.match(/^\/t\/([a-zA-Z0-9_-]{1,30})(\/.*)?$/);
     if (tm) { tenant = tm[1].toLowerCase(); base = MOUNT + '/t/' + tenant; path = tm[2] || '/'; }
     const m = request.method;
+
+    // 🔐 로그인 게이트: /bat에 접속하려면 쿠키에서 jot_user 필요
+    const cookies = request.headers.get('cookie') || '';
+    const hasLogin = /jot_user=/i.test(cookies);
+    const loginUser = cookies.match(/jot_user=([^;]*)/)?.[1];
+
+    // /bat 기본 경로에 비로그인 접속 → 로그인 페이지로 리다이렉트
+    if ((path === '/' || path === '') && m === 'GET' && !hasLogin) {
+      return new Response('Redirecting to login...', {
+        status: 302,
+        headers: { 'Location': 'https://jot.blogreet.com/?login=required' }
+      });
+    }
+
     const fx = await loadFixture(env);
     const cfg = await loadConfig(env, tenant);
 
-    if (path === '/' && m === 'GET') return html(pageHome(fx, cfg, base));
+    if (path === '/' && m === 'GET') return html(pageHome(fx, cfg, base, loginUser));
     if (path === '/admin' && m === 'GET') return html(pageAdmin(fx, cfg, base));
     if (path === '/result' && m === 'GET') return html(pageResult(fx, cfg, base));
     if (path === '/board' && m === 'GET') return html(pageBoard(fx, cfg, base));
