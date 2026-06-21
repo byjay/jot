@@ -240,23 +240,6 @@ ${scoreboardHTML(fx)}
   </div>
 </div>
 <button class="btn btn-gold" id="submitBtn" onclick="submit()">📤 예측 제출하기</button>
-<button class="btn" onclick="location.href='${base}/board'" style="margin-top:10px">👀 전체 배팅 현황 보기</button>
-<button class="btn" onclick="showRules()" style="margin-top:10px">📐 점수 산정 방식 보기</button>
-<div class="modal" id="rulesModal" onclick="if(event.target===this)this.classList.remove('on')">
-  <div class="modal-box">
-    <div class="label" style="text-align:center;color:#ffd700;font-weight:700;font-size:1rem">📐 점수 산정 방식</div>
-    <div class="sub" style="text-align:left;line-height:1.9;margin-top:8px">
-      <b style="color:#9bb6ff">① 기본 오차</b> = 5개 구간(전반 1·2쿼터 · 후반 3·4쿼터 · 연장) 각 |내 한국−실제| + |내 ${OK}−실제| <b>모두 합산</b><br>
-      <b style="color:#ffd700">② 선제골</b>: 양 팀 득점 예측자 — 적중 <span class="hit">−1</span> / 빗나감 <span class="miss">+1</span><br>
-      <b>최종 오차가 작을수록 상위</b> 🥇<br><br>
-      <b style="color:#ffd700">[동점 시 우선순위]</b><br>
-      ⅰ. <b>전반·후반 합계</b>가 각각 맞는 사람 우선<br>
-      ⅱ. 그 다음 <b>전체(최종) 점수</b>가 맞는 사람 우선
-    </div>
-    <button class="btn btn-gold" onclick="document.getElementById('rulesModal').classList.remove('on')" style="margin-top:14px">닫기</button>
-  </div>
-</div>
-<div class="nav" style="margin-top:14px"><a href="${base}/board">👀 전체 배팅 현황</a> · <a href="${base}/result">🏅 결과/순위</a> · <a href="${base}/admin">🔒 관리자</a></div>
 <div class="footer">${cfg.title} · 멀티모임 배팅</div>
 </div>
 <script>
