@@ -99,7 +99,7 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
       const pk = p.k;
       const pm = p.m;
 
-      // 쿼터별 정확히 맞춘 개수
+      // 1단계: 쿼터별 정확히 맞춘 개수 (기본점수)
       let hitCount = 0;
       for (let i = 0; i < QUARTER_COUNT; i++) {
         if ((pk[i] || 0) === (rk[i] || 0) && (pm[i] || 0) === (rm[i] || 0)) {
@@ -107,18 +107,39 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
         }
       }
 
-      // 선제골 판정
+      let totalScore = hitCount;
+
+      // 2단계: 선제골 가산점 (+1점)
       let firstHit: 'hit' | 'miss' | 'na' = 'na';
       if (rf && rf !== 'NONE' && (p.first === 'KOR' || p.first === 'MEX')) {
         if (p.first === rf) {
           firstHit = 'hit';
-          hitCount++;  // 선제골 맞춤: +1점
+          totalScore += 1;  // 선제골 맞춤: +1점
         } else {
           firstHit = 'miss';
         }
       }
 
-      // 동점 우선순위: 기본 오차 (구간별 차이 합)
+      // 3단계: 전반전(0,1쿼터) 점수 정확히 일치 가산점 (+1점)
+      const h1k = (pk[0] || 0) + (pk[1] || 0);
+      const h1m = (pm[0] || 0) + (pm[1] || 0);
+      if (h1k === rH1k && h1m === rH1m) {
+        totalScore += 1;
+      }
+
+      // 4단계: 후반전(2,3쿼터) 점수 정확히 일치 가산점 (+1점)
+      const h2k = (pk[2] || 0) + (pk[3] || 0);
+      const h2m = (pm[2] || 0) + (pm[3] || 0);
+      if (h2k === rH2k && h2m === rH2m) {
+        totalScore += 1;
+      }
+
+      // 5단계: 전체점수 정확히 일치 가산점 (+1점)
+      if (sum(pk) === rTk && sum(pm) === rTm) {
+        totalScore += 1;
+      }
+
+      // 동점시 기본 오차 (구간별 차이 합)
       let base = 0;
       for (let i = 0; i < QUARTER_COUNT; i++) {
         base += Math.abs((pk[i] || 0) - (rk[i] || 0)) + Math.abs((pm[i] || 0) - (rm[i] || 0));
@@ -133,11 +154,11 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
         pw: '', // 안전상 제외
         firstHit,
         base,
-        diff: -hitCount,  // 점수 기반 정렬용 (높을수록 이기므로 음수로 반전)
-        halfHit: hitCount,  // 여기에 총 맞춘 개수 저장
-        totalHit: base,     // 동점시 오차 적은 사람 우선
+        diff: -totalScore,  // 점수 기반 정렬용 (높을수록 이기므로 음수로 반전)
+        halfHit: hitCount,  // 기본 맞춘 개수
+        totalHit: totalScore,     // 최종 총점 (가산점 포함)
       };
-    }).sort((a, b) => a.diff - b.diff || a.totalHit - b.totalHit);
+    }).sort((a, b) => a.diff - b.diff || a.base - b.base);
 
     return new Response(JSON.stringify({ result: db.result, rank }), {
       headers: { 'Content-Type': 'application/json' }
