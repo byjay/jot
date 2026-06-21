@@ -94,37 +94,35 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
     const rTk = sum(rk);
     const rTm = sum(rm);
 
-    // 각 예측자의 오차 계산
+    // 각 예측자의 점수 계산
     const rank: RankEntry[] = db.predictions.map(p => {
       const pk = p.k;
       const pm = p.m;
 
-      // 기본 오차 = 구간별 |차이| 합산
-      let base = 0;
+      // 쿼터별 정확히 맞춘 개수
+      let hitCount = 0;
       for (let i = 0; i < QUARTER_COUNT; i++) {
-        base += Math.abs((pk[i] || 0) - (rk[i] || 0)) + Math.abs((pm[i] || 0) - (rm[i] || 0));
+        if ((pk[i] || 0) === (rk[i] || 0) && (pm[i] || 0) === (rm[i] || 0)) {
+          hitCount++;
+        }
       }
 
       // 선제골 판정
       let firstHit: 'hit' | 'miss' | 'na' = 'na';
-      let adj = 0;
       if (rf && rf !== 'NONE' && (p.first === 'KOR' || p.first === 'MEX')) {
         if (p.first === rf) {
           firstHit = 'hit';
-          adj = -1;
+          hitCount++;  // 선제골 맞춤: +1점
         } else {
           firstHit = 'miss';
-          adj = 1;
         }
       }
 
-      // 동점 우선순위: 전반·후반 합계 정확도
-      const h1 = ((pk[0] || 0) + (pk[1] || 0)) === rH1k && ((pm[0] || 0) + (pm[1] || 0)) === rH1m ? 1 : 0;
-      const h2 = ((pk[2] || 0) + (pk[3] || 0)) === rH2k && ((pm[2] || 0) + (pm[3] || 0)) === rH2m ? 1 : 0;
-      const halfHit = h1 + h2;
-
-      // 동점 우선순위: 전체 점수 정확도
-      const totalHit = sum(pk) === rTk && sum(pm) === rTm ? 1 : 0;
+      // 동점 우선순위: 기본 오차 (구간별 차이 합)
+      let base = 0;
+      for (let i = 0; i < QUARTER_COUNT; i++) {
+        base += Math.abs((pk[i] || 0) - (rk[i] || 0)) + Math.abs((pm[i] || 0) - (rm[i] || 0));
+      }
 
       return {
         name: p.name,
@@ -135,11 +133,11 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
         pw: '', // 안전상 제외
         firstHit,
         base,
-        diff: base + adj,
-        halfHit,
-        totalHit,
+        diff: -hitCount,  // 점수 기반 정렬용 (높을수록 이기므로 음수로 반전)
+        halfHit: hitCount,  // 여기에 총 맞춘 개수 저장
+        totalHit: base,     // 동점시 오차 적은 사람 우선
       };
-    }).sort((a, b) => a.diff - b.diff || b.halfHit - a.halfHit || b.totalHit - a.totalHit);
+    }).sort((a, b) => a.diff - b.diff || a.totalHit - b.totalHit);
 
     return new Response(JSON.stringify({ result: db.result, rank }), {
       headers: { 'Content-Type': 'application/json' }
