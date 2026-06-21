@@ -310,6 +310,7 @@ export default function App() {
 
   // Betting Modal State (임시 접근용 팝업)
   const [showBattingModal, setShowBattingModal] = useState(false);
+  const [battingMatches, setBattingMatches] = useState(BATTING_MATCHES);
 
   // Notification Modal State
   const [showNotification, setShowNotification] = useState(false);
@@ -363,6 +364,28 @@ export default function App() {
       }
     }
   }, [isLoggedIn]);
+
+  // 월드컵 경기 일정 자동 크롤링
+  useEffect(() => {
+    const fetchSchedule = async () => {
+      try {
+        const response = await fetch('/api/batting/schedule');
+        if (response.ok) {
+          const data = await response.json();
+          if (data.matches && data.matches.length > 0) {
+            setBattingMatches(data.matches);
+          }
+        }
+      } catch (e) {
+        console.log('경기 일정 로드 실패, 기본값 사용');
+      }
+    };
+
+    fetchSchedule();
+    // 30분마다 업데이트
+    const interval = setInterval(fetchSchedule, 30 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Presence Tracking (Heartbeat)
   const [activeUsers, setActiveUsers] = useState<string[]>([]);
@@ -3700,7 +3723,7 @@ export default function App() {
               <BettingApp
                 onClose={() => setShowBattingModal(false)}
                 currentUser={loginName}
-                matches={BATTING_MATCHES}
+                matches={battingMatches}
               />
             </div>
           </div>
