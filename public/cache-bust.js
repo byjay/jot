@@ -1,7 +1,7 @@
 // Cache Bust Script
 (function () {
   // Build version - CHANGE THIS ON EVERY DEPLOY
-  const BUILD_VERSION = '2026.02.13.0820';
+  const BUILD_VERSION = '2026.06.21.1524';
   const STORAGE_KEY = 'jot_build_version';
 
   // Check if version changed
