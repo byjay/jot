@@ -447,12 +447,12 @@ async function load(){
   let segs='';for(let i=0;i<SEGS.length;i++){const a=(r1.k&&r1.k[i])||0,b=(r1.m&&r1.m[i])||0;if(a||b)segs+='<div class="sub">'+SEGS[i][0]+' 🇰🇷 '+a+' : '+b+' '+OPP.flag+'</div>';}
   let h='<div class="card"><div class="sub">🎯 실제 경기 결과 (쿼터별)</div>'+segs+'<div class="big" style="color:#fff;margin-top:6px">⚽ 최종 🇰🇷 '+tk+' : '+tm+' '+OPP.flag+'</div><div class="sub" style="margin-top:4px">⚡ 선제골: '+rfLabel+'</div></div>';
   if(!d.rank.length){root.innerHTML=h+'<div class="card"><div class="msg">제출자가 없습니다.</div></div>';return;}
-  h+='<div class="card"><span class="label" style="text-align:center;color:#ffd700;font-weight:700">📐 점수 산정 방식</span><div class="sub" style="text-align:left;line-height:1.7">최종 오차 = <b style="color:#9bb6ff">5구간(4쿼터+연장) 골차 합산</b> + <b style="color:#ffd700">선제골</b>(적중 <span class="hit">−1</span> / 빗나감 <span class="miss">+1</span>) · 작을수록 상위<br><b style="color:#ffd700">동점 시</b>: ① 전반·후반 합계 정확 → ② 전체 점수 정확 순</div></div>';
+  h+='<div class="card"><span class="label" style="text-align:center;color:#ffd700;font-weight:700">📐 점수 산정 방식</span><div class="sub" style="text-align:left;line-height:1.7"><b style="color:#4caf7d">가산제 (높을수록 이김)</b><br>① 정확한 쿼터: 쿼터당 <b>10점</b><br>② 전반 정확: <b>3점</b> | 후반 정확: <b>3점</b><br>③ 전체 점수 정확: <b>5점</b><br>④ 선제골 정확: <b>2점</b><br><b style="color:#ffd700">총점</b> = ①+②+③+④<br><b style="color:#ffd700">동점 시</b>: 보너스 많은 사람 우선</div></div>';
   h+='<div class="card"><table><tr><th>순위</th><th>이름</th><th>예상<br>🇰🇷:'+OPP.flag+'</th><th>선제골</th><th>오차(산정)</th></tr>';
   d.rank.forEach((p,i)=>{const cls=i===0?'rank1':'';let rk='<span class="rk">'+(i+1)+'</span>';if(i===0)rk='<span class="rk rk1">🥇</span>';else if(i===1)rk='<span class="rk rk2">🥈</span>';else if(i===2)rk='<span class="rk rk3">🥉</span>';
     const pf=p.first==='KOR'?'🇰🇷':p.first==='MEX'?OPP.flag:'-';let fcell='<span class="na">'+pf+'</span>';if(p.firstHit==='hit')fcell='<span class="hit">'+pf+' ✓−1</span>';else if(p.firstHit==='miss')fcell='<span class="miss">'+pf+' ✗+1</span>';
-    const fa=p.firstHit==='hit'?' −1':p.firstHit==='miss'?' +1':'';const pb=(p.halfHit?' 전후'+'✓'.repeat(p.halfHit):'')+(p.totalHit?' 전체✓':'');
-    h+='<tr class="'+cls+'"><td>'+rk+'</td><td>'+p.name+'</td><td>'+sumA(p.k)+':'+sumA(p.m)+'</td><td>'+fcell+'</td><td style="color:#ffd700">'+p.diff+'<div style="font-size:0.62rem;color:#899">구간'+p.base+fa+'<span style="color:#4caf7d">'+pb+'</span></div></td></tr>';});
+    const fa=p.firstHit==='hit'?' (+2)':p.firstHit==='miss'?' (0)':'';const pb=(p.halfHit?' 전후(+'+p.halfHit+')':'')+(p.totalHit?' 전체(+'+p.totalHit+')':'');
+    h+='<tr class="'+cls+'"><td>'+rk+'</td><td>'+p.name+'</td><td>'+sumA(p.k)+':'+sumA(p.m)+'</td><td>'+fcell+'</td><td style="color:#ffd700;font-weight:700;font-size:1.1rem">'+p.diff+'점<div style="font-size:0.65rem;color:#999;font-weight:400;margin-top:2px">쿼터('+Math.round(p.base*0.5)+'점)'+fa+'<span style="color:#4caf7d">'+pb+'</span></div></td></tr>';});
   h+='</table></div><div class="card" id="nextBox"><div class="sub">📅 다음 경기 일정 불러오는 중...</div></div>';
   root.innerHTML=h;TW(root);loadNext();
 }
@@ -618,14 +618,21 @@ export default {
       const rTk = sum(rk), rTm = sum(rm);
       const rank = db.predictions.map(p => {
         const pk = arrN(p.k), pm = arrN(p.m);
-        let base = 0; for (let i = 0; i < SN; i++) base += Math.abs(pk[i] - rk[i]) + Math.abs(pm[i] - rm[i]);
-        let firstHit = 'na', adj = 0;
-        if (rf && (p.first === 'KOR' || p.first === 'MEX')) { if (p.first === rf) { firstHit = 'hit'; adj = -1; } else { firstHit = 'miss'; adj = 1; } }
-        const h1 = ((pk[0] + pk[1]) === rH1k && (pm[0] + pm[1]) === rH1m) ? 1 : 0;
-        const h2 = ((pk[2] + pk[3]) === rH2k && (pm[2] + pm[3]) === rH2m) ? 1 : 0;
-        const totalHit = (sum(pk) === rTk && sum(pm) === rTm) ? 1 : 0;
-        return { name: p.name, k: pk, m: pm, first: p.first || null, firstHit, base, diff: base + adj, halfHit: h1 + h2, totalHit };
-      }).sort((a, b) => a.diff - b.diff || b.halfHit - a.halfHit || b.totalHit - a.totalHit);
+        // 가산제: 정확한 쿼터 개수 계산 (최대 5점)
+        let hitCount = 0;
+        for (let i = 0; i < SN; i++) {
+          if (pk[i] === rk[i] && pm[i] === rm[i]) hitCount++;
+        }
+        // 보너스 점수
+        const h1 = ((pk[0] + pk[1]) === rH1k && (pm[0] + pm[1]) === rH1m) ? 3 : 0; // 전반 정확
+        const h2 = ((pk[2] + pk[3]) === rH2k && (pm[2] + pm[3]) === rH2m) ? 3 : 0; // 후반 정확
+        const totalHit = (sum(pk) === rTk && sum(pm) === rTm) ? 5 : 0; // 전체 점수 정확
+        let firstHit = 'na', firstScore = 0;
+        if (rf && (p.first === 'KOR' || p.first === 'MEX')) { if (p.first === rf) { firstHit = 'hit'; firstScore = 2; } else { firstHit = 'miss'; firstScore = 0; } }
+        const base = hitCount * 10; // 기본: 쿼터당 10점
+        const totalScore = base + h1 + h2 + totalHit + firstScore;
+        return { name: p.name, k: pk, m: pm, first: p.first || null, firstHit, base: totalScore, diff: totalScore, halfHit: h1 + h2, totalHit };
+      }).sort((a, b) => b.diff - a.diff || b.halfHit - a.halfHit || b.totalHit - a.totalHit);
       return json(200, { result: db.result, rank });
     }
 
