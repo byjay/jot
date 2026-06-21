@@ -166,6 +166,7 @@ export interface BattingMatch {
   score?: { team1: number; team2: number };
   resultNotes?: string;
   image?: string;
+  hasOvertime?: boolean;  // 연장전 포함 여부 (기본값: false)
 }
 
 // 4쿼터(하이드레이션 브레이크) + 연장 = 5구간 예측

@@ -227,7 +227,7 @@ export function BettingApp({ onClose, currentUser, matches }: BettingAppProps) {
                       </tr>
                     </thead>
                     <tbody>
-                      {QUARTERS.map((q, idx) => (
+                      {(match?.hasOvertime !== false ? QUARTERS : QUARTERS.slice(0, 4)).map((q, idx) => (
                         <tr key={idx} className="border-t border-slate-500">
                           <td className="px-2 py-2 text-slate-300 text-[9px] font-bold">{q.name}</td>
                           <td className="px-1 py-1">
@@ -377,7 +377,7 @@ export function BettingApp({ onClose, currentUser, matches }: BettingAppProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {QUARTERS.map((q, idx) => (
+                  {(match?.hasOvertime !== false ? QUARTERS : QUARTERS.slice(0, 4)).map((q, idx) => (
                     <tr key={idx} className="border-t border-slate-500">
                       <td className="px-2 py-2 text-slate-300 text-[9px] font-bold">{q.name}</td>
                       <td className="px-1 py-1">
