@@ -512,11 +512,11 @@ export default {
     const hasLogin = /jot_user=/i.test(cookies);
     const loginUser = cookies.match(/jot_user=([^;]*)/)?.[1];
 
-    // /bat 기본 경로에 비로그인 접속 → 로그인 페이지로 리다이렉트
+    // /bat 기본 경로에 비로그인 접속 → 로그인 페이지로 리다이렉트 (배팅 컨텍스트 포함)
     if ((path === '/' || path === '') && m === 'GET' && !hasLogin) {
       return new Response('Redirecting to login...', {
         status: 302,
-        headers: { 'Location': 'https://jot.blogreet.com/?login=required' }
+        headers: { 'Location': 'https://jot.blogreet.com/?from=bat&next=%2Fbat' }
       });
     }
 

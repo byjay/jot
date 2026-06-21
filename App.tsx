@@ -260,8 +260,19 @@ export default function App() {
     }
   }, []);
 
+  // 배팅 모드 감지 (from=bat 파라미터)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('from') === 'bat') {
+      setIsBattingMode(true);
+      // 파라미터 정리 (히스토리 깔끔하게)
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
+
   // Navigation State
   const [activeTab, setActiveTab] = useState<'home' | 'ledger' | 'stats' | 'community' | 'admin' | 'all'>('home');
+  const [isBattingMode, setIsBattingMode] = useState(false); // /bat에서 로그인 리다이렉트된 경우
 
   // Data State
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -1963,6 +1974,11 @@ export default function App() {
     loginNotificationCheckedRef.current = false;
     setFilterContent(memberName);
     await logActivity('LOGIN', { member: memberName }, memberName);
+
+    // 배팅 모드면 /bat으로 리다이렉트
+    if (isBattingMode) {
+      window.location.href = '/bat';
+    }
   };
 
   const handleLogout = () => {
@@ -2104,11 +2120,16 @@ export default function App() {
           <div className="mx-auto mb-5 flex h-[60px] w-[60px] items-center justify-center rounded-[22px] bg-slate-950 text-[#FEE500] shadow-[0_14px_30px_rgba(15,23,42,0.18)]">
             <span className="material-icons-round text-[32px]">lock_open</span>
           </div>
-          <p className="mb-2 text-[11px] font-black uppercase tracking-[0.26em] text-[#03C75A]">Private Ledger App</p>
-          <h1 className="mb-2 text-[32px] font-black leading-none tracking-tight text-slate-950">사이좋계</h1>
+          <p className="mb-2 text-[11px] font-black uppercase tracking-[0.26em] text-[#03C75A]">{isBattingMode ? '⚽ World Cup' : 'Private Ledger App'}</p>
+          <h1 className="mb-2 text-[32px] font-black leading-none tracking-tight text-slate-950">
+            {isBattingMode ? '사이좋계 월드컵 이벤트' : '사이좋계'}
+          </h1>
           <p className="mb-6 text-sm font-bold leading-relaxed text-slate-500">
-            함께 쓰는 장부, 일정, 공지를<br />
-            한 화면에서 빠르게 확인합니다.
+            {isBattingMode ? (
+              <>한국 vs 남아공<br />⚽ 쿼터별 골 예측 게임</>
+            ) : (
+              <>함께 쓰는 장부, 일정, 공지를<br />한 화면에서 빠르게 확인합니다.</>
+            )}
           </p>
 
           <input
