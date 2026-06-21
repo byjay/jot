@@ -26,17 +26,6 @@ export const CONTENT_NORMALIZE_MAP: Record<string, string> = {
 // 배팅 경기 및 경품 정의
 export const BATTING_MATCHES = [
   {
-    id: 2,
-    title: '⚽ 2026 FIFA 월드컵 | A조 조별리그 최종전',
-    team1: '🇰🇷 대한민국',
-    team2: '🇿🇦 남아공',
-    startTime: '2026-06-25 10:00',
-    location: '몬테레이 스타디움, 멕시코',
-    description: 'A조 조별리그 최종전 - 조 1·2위 경쟁을 결정하는 경기',
-    status: 'upcoming' as const,
-    hasOvertime: false  // 48강(조별리그)은 연장전 없음
-  },
-  {
     id: 1,
     title: '⚽ 2026 FIFA 월드컵 | A조 2경기',
     team1: '🇰🇷 대한민국',
@@ -48,6 +37,17 @@ export const BATTING_MATCHES = [
     score: { team1: 0, team2: 1 },
     resultNotes: '김승규 GK 실수로 Romo 득점 (6월 19일 한국시간)',
     hasOvertime: false  // 조별리그는 연장전 없음
+  },
+  {
+    id: 2,
+    title: '⚽ 2026 FIFA 월드컵 | A조 조별리그 최종전',
+    team1: '🇰🇷 대한민국',
+    team2: '🇿🇦 남아공',
+    startTime: '2026-06-25 10:00',
+    location: '몬테레이 스타디움, 멕시코',
+    description: 'A조 조별리그 최종전 - 조 1·2위 경쟁을 결정하는 경기',
+    status: 'upcoming' as const,
+    hasOvertime: false  // 48강(조별리그)은 연장전 없음
   }
 ];
 
