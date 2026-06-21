@@ -18,6 +18,7 @@ export function BettingApp({ onClose, currentUser, matches }: BettingAppProps) {
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
+  const [showScoringGuide, setShowScoringGuide] = useState(false);
   const [predictions_input, setPredictionsInput] = useState<{ k: number[], m: number[], first?: string }>({
     k: Array(5).fill(0),
     m: Array(5).fill(0),
@@ -132,12 +133,21 @@ export function BettingApp({ onClose, currentUser, matches }: BettingAppProps) {
             <h1 className="text-2xl font-black mt-2">사이좋계</h1>
             <p className="text-xs text-amber-100 mt-1">2026 FIFA 월드컵 4쿼터 예측</p>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 hover:bg-white/20 rounded-full transition"
-          >
-            <span className="material-icons-round text-2xl">close</span>
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setShowScoringGuide(true)}
+              className="p-2 hover:bg-white/20 rounded-full transition"
+              title="점수 계산 방식"
+            >
+              <span className="material-icons-round text-2xl">info</span>
+            </button>
+            <button
+              onClick={onClose}
+              className="p-2 hover:bg-white/20 rounded-full transition"
+            >
+              <span className="material-icons-round text-2xl">close</span>
+            </button>
+          </div>
         </div>
 
         {/* 경기 정보 */}
@@ -418,6 +428,74 @@ export function BettingApp({ onClose, currentUser, matches }: BettingAppProps) {
           </div>
         )}
       </div>
+
+      {/* 점수 계산 방식 모달 */}
+      {showScoringGuide && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="bg-slate-900 rounded-2xl p-6 max-w-md w-full mx-4 border border-amber-500/30 max-h-[80vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-black text-amber-400">⚽ 점수 계산 방식</h2>
+              <button
+                onClick={() => setShowScoringGuide(false)}
+                className="p-1 hover:bg-slate-800 rounded transition"
+              >
+                <span className="material-icons-round text-xl text-slate-400">close</span>
+              </button>
+            </div>
+
+            <div className="space-y-4 text-sm text-slate-200">
+              {/* 기본 점수 */}
+              <div className="bg-slate-800 rounded-lg p-3 border-l-4 border-blue-500">
+                <div className="font-bold text-blue-400 mb-1">📌 기본점수</div>
+                <p className="text-xs">각 쿼터를 정확히 맞춘 개수</p>
+                <p className="text-xs text-amber-300 mt-1">예: 4쿼터 맞춤 = 4점</p>
+              </div>
+
+              {/* 선제골 */}
+              <div className="bg-slate-800 rounded-lg p-3 border-l-4 border-yellow-500">
+                <div className="font-bold text-yellow-400 mb-1">⚡ 선제골 (+1점)</div>
+                <p className="text-xs">선제골을 한 팀을 정확히 예측</p>
+              </div>
+
+              {/* 전반전 */}
+              <div className="bg-slate-800 rounded-lg p-3 border-l-4 border-purple-500">
+                <div className="font-bold text-purple-400 mb-1">🏃 전반전 (+1점)</div>
+                <p className="text-xs">1,2쿼터 합계를 정확히 예측</p>
+              </div>
+
+              {/* 후반전 */}
+              <div className="bg-slate-800 rounded-lg p-3 border-l-4 border-green-500">
+                <div className="font-bold text-green-400 mb-1">🏃 후반전 (+1점)</div>
+                <p className="text-xs">3,4쿼터 합계를 정확히 예측</p>
+              </div>
+
+              {/* 전체점수 */}
+              <div className="bg-slate-800 rounded-lg p-3 border-l-4 border-red-500">
+                <div className="font-bold text-red-400 mb-1">🎯 전체점수 (+1점)</div>
+                <p className="text-xs">전체 합계를 정확히 예측</p>
+              </div>
+
+              {/* 최대 점수 */}
+              <div className="bg-gradient-to-r from-amber-900 to-yellow-900 rounded-lg p-3 border border-amber-500">
+                <div className="font-bold text-amber-300 mb-2">🏆 최대점수: 9점</div>
+                <ul className="text-xs space-y-1 text-amber-100">
+                  <li>✅ 5쿼터 모두 맞춤 = 5점</li>
+                  <li>✅ 선제골 맞춤 = +1점</li>
+                  <li>✅ 전반전 맞춤 = +1점</li>
+                  <li>✅ 후반전 맞춤 = +1점</li>
+                  <li>✅ 전체점수 맞춤 = +1점</li>
+                </ul>
+              </div>
+
+              {/* 동점 */}
+              <div className="bg-slate-800 rounded-lg p-3 border-l-4 border-slate-500">
+                <div className="font-bold text-slate-400 mb-1">🤝 동점 처리</div>
+                <p className="text-xs">총점이 같으면 오차가 적은 사람이 우승!</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
