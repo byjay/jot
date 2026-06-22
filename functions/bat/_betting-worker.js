@@ -104,6 +104,33 @@ async function fetchNextKorea() {
   }
   return null;
 }
+// 실시간 경기 결과 (TheSportsDB). 종료된 경기의 최종 스코어만 신뢰. 쿼터별은 API 미제공 → detail:false
+async function fetchResult(fx) {
+  try {
+    const r = await fetch(`${SPORTSDB}/lookupevent.php?id=${fx.idEvent}`, { cf: { cacheTtl: 60 } });
+    if (!r.ok) return null;
+    const e = (((await r.json()).events) || [])[0];
+    if (!e) return null;
+    const hs = parseInt(e.intHomeScore), as = parseInt(e.intAwayScore);
+    if (isNaN(hs) || isNaN(as)) return null;
+    const st = (e.strStatus || '').toUpperCase();
+    const finished = /FT|FINISH|AET|PEN|MATCH FINISHED/.test(st);
+    const korHome = e.strHomeTeam === 'South Korea';
+    return { finalK: korHome ? hs : as, finalM: korHome ? as : hs, finished, status: e.strStatus || '' };
+  } catch { return null; }
+}
+// 결과 자동 반영: 관리자가 쿼터 상세를 직접 입력(detail:true)했으면 덮어쓰지 않음
+async function syncResult(env, tenant, fx) {
+  const res = await fetchResult(fx);
+  if (!res || !res.finished) return { ok: false, reason: res ? ('경기 진행/예정 (' + res.status + ')') : 'API 결과 없음' };
+  const db = await loadDB(env, tenant);
+  if (db.result && db.result.detail === true) return { ok: false, reason: '관리자 상세결과 우선(자동 미반영)', result: db.result };
+  const prevFirst = (db.result && (db.result.first === 'KOR' || db.result.first === 'MEX')) ? db.result.first : 'NONE';
+  db.result = { k: [0, 0, 0, 0, 0], m: [0, 0, 0, 0, 0], first: prevFirst, finalK: res.finalK, finalM: res.finalM, detail: false, source: 'api', ts: Date.now() };
+  await saveDB(env, tenant, db);
+  await logEvent(env, tenant, `📡 실시간 결과 자동반영: 🇰🇷 ${res.finalK} : ${res.finalM} (${res.status})`);
+  return { ok: true, result: db.result };
+}
 async function syncFixture(env) {
   let cur = null; try { cur = await env.BAT_KV.get('fixture', 'json'); } catch {}
   const now = Date.now();
@@ -249,10 +276,9 @@ ${scoreboardHTML(fx)}
   <div class="big" id="countdown" style="margin:6px 0">--:--:--</div>
   <div class="sub" id="dlInfo">마감: ${fx.deadlineLabel}</div>
 </div>
-<div class="card">
-  <span class="label">👤 내 이름</span>
-  <input type="text" id="name" placeholder="이름을 입력하세요" maxlength="10">
-  <div class="sub" style="text-align:left;margin-top:6px">※ 처음 한 번만 이름 입력 — 이 기기가 기억합니다. 다음부턴 예측만 입력해 전송. 수정은 같은 이름으로 다시 제출.</div>
+<div class="card" id="nameCard">
+  <span class="label">👤 <span id="whoName">내 이름</span> <button onclick="logout()" style="float:right;background:none;border:1px solid #456;color:#9bb6ff;border-radius:6px;font-size:0.7rem;padding:3px 8px;cursor:pointer">↩ 다른 이름</button></span>
+  <input type="hidden" id="name">
   <div class="sub" id="editMsg" style="text-align:left;margin-top:4px"></div>
 </div>
 <div class="card">
@@ -274,18 +300,35 @@ ${scoreboardHTML(fx)}
   <div class="modal-box">
     <div class="label" style="text-align:center;color:#ffd700;font-weight:700;font-size:1rem">📐 점수 산정 방식</div>
     <div class="sub" style="text-align:left;line-height:1.9;margin-top:8px">
-      <b style="color:#ffd700">점수가 높을수록 이깁니다.</b> (정확히 맞출수록 점수 획득)<br><br>
-      <b style="color:#9bb6ff">① 구간 점수</b> = 각 쿼터에서 한국·${OK} 골수를 맞히면 <span class="hit">각 +1점</span><br>
-      <b style="color:#9bb6ff">② 선제골</b> 적중 시 <span class="hit">+2점</span> (틀리면 0)<br><br>
-      <b style="color:#ffd700">동점이면</b><br>
-      ⅰ. <b>전·후반 점수</b>를 정확히 맞춘 사람 우선<br>
-      ⅱ. 그 다음 <b>전체(최종) 점수</b> 맞춘 사람 우선
+      <b style="color:#ff5252;font-size:1.05rem">🥇 1등 = 최종 점수를 맞힌 사람</b><br>
+      최종 스코어(예 🇰🇷 2 : 1 ${OK})만 맞으면 <b>쿼터가 다 틀려도</b> 최상위입니다.<br><br>
+      <b style="color:#ffd700">최종 점수를 맞힌 사람이 여러 명이면</b> — 아래로 순위를 가립니다.<br>
+      <b style="color:#9bb6ff">① 쿼터별 점수</b> = 각 쿼터 한국·${OK} 골수 정확히 맞히면 <span class="hit">각 +1점</span><br>
+      <b style="color:#9bb6ff">② 선제골</b> 적중 시 <span class="hit">+2점</span><br>
+      <b style="color:#9bb6ff">③ 전·후반 합계</b> 정확 시 추가 우선<br><br>
+      <span style="color:#778">최종 점수를 못 맞힌 사람은 위 가산점 순으로 그 아래 정렬됩니다.</span>
     </div>
     <button class="btn btn-gold" onclick="document.getElementById('rulesModal').classList.remove('on')" style="margin-top:14px">닫기</button>
   </div>
 </div>
 <div class="nav" style="margin-top:14px"><a href="${base}/board">👀 전체 배팅 현황</a> · <a href="${base}/result">🏅 결과/순위</a> · <a href="${base}/admin">🔒 관리자</a></div>
 <div class="footer">${cfg.title}</div>
+<div class="modal on" id="loginModal" style="z-index:200">
+  <div class="modal-box" style="text-align:center;max-width:340px">
+    <div class="label" style="color:#ff5252;font-weight:800;font-size:1.25rem;text-align:center">⚽ ${cfg.title}</div>
+    <div class="sub" style="margin:12px 0 8px">이름을 입력하고 로그인하세요</div>
+    <input type="text" id="loginName" placeholder="이름" maxlength="10" style="text-align:center;font-size:1.1rem" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="btn btn-gold" onclick="doLogin()" style="margin-top:14px">🔓 로그인하세요</button>
+    <button class="btn" onclick="showSchedule()" style="margin-top:8px">📅 다음게임 일정보기</button>
+  </div>
+</div>
+<div class="modal" id="schedModal" onclick="if(event.target===this)this.classList.remove('on')">
+  <div class="modal-box">
+    <div class="label" style="text-align:center;color:#ffd700;font-weight:700">📅 대한민국 경기 일정</div>
+    <div id="schedBox" class="sub" style="text-align:left;line-height:1.8;margin-top:10px">불러오는 중…</div>
+    <button class="btn btn-gold" onclick="document.getElementById('schedModal').classList.remove('on')" style="margin-top:14px">닫기</button>
+  </div>
+</div>
 </div>
 <script>
 const BASE='${base}', DEADLINE=${fx.deadlineMs}, OPP={flag:'${OF}',ko:'${OK}'}, HASET=${fx.hasET ? 'true' : 'false'};
@@ -325,9 +368,20 @@ async function loadMine(){
   }catch(e){set('불러오기 실패','#e06b6b');}
 }
 syncFirst();
-let _ep=new URLSearchParams(location.search).get('edit');
-if(!_ep){try{_ep=localStorage.getItem('betName')||'';}catch(e){}}
-if(_ep){document.getElementById('name').value=_ep;setTimeout(loadMine,500);}
+function enterName(nm){document.getElementById('name').value=nm;document.getElementById('whoName').textContent=nm+'님';document.getElementById('loginModal').classList.remove('on');setTimeout(loadMine,300);}
+function doLogin(){const n=document.getElementById('loginName').value.trim();if(!n){alert('이름을 입력하세요');return;}try{localStorage.setItem('betName',n);}catch(e){}enterName(n);}
+function logout(){try{localStorage.removeItem('betName');}catch(e){}location.href=BASE+'/';}
+async function showSchedule(){const b=document.getElementById('schedBox');document.getElementById('schedModal').classList.add('on');b.textContent='불러오는 중…';
+  try{const d=await (await fetch(BASE+'/api/search-next')).json();const ev=(d.events||[]).slice(0,6);
+    if(!ev.length){b.innerHTML='다가오는 경기 정보를 찾지 못했습니다.';return;}
+    const W=['일','월','화','수','목','금','토'];let h='';
+    for(const e of ev){const k=new Date(e.kickoffMs+9*3600000);const wd=W[k.getUTCDay()];const dd=k.getUTCFullYear()+'.'+String(k.getUTCMonth()+1).padStart(2,'0')+'.'+String(k.getUTCDate()).padStart(2,'0');
+      h+='<div style="padding:6px 0;border-bottom:1px solid #2a3550">🇰🇷 한국 vs '+e.oppFlag+' '+e.oppKo+'<br><span style="color:#9bb6ff">'+dd+' ('+wd+') '+e.timeKST+' KST</span></div>';}
+    b.innerHTML=h;TW(b);
+  }catch(e){b.innerHTML='일정을 불러오지 못했습니다.';}}
+(function(){let nm='';const ep=new URLSearchParams(location.search).get('edit');if(ep)nm=ep;else{try{nm=localStorage.getItem('betName')||'';}catch(e){}}
+  if(nm)enterName(nm);else setTimeout(()=>{const li=document.getElementById('loginName');if(li)li.focus();},150);
+})();
 async function submit(){
   if(Date.now()>DEADLINE){alert('등록이 마감되었습니다.');return;}
   const name=document.getElementById('name').value.trim();if(!name){alert('이름을 입력하세요!');return;}
@@ -498,9 +552,10 @@ ${headerHTML('🏅 정확도 순위', fx, cfg.title)}
 <script>
 const BASE='${base}', OPP={flag:'${OF}',ko:'${OK}'};
 async function load(){
+  try{await fetch(BASE+'/api/sync-result');}catch(e){} // 실시간 스포츠 API 최종 스코어 자동 반영
   const r=await fetch(BASE+'/api/rank');const d=await r.json();const root=document.getElementById('root');
-  if(!d.result){root.innerHTML='<div class="card"><div class="msg">⏳ 아직 경기 결과가 입력되지 않았습니다.<br><br>경기 종료 후 관리자가 쿼터별 결과를 입력하면<br>자동으로 순위가 확정됩니다.</div></div>';TW(root);return;}
-  const r1=d.result;const tk=sumA(r1.k),tm=sumA(r1.m);
+  if(!d.result){root.innerHTML='<div class="card"><div class="msg">⏳ 아직 경기 결과가 없습니다.<br><br>경기가 종료되면 실시간 스포츠 API로 최종 점수가<br>자동 반영되어 순위가 확정됩니다.<br>(관리자가 쿼터별 상세를 입력하면 동순위가 더 정밀해집니다)</div></div>';TW(root);return;}
+  const r1=d.result;const tk=(typeof r1.finalK==='number')?r1.finalK:sumA(r1.k),tm=(typeof r1.finalM==='number')?r1.finalM:sumA(r1.m);
   const rfLabel=r1.first==='KOR'?'🇰🇷 한국':r1.first==='MEX'?OPP.flag+' '+OPP.ko:'없음/무득점';
   let segs='';for(let i=0;i<SEGS.length;i++){const a=(r1.k&&r1.k[i])||0,b=(r1.m&&r1.m[i])||0;if(a||b)segs+='<div class="sub">'+SEGS[i][0]+' 🇰🇷 '+a+' : '+b+' '+OPP.flag+'</div>';}
   let h='<div class="card"><div class="sub">🎯 실제 경기 결과 (쿼터별)</div>'+segs+'<div class="big" style="color:#fff;margin-top:6px">⚽ 최종 🇰🇷 '+tk+' : '+tm+' '+OPP.flag+'</div><div class="sub" style="margin-top:4px">⚡ 선제골: '+rfLabel+'</div></div>';
@@ -558,6 +613,8 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
       await syncFixture(env);
+      // 종료된 경기 최종 스코어 실시간 자동 반영 (씨스타)
+      try { const fx0 = await loadFixture(env); await syncResult(env, 'sista', fx0); } catch {}
       // 다음 경기(32강 등) 상대 확정 시 자동 공지 — 씨스타, 관리자 공지 없을 때만
       try {
         const fx = await loadFixture(env);
@@ -595,6 +652,7 @@ export default {
 
     if (path === '/api/fixture' && m === 'GET') return json(200, fx);
     if (path === '/api/sync' && m === 'GET') return json(200, await syncFixture(env));
+    if (path === '/api/sync-result' && m === 'GET') return json(200, await syncResult(env, tenant, fx));
     if (path === '/api/notice' && m === 'GET') return json(200, (await loadNotice(env, tenant)) || {});
     if (path === '/api/stats' && m === 'GET') { const db = await loadDB(env, tenant); return json(200, computeStats(db.predictions)); }
     if (path === '/api/log' && m === 'GET') { try { return json(200, (await env.BAT_KV.get(kvKey(tenant, 'log'), 'json')) || []); } catch { return json(200, []); } }
@@ -691,7 +749,7 @@ export default {
       if (!needAdmin(pin)) return json(403, { ok: false, error: '관리자 비밀번호 불일치' });
       const rf = (first === 'KOR' || first === 'MEX') ? first : 'NONE';
       const rk2 = arrN(k), rm2 = arrN(mm); if (!fx.hasET) { rk2[SN - 1] = 0; rm2[SN - 1] = 0; }
-      const db = await loadDB(env, tenant); db.result = { k: rk2, m: rm2, first: rf };
+      const db = await loadDB(env, tenant); db.result = { k: rk2, m: rm2, first: rf, finalK: sum(rk2), finalM: sum(rm2), detail: true, source: 'admin' };
       await saveDB(env, tenant, db);
       await logEvent(env, tenant, `🎯 결과 입력: 🇰🇷 ${sum(arrN(k))} : ${sum(arrN(mm))} (선제골 ${rf})`);
       return json(200, { ok: true });
@@ -717,38 +775,29 @@ export default {
       if (!db.result) return json(200, { result: null, rank: [] });
       const r = db.result, rk = arrN(r.k), rm = arrN(r.m);
       const rf = (r.first === 'KOR' || r.first === 'MEX') ? r.first : null;
+      // 쿼터 상세 입력 여부 (API 최종점수만 들어온 경우 detail=false → 쿼터/전후반 채점 생략)
+      const hasDetail = r.detail !== false;
+      // 최종(전체) 점수: API/관리자가 명시한 finalK/finalM 우선, 없으면 쿼터 합
+      const rTk = (typeof r.finalK === 'number') ? r.finalK : sum(rk);
+      const rTm = (typeof r.finalM === 'number') ? r.finalM : sum(rm);
       const rH1k = rk[0] + rk[1], rH1m = rm[0] + rm[1], rH2k = rk[2] + rk[3], rH2m = rm[2] + rm[3];
-      const rTk = sum(rk), rTm = sum(rm);
-      let rank = db.predictions.map(p => {
+      const rank = db.predictions.map(p => {
         const pk = arrN(p.k), pm = arrN(p.m);
-        // 가산점: 각 쿼터에서 한국·상대 골수를 정확히 맞히면 각 +1점 (연장 없으면 연장 구간 제외)
-        let pts = 0, segHit = 0;
-        for (let i = 0; i < SN; i++) {
-          if (i === SN - 1 && !fx.hasET) continue;
-          if (pk[i] === rk[i]) { pts++; segHit++; }
-          if (pm[i] === rm[i]) { pts++; segHit++; }
+        const totalHit = (sum(pk) === rTk && sum(pm) === rTm) ? 1 : 0; // ★ 최종 점수 정확 = 1등 자격 (쿼터 무관)
+        // 가산점(동순위 정렬용): 쿼터 정확 각 +1, 선제골 +2 — 쿼터 상세가 있을 때만
+        let pts = 0, segHit = 0, h1 = 0, h2 = 0, firstHit = 'na';
+        if (hasDetail) {
+          for (let i = 0; i < SN; i++) {
+            if (i === SN - 1 && !fx.hasET) continue;
+            if (pk[i] === rk[i]) { pts++; segHit++; }
+            if (pm[i] === rm[i]) { pts++; segHit++; }
+          }
+          h1 = ((pk[0] + pk[1]) === rH1k && (pm[0] + pm[1]) === rH1m) ? 1 : 0;
+          h2 = ((pk[2] + pk[3]) === rH2k && (pm[2] + pm[3]) === rH2m) ? 1 : 0;
+          if (rf && (p.first === 'KOR' || p.first === 'MEX')) { if (p.first === rf) { firstHit = 'hit'; pts += 2; } else firstHit = 'miss'; }
         }
-        let firstHit = 'na', firstScore = 0;
-        if (rf && (p.first === 'KOR' || p.first === 'MEX')) { if (p.first === rf) { firstHit = 'hit'; firstScore = 1; } else firstHit = 'miss'; } // 선제골 적중
-        const h1 = ((pk[0] + pk[1]) === rH1k && (pm[0] + pm[1]) === rH1m) ? 1 : 0;
-        const h2 = ((pk[2] + pk[3]) === rH2k && (pm[2] + pm[3]) === rH2m) ? 1 : 0;
-        const totalHit = (sum(pk) === rTk && sum(pm) === rTm) ? 1 : 0;
-        return { name: p.name, k: pk, m: pm, first: p.first || null, firstHit, pts, segHit, halfHit: h1 + h2, totalHit, firstScore };
-      });
-
-      // 🏆 1등: 최종 점수(최종 스코어)를 맞춘 사람만 (쿼터는 상관없음)
-      const winners = rank.filter(r => r.totalHit === 1);
-      const nonWinners = rank.filter(r => r.totalHit !== 1);
-
-      if (winners.length > 0) {
-        // 1등이 여러 명: 모두 1등 (쿼터는 상관없음, 선제골도 상관없음)
-        // 같은 1등들은 순서 유지 또는 선제골로만 구분 가능
-        nonWinners.sort((a, b) => b.pts - a.pts || b.halfHit - a.halfHit || b.segHit - a.segHit);
-        rank = [...winners, ...nonWinners];
-      } else {
-        // 1등이 없으면 모든 사람을 총점으로 정렬
-        rank.sort((a, b) => b.pts - a.pts || b.halfHit - a.halfHit || b.segHit - a.segHit);
-      }
+        return { name: p.name, k: pk, m: pm, first: p.first || null, firstHit, pts, segHit, halfHit: h1 + h2, totalHit };
+      }).sort((a, b) => b.totalHit - a.totalHit || b.pts - a.pts || b.halfHit - a.halfHit || b.segHit - a.segHit);
       return json(200, { result: db.result, rank });
     }
 

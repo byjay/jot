@@ -33,7 +33,9 @@ npm run deploy        # = vite build → wrangler pages deploy dist --project-na
 | 구간 정의(쿼터/전후반/세트…) | `const SEGS = [...]` |
 | 대진·팀·국기 | `scoreboardHTML`, `NATIONS`, 대진소스 `KOREA_ID/fetchNextKorea/DEFAULT_FX` |
 | 마감 규칙 | `decorate()` 의 `deadlineMs = kickoffMs + 300000` (킥오프+5분) |
-| 채점/동점 우선순위 | `/api/rank` (구간오차합 + 선제골 ± + 전후/전체 정확) |
+| 채점/동점 우선순위 | `/api/rank` — **🥇 최종 점수 정확 = 1등(쿼터 무관)**, 동순위는 쿼터정확+선제골+전후반합 가산점순 |
+| 실시간 결과 연동 | `fetchResult`/`syncResult` (TheSportsDB 최종 스코어 자동) · `/api/sync-result` (결과 페이지 진입 시 자동 호출 + cron) · 관리자 쿼터 상세 입력 시 `detail:true`로 우선 |
+| 로그인 흐름 | 첫 진입 = 로그인 모달(제목+이름+로그인 버튼+다음게임 일정보기). 이름 localStorage 기억 → 재방문 시 점수만 입력. 비밀번호 전면 제거 |
 | KV 바인딩명 | `env.BAT_KV` (wrangler.toml과 일치) |
 
 ## ⚠️ 주의
