@@ -676,7 +676,14 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     let path = url.pathname, tenant = 'sista', base = MOUNT;
-    if (MOUNT && (path === MOUNT || path.startsWith(MOUNT + '/'))) path = path.slice(MOUNT.length) || '/';
+
+    // bat.blogreet.com 전용 도메인 처리
+    if (url.hostname === 'bat.blogreet.com' || url.hostname === 'www.bat.blogreet.com') {
+      base = '';  // bat.blogreet.com은 루트에서 시작
+      path = url.pathname;
+    } else if (MOUNT && (path === MOUNT || path.startsWith(MOUNT + '/'))) {
+      path = path.slice(MOUNT.length) || '/';
+    }
     const tm = path.match(/^\/t\/([a-zA-Z0-9_-]{1,30})(\/.*)?$/);
     if (tm) { tenant = tm[1].toLowerCase(); base = MOUNT + '/t/' + tenant; path = tm[2] || '/'; }
     const m = request.method;
