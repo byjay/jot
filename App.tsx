@@ -250,7 +250,9 @@ export default function App() {
     const storedVersion = localStorage.getItem('app_build_version');
     if (storedVersion !== BUILD_VERSION) {
       console.log('[App] Version mismatch, clearing cache...');
+      // 전체 localStorage 정리 (오래된 거래 내역 캐시 제거)
       localStorage.removeItem('jot_ledger');
+      localStorage.removeItem('app_build_version');
       localStorage.setItem('app_build_version', BUILD_VERSION);
       // Force reload once to ensure fresh assets
       if (!sessionStorage.getItem('reloaded_once')) {
@@ -2141,7 +2143,11 @@ export default function App() {
 
       const balanced = calculateBalances(normalized);
       setTransactions(balanced);
+
+      // DB 저장 후 localStorage 완전 초기화 (오래된 캐시 제거)
       await saveLedger(balanced, false, verifiedPassword);
+      localStorage.removeItem('jot_ledger'); // DB 저장 완료 후 캐시 제거
+
       return true;
     } catch (error) {
       console.error('Failed to update transactions:', error);
