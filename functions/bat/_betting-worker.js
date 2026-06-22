@@ -7,7 +7,7 @@
 const SEGS = [['1쿼터',"전반 0-23'"],['2쿼터',"전반 23-45'"],['3쿼터',"후반 45-68'"],['4쿼터',"후반 68-90'"],['연장',"90-120'"]];
 const SN = SEGS.length;
 const KOREA_ID = '134517';
-const MOUNT = '/bat'; // jot Pages 마운트 경로
+const MOUNT = '/bat';
 const SPORTSDB = 'https://www.thesportsdb.com/api/v1/json/3';
 const DEFAULT_FX = { idEvent: '2391748', oppName: 'South Africa', oppKo: '남아공', oppFlag: '🇿🇦', kickoffMs: Date.UTC(2026, 5, 25, 1, 0, 0), dateEvent: '2026-06-25' };
 
@@ -173,7 +173,7 @@ const STYLE = `
 @import url('https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#0a0e1a;color:#f0f0f0;font-family:'Noto Sans KR',sans-serif;min-height:100vh;padding:8px}
-.wrap{max-width:560px;margin:0 auto}
+.wrap{max-width:420px;margin:0 auto}
 .header{text-align:center;padding:6px 0 4px}
 .title{font-family:'Black Han Sans',sans-serif;font-size:1.3rem;letter-spacing:1px;color:#ff3b3b;text-shadow:0 0 14px rgba(255,59,59,.4);margin-bottom:6px}
 .info{font-size:0.72rem;color:#aab;letter-spacing:0.5px}
@@ -229,9 +229,11 @@ tr.rank1 td{background:rgba(255,215,0,0.08)}
 .statbox .k{font-size:0.72rem;color:#aab;margin-top:2px}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
 .modal.on{display:flex}
-.modal-box{background:#141929;border:1px solid #ffd700;border-radius:12px;padding:18px 16px;max-width:440px;width:100%;max-height:85vh;overflow:auto}
-.ball-wrap{text-align:center;margin:2px 0 0}
-.ball{display:inline-block;font-size:2rem;line-height:1;animation:spin 1.8s linear infinite;filter:drop-shadow(0 0 14px rgba(255,215,0,.55))}
+.modal-box{background:#141929;border:1px solid #ffd700;border-radius:12px;padding:18px 16px;max-width:400px;width:100%;max-height:85vh;overflow:auto}
+.ball-wrap{display:flex;justify-content:center;gap:34px;padding-top:26px;margin:0 0 4px}
+.ball{display:inline-block;font-size:2rem;line-height:1;animation:bounce .8s cubic-bezier(.5,0,.5,1) infinite;filter:drop-shadow(0 5px 5px rgba(0,0,0,.55))}
+.ball.b2{animation-delay:.4s}
+@keyframes bounce{0%,100%{transform:translateY(-24px) scaleY(1)}45%{transform:translateY(0) scaleY(1)}50%{transform:translateY(0) scaleY(.82) scaleX(1.14)}55%{transform:translateY(0) scaleY(1)}}
 @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 img.emoji{height:1em;width:1em;margin:0 .05em 0 .1em;vertical-align:-0.12em;object-fit:contain}
 .flag img.emoji{height:1em;width:1.32em}
@@ -248,10 +250,9 @@ function tsKst(ts){if(!ts)return '-';const d=new Date(ts+9*3600000),p=n=>String(
 
 function headerHTML(subtitle, fx, title) {
   return `<div class="header">
-    <div class="ball-wrap"><span class="ball">⚽</span></div>
+    <div class="ball-wrap"><span class="ball">⚽</span><span class="ball b2">⚽</span></div>
     <div class="title">${title}</div>
     ${subtitle ? `<div class="info" style="color:#ffd700;margin-top:4px">${subtitle}</div>` : ''}
-    <div class="info">${fx.matchInfo}</div>
   </div>`;
 }
 function scoreboardHTML(fx) {
@@ -267,63 +268,48 @@ function pageHome(fx, cfg, base) {
   const OF = fx.oppFlag, OK = fx.oppKo;
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>${cfg.title} - 예측 입력</title>${STYLE}</head><body><div class="wrap" style="padding:8px;gap:8px">
+<title>${cfg.title} - 예측 입력</title>${STYLE}</head><body><div class="wrap">
 ${headerHTML('', fx, cfg.title)}
+<div class="card" style="background:linear-gradient(135deg,#3a2f0a,#5a4810);border-color:#ffd700;text-align:center;padding:14px">
+  <div style="font-size:1.8rem;margin-bottom:8px">🏆 1등 상품 🎁</div>
+  <div style="font-size:1.2rem;font-weight:700;color:#ffd700;margin-bottom:4px">배달의민족 상품권</div>
+  <div style="font-size:2rem;font-weight:700;color:#ff9800">₩50,000</div>
+</div>
 ${scoreboardHTML(fx)}
-<div class="card" style="background:linear-gradient(135deg,#fff5e6,#ffe8cc);border:2px solid #ffd700;border-radius:10px;padding:10px;text-align:center;margin:6px 0">
-  <div style="font-size:1.1rem;font-weight:900;color:#ff6b35;margin-bottom:4px">🏆 1등 상품</div>
-  <div style="font-size:1.4rem;color:#ff6b35;font-weight:900">₩50,000 배민</div>
+<div class="card" id="deadlineCard" style="text-align:center">
+  <div class="sub">⏰ 등록·수정 마감까지</div>
+  <div class="big" id="countdown" style="margin:6px 0">--:--:--</div>
+  <div class="sub" id="dlInfo">마감: ${fx.deadlineLabel}</div>
 </div>
-<div id="noticeBox" style="margin:6px 0"></div>
-<div class="card" id="nameCard" style="margin:6px 0">
-  <span class="label" style="font-size:0.9rem">👤 <span id="whoName">이름</span> <button onclick="logout()" style="float:right;background:none;border:1px solid #456;color:#9bb6ff;border-radius:4px;font-size:0.65rem;padding:2px 6px;cursor:pointer">↩</button></span>
+<div id="nameCard" style="display:none">
+  <span id="whoName"></span>
   <input type="hidden" id="name">
-  <div class="sub" id="editMsg" style="text-align:left;margin-top:2px;font-size:0.8rem"></div>
+  <span class="sub" id="editMsg"></span>
 </div>
-<div class="card" style="margin:6px 0;padding:10px">
-  <div style="font-size:0.85rem;text-align:center;color:#ffd700;font-weight:700;margin-bottom:8px">쿼터별 예상</div>
-  <div id="scoreBox" style="font-size:0.85rem"></div>
+<div class="card">
+  <span class="label" style="text-align:center;color:#ffd700;font-weight:700">⚽ 쿼터별 예상 (왼쪽 시간 / 오른쪽 골 수)</span>
+  <div id="scoreBox"></div>
 </div>
-<div class="card" id="firstCard" style="display:none;margin:6px 0;padding:10px">
-  <div style="font-size:0.9rem;text-align:center;color:#ffd700;font-weight:700;margin-bottom:6px">⚡ 선제골</div>
-  <div class="pick-row" style="gap:8px;margin-top:6px">
-    <div class="pick" id="pickKor" onclick="pickFirst('KOR')" style="padding:6px 4px;font-size:0.85rem"><span class="pf" style="font-size:1rem">🇰🇷</span>한국</div>
-    <div class="pick" id="pickMex" onclick="pickFirst('MEX')" style="padding:6px 4px;font-size:0.85rem"><span class="pf" style="font-size:1rem">${OF}</span>${OK}</div>
+<div class="card" id="firstCard" style="display:none">
+  <span class="label" style="text-align:center;color:#ffd700;font-weight:700">⚡ 선제골(첫 골)은 누가?</span>
+  <div class="sub" style="margin-bottom:8px"><b style="color:#9bb6ff">같은 쿼터에서 양 팀이 1골 이상씩</b>(예 1:1) 예상할 때만 선택 · <b style="color:#9bb6ff">점수 가산 아님</b> — 쿼터가 모두 동점일 때 순위 가르는 기준</div>
+  <div class="pick-row">
+    <div class="pick" id="pickKor" onclick="pickFirst('KOR')"><span class="pf">🇰🇷</span>한국 선제골</div>
+    <div class="pick" id="pickMex" onclick="pickFirst('MEX')"><span class="pf">${OF}</span>${OK} 선제골</div>
   </div>
 </div>
-<div style="display:flex;gap:6px;margin:6px 0">
-  <button class="btn btn-gold" id="submitBtn" onclick="submit()" style="flex:1;padding:8px;font-size:0.85rem">📤 제출</button>
-  <button class="btn" onclick="location.href='${base}/board'" style="flex:1;padding:8px;font-size:0.85rem">👀 현황</button>
-  <button class="btn" onclick="showRules()" style="flex:1;padding:8px;font-size:0.85rem">📐 규칙</button>
+<div style="display:flex;gap:8px;margin-top:10px">
+  <button class="btn btn-gold" id="submitBtn" onclick="submit()" style="flex:1;padding:13px 4px;font-size:0.8rem;margin-top:0">📤 제출</button>
+  <button class="btn" onclick="location.href='${base}/result'" style="flex:1;padding:13px 4px;font-size:0.8rem;margin-top:0">🏅 결과</button>
 </div>
-<div class="modal" id="rulesModal" onclick="if(event.target===this)this.classList.remove('on')">
-  <div class="modal-box">
-    <div class="label" style="text-align:center;color:#ffd700;font-weight:700;font-size:1rem">📐 점수 산정 방식</div>
-    <div class="sub" style="text-align:left;line-height:1.8;margin-top:8px;font-size:0.9rem">
-      <b style="color:#4caf7d">📢 쿼터제 입력 이유:</b> 이번 월드컵부터 <b>하이드레이션 브레이크(수분 보충 시간)</b>가 추가되어 정확한 쿼터별 분석을 위해 4쿼터로 구분합니다. (1·2·3·4쿼터 + 연장)<br><br>
-
-      <b style="color:#ff5252;font-size:1rem">🥇 1등 = 최종 점수를 맞힌 사람</b><br>
-      최종 스코어(예 🇰🇷 2 : 1 ${OK})만 맞으면 <b>쿼터가 다 틀려도</b> 최상위입니다.<br><br>
-
-      <b style="color:#ffd700">최종 점수를 맞힌 사람이 여러 명이면</b> — 아래로 순위를 가립니다:<br>
-      <b style="color:#9bb6ff">① 각 쿼터 정확도</b> = 한국·${OK} 골수 맞히면 <span class="hit">각 +1점</span><br>
-      <b style="color:#9bb6ff">② 전·후반 합계</b> 정확 시 추가 우선<br>
-      <b style="color:#9bb6ff">③ ⚡ 선제골 (동점자 변별용)</b> = <b style="color:#ff6b35">점수 추가 없음</b>, 동점인 사람들 중에서만 순위 결정<br><br>
-
-      <span style="color:#778">⚠️ 최종 점수를 못 맞힌 사람은 위 가산점 순으로 그 아래 정렬됩니다. (선제골만 맞춰도 점수 없음)</span>
-    </div>
-    <button class="btn btn-gold" onclick="document.getElementById('rulesModal').classList.remove('on')" style="margin-top:14px">닫기</button>
-  </div>
-</div>
-<div class="nav" style="margin-top:14px"><a href="${base}/board">👀 전체 배팅 현황</a> · <a href="${base}/result">🏅 결과/순위</a> · <a href="${base}/admin">🔒 관리자</a></div>
+<div class="nav" style="margin-top:14px"><a href="${base}/board">👀 현황</a> · <a href="${base}/result">🏅 순위</a></div>
 <div class="footer">${cfg.title}</div>
 <div class="modal on" id="loginModal" style="z-index:200">
   <div class="modal-box" style="text-align:center;max-width:340px">
-    <div class="label" style="color:#ff5252;font-weight:800;font-size:1.25rem;text-align:center">⚽ ${cfg.title}</div>
-    <div class="sub" style="margin:12px 0 8px">이름을 입력하고 로그인하세요</div>
+    <div class="label" style="color:#ff5252;font-weight:800;font-size:1.25rem;text-align:center">⚽ 좋계와 연동</div>
+    <div class="sub" style="margin:12px 0 8px">이름을 입력하세요</div>
     <input type="text" id="loginName" placeholder="이름" maxlength="10" style="text-align:center;font-size:1.1rem" onkeydown="if(event.key==='Enter')doLogin()">
-    <button class="btn btn-gold" onclick="doLogin()" style="margin-top:14px">🔓 로그인하세요</button>
-    <button class="btn" onclick="showSchedule()" style="margin-top:8px">📅 다음게임 일정보기</button>
+    <button class="btn btn-gold" onclick="doLogin()" style="margin-top:14px">🔓 시작하기</button>
   </div>
 </div>
 <div class="modal" id="schedModal" onclick="if(event.target===this)this.classList.remove('on')">
@@ -383,8 +369,14 @@ async function showSchedule(){const b=document.getElementById('schedBox');docume
       h+='<div style="padding:6px 0;border-bottom:1px solid #2a3550">🇰🇷 한국 vs '+e.oppFlag+' '+e.oppKo+'<br><span style="color:#9bb6ff">'+dd+' ('+wd+') '+e.timeKST+' KST</span></div>';}
     b.innerHTML=h;TW(b);
   }catch(e){b.innerHTML='일정을 불러오지 못했습니다.';}}
-(function(){let nm='';const ep=new URLSearchParams(location.search).get('edit');if(ep)nm=ep;else{try{nm=localStorage.getItem('betName')||'';}catch(e){}}
-  if(nm)enterName(nm);else setTimeout(()=>{const li=document.getElementById('loginName');if(li)li.focus();},150);
+(function(){
+  function getCookie(name){const nameEQ=name+'=';const ca=document.cookie.split(';');for(let i=0;i<ca.length;i++){let c=ca[i].trim();if(c.indexOf(nameEQ)===0)return decodeURIComponent(c.substring(nameEQ.length));}return '';}
+  let nm='';
+  const ep=new URLSearchParams(location.search).get('edit');
+  if(ep)nm=ep;
+  else{try{nm=getCookie('jot_user')||localStorage.getItem('betName')||'';}catch(e){}}
+  if(nm)enterName(nm);
+  else setTimeout(()=>{const li=document.getElementById('loginName');if(li)li.focus();},150);
 })();
 async function submit(){
   if(Date.now()>DEADLINE){alert('등록이 마감되었습니다.');return;}
@@ -464,9 +456,28 @@ ${headerHTML('🔒 관리자', fx, cfg.title)}
 </div>
 <div class="nav"><a href="${base}/">⚽ 예측 입력</a> · <a href="${base}/result">🏅 결과/순위</a></div>
 <div class="footer">${cfg.title}</div>
+<div class="modal" id="gateModal" style="z-index:300">
+  <div class="modal-box" style="text-align:center;max-width:340px">
+    <div class="label" style="color:#ffd700;font-weight:800;font-size:1.15rem;text-align:center">🔒 관리자 인증</div>
+    <div class="sub" style="margin:10px 0 6px">관리자 비밀번호를 입력하세요</div>
+    <input type="password" id="gatePin" inputmode="numeric" maxlength="12" placeholder="관리자 비밀번호" style="text-align:center;font-size:1.1rem" onkeydown="if(event.key==='Enter')gateCheck()">
+    <button class="btn btn-gold" onclick="gateCheck()" style="margin-top:12px">🔓 입장</button>
+    <button class="btn" onclick="location.href=BASE+'/'" style="margin-top:8px">↩ 예측 화면으로</button>
+    <div class="sub" id="gateMsg" style="margin-top:8px"></div>
+  </div>
+</div>
 </div>
 <script>
 const BASE='${base}', OPP={flag:'${OF}',ko:'${OK}'}, SETUP=${cfg.setup}, HASET=${fx.hasET ? 'true' : 'false'};
+// 관리자 진입 즉시 비밀번호 게이트 (이미 소유된 모임만). 새 모임은 설정으로 통과.
+const _ab=document.querySelector('.wrap');
+function showGate(){document.getElementById('gateModal').classList.add('on');document.querySelectorAll('.wrap > .card, .wrap > .nav').forEach(e=>e.style.filter='blur(7px)');setTimeout(()=>{const g=document.getElementById('gatePin');if(g)g.focus();},150);}
+function passGate(pin){window.ADMIN_PIN=pin;try{sessionStorage.setItem('adminPin',pin);}catch(e){}document.getElementById('gateModal').classList.remove('on');document.querySelectorAll('.wrap > .card, .wrap > .nav').forEach(e=>e.style.filter='');['cfgPin','fxPin','noticePin','pin','resetPin'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=pin;});}
+async function gateCheck(){const pin=document.getElementById('gatePin').value.trim();const msg=document.getElementById('gateMsg');if(!pin){msg.textContent='비밀번호를 입력하세요';msg.style.color='#e06b6b';return;}
+  try{const d=await (await fetch(BASE+'/api/verify-admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin})})).json();
+    if(d.ok){passGate(pin);}else{msg.textContent='❌ 비밀번호가 틀렸습니다';msg.style.color='#e06b6b';}
+  }catch(e){msg.textContent='확인 실패 — 다시 시도';msg.style.color='#e06b6b';}}
+if(SETUP){let _sp='';try{_sp=sessionStorage.getItem('adminPin')||'';}catch(e){} if(_sp)passGate(_sp);else showGate();}
 document.getElementById('setupHint').innerHTML = SETUP ? '이 모임 관리자입니다. 제목·비번을 바꾸려면 현재 비번 입력 후 저장.' : '<b style="color:#ffd700">🆕 새 모임입니다.</b> 제목과 관리자 비밀번호를 정해 저장하면 이 모임의 관리자가 됩니다.';
 document.getElementById('pinLabel').textContent = SETUP ? '🔒 관리자 비밀번호 (변경 시 입력 = 현재 비번)' : '🔒 새 관리자 비밀번호 설정';
 (function(){let g='<table class="scoregrid"><tr><th>쿼터(시간)</th><th><span class="wf">🇰🇷</span>한국</th><th><span class="wf">'+OPP.flag+'</span>'+OPP.ko+'</th></tr>';
@@ -552,27 +563,6 @@ ${headerHTML('🏅 정확도 순위', fx, cfg.title)}
 <div id="root"><div class="msg">불러오는 중...</div></div>
 <div class="nav"><a href="${base}/">⚽ 예측 입력</a> · <a href="${base}/admin">📊 관리자</a></div>
 <div class="footer">${cfg.title}</div>
-<div class="modal" id="celebrateModal" onclick="if(event.target===this)this.classList.remove('on')" style="background:rgba(0,0,0,.8)">
-  <div class="modal-box" style="text-align:center;max-width:360px;background:linear-gradient(135deg,#ffd700,#ffed4e);border:3px solid #ff6b35;padding:24px">
-    <div style="font-size:3rem;margin-bottom:12px;animation:bounce 1s ease-in-out infinite">🎉</div>
-    <div style="font-size:1.8rem;font-weight:900;color:#ff6b35;margin-bottom:8px">축하합니다!</div>
-    <div style="font-size:2rem;font-weight:900;color:#2c3e50;margin:12px 0">
-      <span id="winnerName">-</span>
-    </div>
-    <div style="font-size:1.1rem;color:#2c3e50;font-weight:700;margin:12px 0">🥇 1등 우승! 🏆</div>
-    <div style="background:white;border:2px solid #ff6b35;border-radius:12px;padding:16px;margin:14px 0">
-      <div style="font-size:1.3rem;font-weight:900;color:#ff6b35;margin-bottom:8px">🎁 상품</div>
-      <div style="font-size:2rem;margin:8px 0">🍱</div>
-      <div style="font-size:1.2rem;font-weight:900;color:#2c3e50;margin-bottom:4px">배달의민족 상품권</div>
-      <div style="font-size:2rem;color:#ff6b35;font-weight:900">₩50,000</div>
-    </div>
-    <div style="font-size:0.95rem;color:#555;margin-top:12px">월드컵 기념 배팅 게임 우승을 축하드립니다!</div>
-    <button class="btn btn-gold" onclick="document.getElementById('celebrateModal').classList.remove('on')" style="margin-top:16px;width:100%">✨ 닫기</button>
-  </div>
-  <style>
-    @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
-  </style>
-</div>
 </div>
 <script>
 const BASE='${base}', OPP={flag:'${OF}',ko:'${OK}'};
@@ -585,7 +575,7 @@ async function load(){
   let segs='';for(let i=0;i<SEGS.length;i++){const a=(r1.k&&r1.k[i])||0,b=(r1.m&&r1.m[i])||0;if(a||b)segs+='<div class="sub">'+SEGS[i][0]+' 🇰🇷 '+a+' : '+b+' '+OPP.flag+'</div>';}
   let h='<div class="card"><div class="sub">🎯 실제 경기 결과 (쿼터별)</div>'+segs+'<div class="big" style="color:#fff;margin-top:6px">⚽ 최종 🇰🇷 '+tk+' : '+tm+' '+OPP.flag+'</div><div class="sub" style="margin-top:4px">⚡ 선제골: '+rfLabel+'</div></div>';
   if(!d.rank.length){root.innerHTML=h+'<div class="card"><div class="msg">제출자가 없습니다.</div></div>';return;}
-  h+='<div class="card"><span class="label" style="text-align:center;color:#ffd700;font-weight:700">📐 점수 산정 방식</span><div class="sub" style="text-align:left;line-height:1.7"><b style="color:#ffd700">점수가 높을수록 이깁니다.</b> 점수 = 각 쿼터 골수 정확히 맞히면 <span class="hit">+1점</span>씩 · 선제골 적중 <span class="hit">+2점</span><br><b style="color:#ffd700">동점 시</b>: ① 전·후반 점수 정확 일치 → ② 전체 점수 정확 일치 순</div></div>';
+  h+='<div class="card"><span class="label" style="text-align:center;color:#ffd700;font-weight:700">📐 점수 산정 방식</span><div class="sub" style="text-align:left;line-height:1.7"><b style="color:#ff5252">🥇 최종 점수를 맞히면 1등</b> (쿼터 무관). 점수 틀리면 0점.<br><b style="color:#ffd700">최종 점수 맞힌 사람이 여럿이면</b>: ① 쿼터 정확 → ② 전·후반 합계 → ③ 선제골(가산 아님, 최후 기준) 순</div></div>';
   h+='<div class="card"><table><tr><th>순위</th><th>이름</th><th>예상<br>🇰🇷:'+OPP.flag+'</th><th>선제골</th><th>점수(산정)</th></tr>';
   d.rank.forEach((p,i)=>{const cls=i===0?'rank1':'';let rk='<span class="rk">'+(i+1)+'</span>';if(i===0)rk='<span class="rk rk1">🥇</span>';else if(i===1)rk='<span class="rk rk2">🥈</span>';else if(i===2)rk='<span class="rk rk3">🥉</span>';
     const pf=p.first==='KOR'?'🇰🇷':p.first==='MEX'?OPP.flag:'-';let fcell='<span class="na">'+pf+'</span>';if(p.firstHit==='hit')fcell='<span class="hit">'+pf+' ✓+2</span>';else if(p.firstHit==='miss')fcell='<span class="miss">'+pf+' ✗</span>';
@@ -593,17 +583,6 @@ async function load(){
     h+='<tr class="'+cls+'"><td>'+rk+'</td><td>'+p.name+'</td><td>'+sumA(p.k)+':'+sumA(p.m)+'</td><td>'+fcell+'</td><td style="color:#ffd700;font-weight:700">'+p.pts+'점<div style="font-size:0.62rem;color:#899">정답 '+p.segHit+'칸'+(p.firstHit==='hit'?' +선제골':'')+'<span style="color:#4caf7d">'+pb+'</span></div></td></tr>';});
   h+='</table></div><div class="card" id="nextBox"><div class="sub">📅 다음 경기 일정 불러오는 중...</div></div>';
   root.innerHTML=h;TW(root);loadNext();
-  // 1등 축하 팝업 표시
-  if(d.rank.length>0 && d.rank[0]){
-    const winner=d.rank[0].name;
-    setTimeout(()=>{
-      const modal=document.getElementById('celebrateModal');
-      if(modal){
-        document.getElementById('winnerName').textContent=winner;
-        modal.classList.add('on');
-      }
-    }, 800);
-  }
 }
 async function loadNext(){try{const n=await (await fetch(BASE+'/api/nextmatch')).json();const b=document.getElementById('nextBox');if(!b)return;
   if(n&&!n.none&&n.oppKo)b.innerHTML='<div class="sub" style="color:#ffd700;font-weight:700">📅 다음 경기 일정</div><div class="big" style="font-size:1.25rem;margin:6px 0">🇰🇷 한국 vs '+n.oppFlag+' '+n.oppKo+'</div><div class="sub">'+n.label+'</div>';
@@ -674,14 +653,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     let path = url.pathname, tenant = 'sista', base = MOUNT;
-
-    // bat.blogreet.com 전용 도메인 처리
-    if (url.hostname === 'bat.blogreet.com' || url.hostname === 'www.bat.blogreet.com') {
-      base = '';  // bat.blogreet.com은 루트에서 시작
-      path = url.pathname;
-    } else if (MOUNT && (path === MOUNT || path.startsWith(MOUNT + '/'))) {
-      path = path.slice(MOUNT.length) || '/';
-    }
+    if (MOUNT && (path === MOUNT || path.startsWith(MOUNT + '/'))) path = path.slice(MOUNT.length) || '/';
     const tm = path.match(/^\/t\/([a-zA-Z0-9_-]{1,30})(\/.*)?$/);
     if (tm) { tenant = tm[1].toLowerCase(); base = MOUNT + '/t/' + tenant; path = tm[2] || '/'; }
     const m = request.method;
@@ -742,6 +714,12 @@ export default {
 
     // 관리자 인증이 필요한 액션: cfg.adminPin (미설정 모임은 모두 잠금)
     const needAdmin = (pin) => cfg.setup && pin === cfg.adminPin;
+
+    // 관리자 진입 게이트: 비밀번호 검증만 (페이지 진입 시 즉시 호출)
+    if (path === '/api/verify-admin' && m === 'POST') {
+      const { pin } = await readBody(request);
+      return json(200, { ok: needAdmin(pin), setup: cfg.setup });
+    }
 
     if (path === '/api/notice' && m === 'POST') {
       const { text, pin } = await readBody(request);
@@ -837,10 +815,11 @@ export default {
           }
           h1 = ((pk[0] + pk[1]) === rH1k && (pm[0] + pm[1]) === rH1m) ? 1 : 0;
           h2 = ((pk[2] + pk[3]) === rH2k && (pm[2] + pm[3]) === rH2m) ? 1 : 0;
-          if (rf && (p.first === 'KOR' || p.first === 'MEX')) { if (p.first === rf) { firstHit = 'hit'; pts += 2; } else firstHit = 'miss'; }
+          // 선제골: 점수 가산 아님 — 모든 쿼터 항목이 동점일 때 순위만 가르는 최후 수단
+          if (rf && (p.first === 'KOR' || p.first === 'MEX')) firstHit = (p.first === rf) ? 'hit' : 'miss';
         }
         return { name: p.name, k: pk, m: pm, first: p.first || null, firstHit, pts, segHit, halfHit: h1 + h2, totalHit };
-      }).sort((a, b) => b.totalHit - a.totalHit || b.pts - a.pts || b.halfHit - a.halfHit || b.segHit - a.segHit);
+      }).sort((a, b) => b.totalHit - a.totalHit || b.pts - a.pts || b.halfHit - a.halfHit || b.segHit - a.segHit || ((b.firstHit === 'hit' ? 1 : 0) - (a.firstHit === 'hit' ? 1 : 0)));
       return json(200, { result: db.result, rank });
     }
 
