@@ -14,7 +14,7 @@ export default function BattingModal({ isOpen, onClose }: BattingModalProps) {
       <div className="w-full max-w-sm sm:rounded-3xl rounded-t-3xl bg-white shadow-2xl overflow-hidden flex flex-col animate-slide-up sm:animate-scale-in">
         {/* 헤더 */}
         <div className="flex items-center justify-between bg-gradient-to-r from-amber-50 to-yellow-50 px-6 py-4 border-b border-amber-200">
-          <h2 className="text-lg font-black text-amber-900">⚽ 배팅 게임</h2>
+          <h2 className="text-lg font-black text-amber-900">⚽ 사이좋계 총무배 경품게임</h2>
           <button
             onClick={onClose}
             className="rounded-full p-2 hover:bg-white/50 active:scale-95 transition"
@@ -40,7 +40,7 @@ export default function BattingModal({ isOpen, onClose }: BattingModalProps) {
 
           <button
             onClick={() => {
-              window.location.href = 'https://jot.blogreet.com/bat';
+              window.location.href = '/bat';
             }}
             className="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white py-3.5 rounded-2xl font-black text-lg hover:from-blue-700 hover:to-blue-800 active:scale-95 transition shadow-lg"
           >

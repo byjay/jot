@@ -2227,7 +2227,6 @@ export default function App() {
     { id: 'home', icon: 'home', label: '홈' },
     { id: 'ledger', icon: 'account_balance_wallet', label: '장부' },
     { id: 'chat', image: '/dad_dancing.png', label: '봉구' },
-    { id: 'batting', icon: 'sports_soccer', label: '배팅' },
     { id: 'stats', icon: 'pie_chart', label: '통계' },
     { id: 'all', icon: 'menu', label: '전체' },
   ];
