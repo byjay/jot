@@ -9,20 +9,17 @@ export const REGULAR_MEMBER_NAMES = [
   '황상호',
 ] as const;
 
-// 배팅 전용 (여자 6명) - 배팅게임만 참여, 입출금·회원명단에서 제외
+// 배팅 전용 (여자 1명) - 회원명부에서 완전 제외. 배팅게임(/bat)만 가능.
+// ⚠️ /bat 배팅게임은 jot 회원과 무관한 독립 워커(이름만 입력하는 로그인)이므로
+//    이 목록은 메인앱 로그인 허용목록(LOGIN_MEMBER_NAMES)에 포함하지 않는다.
+//    → 이 1명은 메인앱(장부/통계/공지)에 로그인 불가, 배팅게임만 참여 가능.
 export const BETTING_ONLY_NAMES = [
-  '강귀선',
-  '이금자',
   '김순영',
-  '정미숙',
-  '박희정',
-  '강옥희',
 ] as const;
 
-// 전체 로그인 가능 멤버 (정회원 + 배팅 전용)
+// 메인앱 로그인 가능 멤버 = 정회원만 (배팅 전용은 회원명부에서 제외)
 export const LOGIN_MEMBER_NAMES = [
   ...REGULAR_MEMBER_NAMES,
-  ...BETTING_ONLY_NAMES,
 ] as const;
 
 export type LoginMemberName = (typeof LOGIN_MEMBER_NAMES)[number];
@@ -45,8 +42,13 @@ export const isLoginMemberName = (value?: string | null): value is LoginMemberNa
 export const isRegularMember = (value?: string | null) =>
   REGULAR_MEMBER_NAMES.includes(resolveLoginMemberName(value) as any);
 
-export const isBettingOnlyMember = (value?: string | null) =>
-  BETTING_ONLY_NAMES.includes(resolveLoginMemberName(value) as any);
+export const isBettingOnlyMember = (value?: string | null) => {
+  if (!value) {
+    return false;
+  }
+  const normalizedInput = normalizeMemberName(value);
+  return BETTING_ONLY_NAMES.some((memberName) => normalizeMemberName(memberName) === normalizedInput);
+};
 
 export const isAdminMemberName = (value?: string | null) =>
   resolveLoginMemberName(value) === '김봉정';
