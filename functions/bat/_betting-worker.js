@@ -70,7 +70,7 @@ async function loadFixture(env) {
 }
 function decorate(fx) {
   const kickoffMs = fx.kickoffMs;
-  const deadlineMs = kickoffMs + 600000; // 마감 = 킥오프 + 10분
+  const deadlineMs = kickoffMs + 300000; // 마감 = 킥오프 + 5분 (2026-06-25 10:05 KST)
   const k = new Date(kickoffMs + 9 * 3600000), dl = new Date(deadlineMs + 9 * 3600000);
   const W = ['일','월','화','수','목','금','토']; const pad = (n) => String(n).padStart(2, '0');
   const dateKo = `${k.getUTCFullYear()}.${pad(k.getUTCMonth() + 1)}.${pad(k.getUTCDate())} (${W[k.getUTCDay()]})`;
