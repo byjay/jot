@@ -319,7 +319,7 @@ export default function App() {
   const [activeFilterDropdown, setActiveFilterDropdown] = useState<'year' | 'month' | 'member' | null>(null);
   const [loginName, setLoginName] = useState('');
   const [loginError, setLoginError] = useState('');
-  const [memberOptions, setMemberOptions] = useState<string[]>([...REGULAR_MEMBER_NAMES]);
+  const [memberOptions, setMemberOptions] = useState<string[]>([...LOGIN_MEMBER_NAMES]);
 
   // Betting Modal State (임시 접근용 팝업)
   const [showBattingModal, setShowBattingModal] = useState(false);
@@ -1011,9 +1011,38 @@ export default function App() {
     setShowAdminChatLogs(true);
   };
 
-  const openAdminPanel = (view: AdminPanelView = 'upload') => {
-    setAdminInitialView(view);
-    setActiveTab('admin');
+  const openAdminPanel = async (view: AdminPanelView = 'upload') => {
+    // 관리자 패널 진입 시 비밀번호 확인
+    const password = prompt('관리자 패널 접근 - 비밀번호를 입력해주세요.');
+    if (!password) {
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password })
+      });
+
+      if (!response.ok) {
+        alert('인증 서버 통신 오류가 발생했습니다.');
+        return;
+      }
+
+      const result = await response.json() as any;
+
+      if (!result.success) {
+        alert('관리자 비밀번호가 일치하지 않습니다.');
+        return;
+      }
+
+      setAdminInitialView(view);
+      setActiveTab('admin');
+    } catch (error) {
+      console.error('Auth error:', error);
+      alert('인증 서버와 통신할 수 없습니다.');
+    }
   };
 
   const clearChatAttachment = () => {
@@ -1954,12 +1983,6 @@ export default function App() {
         return;
       }
 
-      // 정회원만 로그인 가능 (배팅 전용은 /bat에서만)
-      if (!REGULAR_MEMBER_NAMES.includes(memberName as any)) {
-        setLoginError('배팅 전용 사용자입니다. 배팅 게임(/bat)에서만 로그인 가능합니다.');
-        return;
-      }
-
       let adminPassword: string | null = null;
 
       if (isAdminMemberName(memberName)) {
@@ -2002,9 +2025,7 @@ export default function App() {
       setLoginName(memberName);
       setIsAdmin(isAdminMemberName(memberName));
 
-      if (adminPassword) {
-        setAdminPassword(adminPassword);
-      }
+      // 비밀번호는 저장하지 않음 (매번 재입력)
 
       // 저장소 업데이트
       sessionStorage.setItem('memberName', memberName);
