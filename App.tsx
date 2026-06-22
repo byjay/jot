@@ -2793,7 +2793,14 @@ export default function App() {
             </h1>
           </div>
 
-          <div className="absolute right-4">
+          <div className="absolute right-4 flex items-center gap-2">
+            {isLoggedIn && loginName && (
+              <div className="px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200/60 ring-1 ring-emerald-100/50">
+                <span className="text-[12px] font-bold text-emerald-800 tracking-tight">
+                  {NICKNAME_MAP[loginName] || loginName}
+                </span>
+              </div>
+            )}
             <button
               onClick={handleLogout}
               className="flex h-10 w-10 items-center justify-center rounded-[15px] bg-white/[0.76] text-slate-400 shadow-sm ring-1 ring-emerald-100/80 transition-colors hover:text-emerald-600 active:scale-95"
