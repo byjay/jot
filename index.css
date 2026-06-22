@@ -893,3 +893,164 @@ td.scms-num {
   margin: 0 4px;
   flex-shrink: 0;
 }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   SEASTAR 3D-skin 가산 오버레이 (다크 메탈릭 골드 — 2026-06-22 메인화면 반영)
+   ════════════════════════════════════════════════════════════════════════════ */
+
+html,
+body,
+.jot-page,
+.app-desktop-bg,
+.bg-app-surface {
+  background: radial-gradient(130% 100% at 50% -5%, #2a2f37, #0a0b0e 72%) !important;
+}
+
+.jot-panel,
+.jot-card {
+  background: linear-gradient(160deg, #23262c, #15171b) !important;
+  border: 1px solid rgba(0, 0, 0, 0.5) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 -2px 2px rgba(0, 0, 0, 0.5) inset, 0 6px 18px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* 타이틀과 헤딩 스타일 */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.title {
+  background: linear-gradient(180deg, #f7dd8c, #d8a236 55%, #a87b22);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  text-shadow: none !important;
+}
+
+/* 입력 필드 */
+input,
+input[type="text"],
+input[type="number"],
+input[type="email"],
+input[type="password"],
+select,
+textarea {
+  background: linear-gradient(180deg, #0d0f13, #181b20) !important;
+  border: 1px solid rgba(0, 0, 0, 0.55) !important;
+  box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+  color: #e9eaee !important;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: #ffd700 !important;
+  box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 8px rgba(255, 215, 0, 0.2) !important;
+}
+
+/* 버튼 스타일 */
+button,
+.btn {
+  background: linear-gradient(180deg, #3c4047, #2c2f35 52%, #1b1d21) !important;
+  border: none !important;
+  color: #cfd3da !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.13) inset, 0 -2px 2px rgba(0, 0, 0, 0.4) inset, 0 2px 4px rgba(0, 0, 0, 0.5), 0 6px 14px rgba(0, 0, 0, 0.4) !important;
+  transition: filter 0.1s ease, box-shadow 0.1s ease, transform 0.08s ease;
+}
+
+button:hover,
+.btn:hover {
+  filter: brightness(1.12);
+  background: linear-gradient(180deg, #3c4047, #2c2f35 52%, #1b1d21) !important;
+  color: #fff !important;
+}
+
+button:active,
+.btn:active {
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+  transform: translateY(1px);
+}
+
+/* 골드 버튼 */
+.btn-gold,
+button.bg-yellow-400,
+button.bg-yellow-500 {
+  background: linear-gradient(180deg, #e7bd56, #c9962a 55%, #9c7320) !important;
+  border: none !important;
+  color: #1a1208 !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.45) inset, 0 -3px 6px rgba(110, 80, 20, 0.5) inset, 0 2px 6px rgba(0, 0, 0, 0.5), 0 0 16px rgba(201, 150, 42, 0.4) !important;
+}
+
+.btn-gold:hover,
+button.bg-yellow-400:hover,
+button.bg-yellow-500:hover {
+  filter: brightness(1.07);
+}
+
+/* 테이블 스타일 */
+table,
+.scms-table,
+.excel-table {
+  color: #ccc;
+}
+
+table tbody tr {
+  background: rgba(20, 25, 40, 0.6);
+}
+
+table tbody tr:hover {
+  background: rgba(30, 35, 50, 0.8) !important;
+}
+
+table th {
+  background: rgba(30, 35, 50, 0.8) !important;
+  color: #ffd700 !important;
+  border-bottom: 2px solid rgba(201, 150, 42, 0.3) !important;
+}
+
+table td {
+  border-bottom: 1px solid rgba(201, 150, 42, 0.15) !important;
+  color: #ccc !important;
+}
+
+/* 모달과 카드 */
+.modal,
+.card {
+  background: linear-gradient(160deg, #23262c, #15171b) !important;
+  border: 1px solid rgba(201, 150, 42, 0.5) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.07) inset, 0 6px 16px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* 텍스트 색상 조정 */
+body,
+html {
+  color: #e9eaee !important;
+}
+
+p,
+span,
+div,
+label {
+  color: #ccc !important;
+}
+
+.text-gray-700,
+.text-slate-900,
+.text-slate-800 {
+  color: #ccc !important;
+}
+
+.text-gray-500,
+.text-slate-600 {
+  color: #999 !important;
+}
+
+/* 배지와 라벨 */
+.scms-badge,
+.badge {
+  background: rgba(201, 150, 42, 0.1) !important;
+  color: #ffd700 !important;
+  border: 1px solid rgba(201, 150, 42, 0.3) !important;
+}

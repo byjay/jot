@@ -338,6 +338,10 @@ ${scoreboardHTML(fx)}
   </div>
 </div>
 <div class="nav" style="margin-top:14px"><a href="${base}/board">👀 전체 배팅 현황</a> · <a href="${base}/result">🏅 결과/순위</a> · <a href="${base}/admin">🔒 관리자</a></div>
+<div style="display:flex;gap:8px;margin-top:12px">
+  <button class="btn" onclick="location.href='https://jot.blogreet.com'" style="flex:1;padding:10px 4px;font-size:0.75rem">🏠 사이좋계로</button>
+  <button class="btn" onclick="doCloseApp()" style="flex:1;padding:10px 4px;font-size:0.75rem">✕ 닫기</button>
+</div>
 <div class="footer">${cfg.title}</div>
 <div class="modal on" id="loginModal" style="z-index:200">
   <div class="modal-box" style="text-align:center;max-width:340px">
@@ -420,6 +424,10 @@ async function submit(){
   const d=await r.json();
   if(d.ok){alert('✅ 예측 전송 완료!');location.href=BASE+'/board';}
   else alert('오류: '+(d.error||'제출 실패'));
+}
+function doCloseApp(){
+  try{localStorage.removeItem('betName');}catch(e){}
+  location.href=BASE+'/';
 }
 </script></body></html>`;
 }
