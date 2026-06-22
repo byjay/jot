@@ -270,6 +270,12 @@ function pageHome(fx, cfg, base) {
 <title>${cfg.title} - 예측 입력</title>${STYLE}</head><body><div class="wrap">
 ${headerHTML('⚽ 4쿼터 골 예측 (하이드레이션 브레이크 기준)', fx, cfg.title)}
 ${scoreboardHTML(fx)}
+<div class="card" style="background:linear-gradient(135deg,#fff5e6,#ffe8cc);border:2px solid #ffd700;border-radius:14px;padding:14px;text-align:center">
+  <div style="font-size:1.3rem;font-weight:900;color:#ff6b35;margin-bottom:8px">🏆 1등 상품 🎁</div>
+  <div style="font-size:1.1rem;font-weight:700;color:#2c3e50;margin-bottom:6px">배달의민족 상품권</div>
+  <div style="font-size:2rem;color:#ff6b35;font-weight:900;margin:8px 0">5만원 (₩50,000)</div>
+  <div style="font-size:0.9rem;color:#555;margin-top:8px">최종 점수를 맞힌 1등에게 드립니다! 🎉</div>
+</div>
 <div id="noticeBox"></div>
 <div class="card" id="deadlineCard" style="text-align:center">
   <div class="sub">⏰ 등록·수정 마감까지</div>
@@ -548,6 +554,27 @@ ${headerHTML('🏅 정확도 순위', fx, cfg.title)}
 <div id="root"><div class="msg">불러오는 중...</div></div>
 <div class="nav"><a href="${base}/">⚽ 예측 입력</a> · <a href="${base}/admin">📊 관리자</a></div>
 <div class="footer">${cfg.title}</div>
+<div class="modal" id="celebrateModal" onclick="if(event.target===this)this.classList.remove('on')" style="background:rgba(0,0,0,.8)">
+  <div class="modal-box" style="text-align:center;max-width:360px;background:linear-gradient(135deg,#ffd700,#ffed4e);border:3px solid #ff6b35;padding:24px">
+    <div style="font-size:3rem;margin-bottom:12px;animation:bounce 1s ease-in-out infinite">🎉</div>
+    <div style="font-size:1.8rem;font-weight:900;color:#ff6b35;margin-bottom:8px">축하합니다!</div>
+    <div style="font-size:2rem;font-weight:900;color:#2c3e50;margin:12px 0">
+      <span id="winnerName">-</span>
+    </div>
+    <div style="font-size:1.1rem;color:#2c3e50;font-weight:700;margin:12px 0">🥇 1등 우승! 🏆</div>
+    <div style="background:white;border:2px solid #ff6b35;border-radius:12px;padding:16px;margin:14px 0">
+      <div style="font-size:1.3rem;font-weight:900;color:#ff6b35;margin-bottom:8px">🎁 상품</div>
+      <div style="font-size:2rem;margin:8px 0">🍱</div>
+      <div style="font-size:1.2rem;font-weight:900;color:#2c3e50;margin-bottom:4px">배달의민족 상품권</div>
+      <div style="font-size:2rem;color:#ff6b35;font-weight:900">₩50,000</div>
+    </div>
+    <div style="font-size:0.95rem;color:#555;margin-top:12px">월드컵 기념 배팅 게임 우승을 축하드립니다!</div>
+    <button class="btn btn-gold" onclick="document.getElementById('celebrateModal').classList.remove('on')" style="margin-top:16px;width:100%">✨ 닫기</button>
+  </div>
+  <style>
+    @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+  </style>
+</div>
 </div>
 <script>
 const BASE='${base}', OPP={flag:'${OF}',ko:'${OK}'};
@@ -568,6 +595,17 @@ async function load(){
     h+='<tr class="'+cls+'"><td>'+rk+'</td><td>'+p.name+'</td><td>'+sumA(p.k)+':'+sumA(p.m)+'</td><td>'+fcell+'</td><td style="color:#ffd700;font-weight:700">'+p.pts+'점<div style="font-size:0.62rem;color:#899">정답 '+p.segHit+'칸'+(p.firstHit==='hit'?' +선제골':'')+'<span style="color:#4caf7d">'+pb+'</span></div></td></tr>';});
   h+='</table></div><div class="card" id="nextBox"><div class="sub">📅 다음 경기 일정 불러오는 중...</div></div>';
   root.innerHTML=h;TW(root);loadNext();
+  // 1등 축하 팝업 표시
+  if(d.rank.length>0 && d.rank[0]){
+    const winner=d.rank[0].name;
+    setTimeout(()=>{
+      const modal=document.getElementById('celebrateModal');
+      if(modal){
+        document.getElementById('winnerName').textContent=winner;
+        modal.classList.add('on');
+      }
+    }, 800);
+  }
 }
 async function loadNext(){try{const n=await (await fetch(BASE+'/api/nextmatch')).json();const b=document.getElementById('nextBox');if(!b)return;
   if(n&&!n.none&&n.oppKo)b.innerHTML='<div class="sub" style="color:#ffd700;font-weight:700">📅 다음 경기 일정</div><div class="big" style="font-size:1.25rem;margin:6px 0">🇰🇷 한국 vs '+n.oppFlag+' '+n.oppKo+'</div><div class="sub">'+n.label+'</div>';
