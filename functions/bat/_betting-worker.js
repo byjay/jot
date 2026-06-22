@@ -174,6 +174,9 @@ const STYLE = `
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#0a0e1a;color:#f0f0f0;font-family:'Noto Sans KR',sans-serif;min-height:100vh;padding:8px}
 .wrap{max-width:420px;margin:0 auto}
+.userbadge{position:fixed;top:8px;right:8px;z-index:120;display:flex;align-items:center;gap:8px;background:#141929;border:1px solid #2a3352;border-radius:20px;padding:5px 6px 5px 12px;font-size:0.78rem;color:#9bb6ff;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.userbadge button{background:#2a1a1a;border:1px solid #6a2a2a;color:#e88;border-radius:14px;padding:4px 10px;font-size:0.72rem;cursor:pointer;font-family:'Noto Sans KR',sans-serif}
+.userbadge button:hover{background:#3a1f1f}
 .header{text-align:center;padding:6px 0 4px}
 .title{font-family:'Black Han Sans',sans-serif;font-size:1.3rem;letter-spacing:1px;color:#ff3b3b;text-shadow:0 0 14px rgba(255,59,59,.4);margin-bottom:6px}
 .info{font-size:0.72rem;color:#aab;letter-spacing:0.5px}
@@ -248,8 +251,14 @@ function sumA(a){return (a||[]).reduce((x,y)=>x+(parseInt(y)||0),0);}
 function tsKst(ts){if(!ts)return '-';const d=new Date(ts+9*3600000),p=n=>String(n).padStart(2,'0');return p(d.getUTCMonth()+1)+'/'+p(d.getUTCDate())+' '+p(d.getUTCHours())+':'+p(d.getUTCMinutes())+':'+p(d.getUTCSeconds());}
 </script>`;
 
-function headerHTML(subtitle, fx, title) {
-  return `<div class="header">
+function headerHTML(subtitle, fx, title, base, showUser) {
+  const ub = showUser ? `<div class="userbadge" id="userBadge" style="display:none"><span id="ubName"></span><button onclick="ubLogout()">로그아웃</button></div>
+<script>
+function ubInit(){try{var n=localStorage.getItem('betName');var b=document.getElementById('userBadge');if(!b)return;if(n){document.getElementById('ubName').textContent='👤 '+n+'님';b.style.display='flex';}else{b.style.display='none';}}catch(e){}}
+function ubLogout(){try{localStorage.removeItem('betName');}catch(e){}location.href='${base || ''}'+'/';}
+ubInit();
+</script>` : '';
+  return `${ub}<div class="header">
     <div class="ball-wrap"><span class="ball">⚽</span><span class="ball b2">⚽</span></div>
     <div class="title">${title}</div>
     ${subtitle ? `<div class="info" style="color:#ffd700;margin-top:4px">${subtitle}</div>` : ''}
@@ -269,13 +278,9 @@ function pageHome(fx, cfg, base) {
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>${cfg.title} - 예측 입력</title>${STYLE}</head><body><div class="wrap">
-${headerHTML('', fx, cfg.title)}
-<div class="card" style="background:linear-gradient(135deg,#3a2f0a,#5a4810);border-color:#ffd700;text-align:center;padding:14px">
-  <div style="font-size:1.8rem;margin-bottom:8px">🏆 1등 상품 🎁</div>
-  <div style="font-size:1.2rem;font-weight:700;color:#ffd700;margin-bottom:4px">배달의민족 상품권</div>
-  <div style="font-size:2rem;font-weight:700;color:#ff9800">₩50,000</div>
-</div>
+${headerHTML('', fx, cfg.title, base, true)}
 ${scoreboardHTML(fx)}
+<div id="noticeBox" style="display:none"></div>
 <div class="card" id="deadlineCard" style="text-align:center">
   <div class="sub">⏰ 등록·수정 마감까지</div>
   <div class="big" id="countdown" style="margin:6px 0">--:--:--</div>
@@ -300,16 +305,33 @@ ${scoreboardHTML(fx)}
 </div>
 <div style="display:flex;gap:8px;margin-top:10px">
   <button class="btn btn-gold" id="submitBtn" onclick="submit()" style="flex:1;padding:13px 4px;font-size:0.8rem;margin-top:0">📤 제출</button>
-  <button class="btn" onclick="location.href='${base}/result'" style="flex:1;padding:13px 4px;font-size:0.8rem;margin-top:0">🏅 결과</button>
+  <button class="btn" onclick="location.href='${base}/board'" style="flex:1;padding:13px 4px;font-size:0.8rem;margin-top:0">👀 현황</button>
+  <button class="btn" onclick="showRules()" style="flex:1;padding:13px 4px;font-size:0.8rem;margin-top:0">📐 점수방식</button>
 </div>
-<div class="nav" style="margin-top:14px"><a href="${base}/board">👀 현황</a> · <a href="${base}/result">🏅 순위</a></div>
+<div class="modal" id="rulesModal" onclick="if(event.target===this)this.classList.remove('on')">
+  <div class="modal-box">
+    <div class="label" style="text-align:center;color:#ffd700;font-weight:700;font-size:1rem">📐 점수 산정 방식</div>
+    <div class="sub" style="text-align:left;line-height:1.9;margin-top:8px">
+      <b style="color:#ff5252;font-size:1.05rem">🥇 1등 = 최종 점수를 맞힌 사람</b><br>
+      최종 스코어(예 🇰🇷 2 : 1 ${OK})만 맞으면 <b>쿼터가 다 틀려도</b> 최상위입니다.<br><br>
+      <b style="color:#ffd700">최종 점수를 맞힌 사람이 여러 명이면</b> — 아래로 순위를 가립니다.<br>
+      <b style="color:#9bb6ff">① 쿼터별 점수</b> = 각 쿼터 한국·${OK} 골수 정확히 맞히면 <span class="hit">각 +1점</span><br>
+      <b style="color:#9bb6ff">② 전·후반 합계</b> 정확 시 추가 우선<br>
+      <b style="color:#9bb6ff">③ 선제골</b> = <b style="color:#9bb6ff">점수 가산 아님.</b> 쿼터가 모두 동점일 때만 순위를 가르는 최후 기준<br><br>
+      <span style="color:#778">최종 점수를 못 맞힌 사람은 위 가산점 순으로 그 아래 정렬됩니다.</span>
+    </div>
+    <button class="btn btn-gold" onclick="document.getElementById('rulesModal').classList.remove('on')" style="margin-top:14px">닫기</button>
+  </div>
+</div>
+<div class="nav" style="margin-top:14px"><a href="${base}/board">👀 전체 배팅 현황</a> · <a href="${base}/result">🏅 결과/순위</a> · <a href="${base}/admin">🔒 관리자</a></div>
 <div class="footer">${cfg.title}</div>
 <div class="modal on" id="loginModal" style="z-index:200">
   <div class="modal-box" style="text-align:center;max-width:340px">
-    <div class="label" style="color:#ff5252;font-weight:800;font-size:1.25rem;text-align:center">⚽ 좋계와 연동</div>
-    <div class="sub" style="margin:12px 0 8px">이름을 입력하세요</div>
+    <div class="label" style="color:#ff5252;font-weight:800;font-size:1.25rem;text-align:center">⚽ ${cfg.title}</div>
+    <div class="sub" style="margin:12px 0 8px">이름을 입력하고 로그인하세요</div>
     <input type="text" id="loginName" placeholder="이름" maxlength="10" style="text-align:center;font-size:1.1rem" onkeydown="if(event.key==='Enter')doLogin()">
-    <button class="btn btn-gold" onclick="doLogin()" style="margin-top:14px">🔓 시작하기</button>
+    <button class="btn btn-gold" onclick="doLogin()" style="margin-top:14px">🔓 로그인하세요</button>
+    <button class="btn" onclick="showSchedule()" style="margin-top:8px">📅 다음게임 일정보기</button>
   </div>
 </div>
 <div class="modal" id="schedModal" onclick="if(event.target===this)this.classList.remove('on')">
@@ -358,7 +380,7 @@ async function loadMine(){
   }catch(e){set('불러오기 실패','#e06b6b');}
 }
 syncFirst();
-function enterName(nm){document.getElementById('name').value=nm;document.getElementById('whoName').textContent=nm+'님';document.getElementById('loginModal').classList.remove('on');setTimeout(loadMine,300);}
+function enterName(nm){document.getElementById('name').value=nm;document.getElementById('whoName').textContent=nm+'님';document.getElementById('loginModal').classList.remove('on');if(window.ubInit)ubInit();setTimeout(loadMine,300);}
 function doLogin(){const n=document.getElementById('loginName').value.trim();if(!n){alert('이름을 입력하세요');return;}try{localStorage.setItem('betName',n);}catch(e){}enterName(n);}
 function logout(){try{localStorage.removeItem('betName');}catch(e){}location.href=BASE+'/';}
 async function showSchedule(){const b=document.getElementById('schedBox');document.getElementById('schedModal').classList.add('on');b.textContent='불러오는 중…';
@@ -369,14 +391,8 @@ async function showSchedule(){const b=document.getElementById('schedBox');docume
       h+='<div style="padding:6px 0;border-bottom:1px solid #2a3550">🇰🇷 한국 vs '+e.oppFlag+' '+e.oppKo+'<br><span style="color:#9bb6ff">'+dd+' ('+wd+') '+e.timeKST+' KST</span></div>';}
     b.innerHTML=h;TW(b);
   }catch(e){b.innerHTML='일정을 불러오지 못했습니다.';}}
-(function(){
-  function getCookie(name){const nameEQ=name+'=';const ca=document.cookie.split(';');for(let i=0;i<ca.length;i++){let c=ca[i].trim();if(c.indexOf(nameEQ)===0)return decodeURIComponent(c.substring(nameEQ.length));}return '';}
-  let nm='';
-  const ep=new URLSearchParams(location.search).get('edit');
-  if(ep)nm=ep;
-  else{try{nm=getCookie('jot_user')||localStorage.getItem('betName')||'';}catch(e){}}
-  if(nm)enterName(nm);
-  else setTimeout(()=>{const li=document.getElementById('loginName');if(li)li.focus();},150);
+(function(){let nm='';const ep=new URLSearchParams(location.search).get('edit');if(ep)nm=ep;else{try{nm=localStorage.getItem('betName')||'';}catch(e){}}
+  if(nm)enterName(nm);else setTimeout(()=>{const li=document.getElementById('loginName');if(li)li.focus();},150);
 })();
 async function submit(){
   if(Date.now()>DEADLINE){alert('등록이 마감되었습니다.');return;}
@@ -400,7 +416,7 @@ function pageAdmin(fx, cfg, base) {
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>${cfg.title} - 관리자</title>${STYLE}</head><body><div class="wrap">
-${headerHTML('🔒 관리자', fx, cfg.title)}
+${headerHTML('🔒 관리자', fx, cfg.title, base, false)}
 <div class="card">
   <span class="label" style="text-align:center;color:#ffd700;font-weight:700">⚙ 모임 설정</span>
   <div class="sub" style="text-align:left;margin-bottom:6px" id="setupHint"></div>
@@ -532,6 +548,11 @@ async function saveResult(){
   const r=await fetch(BASE+'/api/result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({k:K,m:M,pin,first:resFirst})});
   const d=await r.json();if(d.ok){alert('결과 저장 완료!');location.href=BASE+'/result';}else alert('오류: '+(d.error||'저장 실패'));
 }
+async function clearResult(){
+  const pin=prompt('관리자 비밀번호를 입력하세요');if(!pin)return;if(!confirm('경기 결과를 초기화하시겠습니까? (예측은 유지됩니다)'))return;
+  const r=await fetch(BASE+'/api/clear-result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin})});
+  const d=await r.json();if(d.ok){alert('✅ 결과 초기화 완료!');location.reload();}else alert('오류: '+(d.error||'실패'));
+}
 async function deleteEntry(enc){const name=decodeURIComponent(enc);const pin=prompt('"'+name+'" 삭제 — 관리자 비밀번호');if(!pin)return;
   const r=await fetch(BASE+'/api/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,pin})});const d=await r.json();if(d.ok)load();else alert('오류: '+(d.error||'삭제 실패'));}
 async function loadStats(){
@@ -559,7 +580,7 @@ function pageResult(fx, cfg, base) {
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>${cfg.title} - 순위</title>${STYLE}</head><body><div class="wrap">
-${headerHTML('🏅 정확도 순위', fx, cfg.title)}
+${headerHTML('🏅 정확도 순위', fx, cfg.title, base, true)}
 <div id="root"><div class="msg">불러오는 중...</div></div>
 <div class="nav"><a href="${base}/">⚽ 예측 입력</a> · <a href="${base}/admin">📊 관리자</a></div>
 <div class="footer">${cfg.title}</div>
@@ -596,7 +617,7 @@ function pageBoard(fx, cfg, base) {
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>${cfg.title} - 전체 배팅 현황</title>${STYLE}</head><body><div class="wrap">
-${headerHTML('👀 전체 배팅 현황', fx, cfg.title)}
+${headerHTML('👀 전체 배팅 현황', fx, cfg.title, base, true)}
 ${scoreboardHTML(fx)}
 <div id="noticeBox"></div>
 <div class="card" id="listCard"><div class="msg">불러오는 중...</div></div>
