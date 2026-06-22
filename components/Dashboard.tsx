@@ -46,6 +46,7 @@ export default function Dashboard({
   const [localTxList, setLocalTxList] = useState<Transaction[]>([]);
   const [editingCell, setEditingCell] = useState<{ txId: number; field: keyof Transaction } | null>(null);
   const [hasChanges, setHasChanges] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   // Sync original transactions to local state for excel
   useEffect(() => {
@@ -192,11 +193,40 @@ export default function Dashboard({
   };
 
   const handleExcelSaveAll = async () => {
-    if (!onUpdateTransactions) return;
-    const success = await onUpdateTransactions(localTxList);
-    if (success) {
-      setHasChanges(false);
-      setEditingCell(null);
+    if (!onUpdateTransactions) {
+      alert('❌ 저장 기능을 사용할 수 없습니다.');
+      return;
+    }
+
+    const itemsDeleted = transactions.length - localTxList.length;
+    const itemsAdded = localTxList.filter(t => t.id > 999).length;
+    const summary = [];
+    if (itemsDeleted > 0) summary.push(`삭제: ${itemsDeleted}건`);
+    if (itemsAdded > 0) summary.push(`추가: ${itemsAdded}건`);
+
+    const confirmMsg = summary.length > 0
+      ? `다음 변경사항을 저장하시겠습니까?\n\n${summary.join('\n')}`
+      : '변경사항을 저장하시겠습니까?';
+
+    if (!window.confirm(confirmMsg)) {
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const success = await onUpdateTransactions(localTxList);
+      if (success) {
+        alert(`✅ 거래 내역이 저장되었습니다!\n${summary.join(', ')}`);
+        setHasChanges(false);
+        setEditingCell(null);
+      } else {
+        alert('❌ 저장에 실패했습니다.\n비밀번호 입력이 취소되었거나 관리자 확인이 필요합니다.');
+      }
+    } catch (err) {
+      console.error('Save error:', err);
+      alert(`❌ 저장 중 오류가 발생했습니다.\n\n${err instanceof Error ? err.message : '다시 시도해주세요.'}`);
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -508,10 +538,15 @@ export default function Dashboard({
                           </button>
                           <button
                             onClick={handleExcelSaveAll}
-                            className="px-3.5 py-1 bg-blue-600 text-white text-xs font-black rounded-lg hover:bg-blue-700 shadow-md animate-bounce"
+                            disabled={isSaving}
+                            className={`px-3.5 py-1 text-white text-xs font-black rounded-lg shadow-md transition ${
+                              isSaving
+                                ? 'bg-gray-400 cursor-not-allowed'
+                                : 'bg-blue-600 hover:bg-blue-700 animate-bounce'
+                            }`}
                             title="변경된 모든 사항을 비밀번호 확인 후 서버에 최종 저장합니다"
                           >
-                            일괄 저장
+                            {isSaving ? '💾 저장 중...' : '✅ 일괄 저장'}
                           </button>
                         </>
                       )}
