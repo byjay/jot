@@ -73,8 +73,8 @@ export default function BattingModal({ isOpen, onClose }: BattingModalProps) {
           border-bottom:1px solid rgba(0,0,0,.5);
           box-shadow:0 1px 0 rgba(255,255,255,.08) inset, 0 -1px 0 rgba(0,0,0,.5) inset;
         }
-        .bm3d-title{ color:#e9eaee; }
-        .bm3d-sub{ color:#9095a0; }
+        .bm3d-title{ color:#ffffff; font-weight:900; }
+        .bm3d-sub{ color:#ffffff; font-weight:700; }
         .bm3d-gold-text{
           background:linear-gradient(180deg,#f2d27a,#c9962a);
           -webkit-background-clip:text; background-clip:text; color:transparent;
