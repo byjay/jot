@@ -88,6 +88,40 @@ async function fetchNextKorea() {
   const nat = nation(oppName);
   return { idEvent: e.idEvent, oppName, oppKo: nat.ko, oppFlag: nat.flag, kickoffMs, dateEvent: e.dateEvent };
 }
+
+async function fetchLastKoreaResult() {
+  try {
+    const r = await fetch(`${SPORTSDB}/eventslast.php?id=${KOREA_ID}`, { cf: { cacheTtl: 60 } });
+    if (!r.ok) return null;
+    const e = ((await r.json()).results || [])[0];
+    if (!e) return null;
+
+    const homeTeam = e.strHomeTeam === 'South Korea';
+    const k = homeTeam ? parseInt(e.intHomeScore) : parseInt(e.intAwayScore);
+    const m = homeTeam ? parseInt(e.intAwayScore) : parseInt(e.intHomeScore);
+
+    if (isNaN(k) || isNaN(m)) return null;
+
+    // 선제골 판단 (첫 골 팀)
+    const goals = [];
+    for (let i = 1; i <= 5; i++) {
+      const minHome = e[`intGoalHome${i}`];
+      const minAway = e[`intGoalAway${i}`];
+      if (minHome || minAway) {
+        goals.push({
+          min: parseInt(minHome || minAway || 0),
+          team: minHome ? 'KOR' : 'MEX'
+        });
+      }
+    }
+    const firstGoal = goals.length > 0 ? goals[0].team : 'none';
+
+    return { k: [0,0,0,0,0], m: [0,0,0,0,0], first: firstGoal, idEvent: e.idEvent };
+  } catch (err) {
+    console.log('경기 결과 조회 오류:', err);
+    return null;
+  }
+}
 async function syncFixture(env) {
   const nx = await fetchNextKorea();
   if (!nx) return { ok: false, reason: '다가오는 한국 경기 없음(소스 미등록)' };
@@ -423,7 +457,7 @@ ${headerHTML('🏅 정확도 순위', fx, cfg.title)}
 const BASE='${base}', OPP={flag:'${OF}',ko:'${OK}'};
 async function load(){
   const r=await fetch(BASE+'/api/rank');const d=await r.json();const root=document.getElementById('root');
-  if(!d.result){root.innerHTML='<div class="card"><div class="msg">⏳ 아직 경기 결과가 입력되지 않았습니다.<br><br>경기 종료 후 관리자가 쿼터별 결과를 입력하면<br>자동으로 순위가 확정됩니다.</div></div>';TW(root);return;}
+  if(!d.result){root.innerHTML='<div class="card"><div class="msg">⏳ 아직 경기 결과가 입력되지 않았습니다.<br><br>경기 종료 후 자동으로 결과를 로드하거나<br>관리자가 수동으로 입력하면 순위가 확정됩니다.</div></div><div class="card"><button class="btn btn-gold" onclick="fetchResult()" style="width:100%;margin:10px 0">📡 경기 결과 자동 로드 (API)</button><button class="btn" onclick="location.href=\''+base+'/admin\'" style="width:100%">🔒 관리자 수동 입력</button></div>';TW(root);return;}
   const r1=d.result;const tk=sumA(r1.k),tm=sumA(r1.m);
   const rfLabel=r1.first==='KOR'?'🇰🇷 한국':r1.first==='MEX'?OPP.flag+' '+OPP.ko:'없음/무득점';
   let segs='';for(let i=0;i<SEGS.length;i++){const a=(r1.k&&r1.k[i])||0,b=(r1.m&&r1.m[i])||0;if(a||b)segs+='<div class="sub">'+SEGS[i][0]+' 🇰🇷 '+a+' : '+b+' '+OPP.flag+'</div>';}
@@ -441,6 +475,20 @@ async function load(){
 async function loadNext(){try{const n=await (await fetch(BASE+'/api/nextmatch')).json();const b=document.getElementById('nextBox');if(!b)return;
   if(n&&!n.none&&n.oppKo)b.innerHTML='<div class="sub" style="color:#ffd700;font-weight:700">📅 다음 경기 일정</div><div class="big" style="font-size:1.25rem;margin:6px 0">🇰🇷 한국 vs '+n.oppFlag+' '+n.oppKo+'</div><div class="sub">'+n.label+'</div>';
   else b.innerHTML='<div class="sub" style="color:#ffd700;font-weight:700">📅 다음 경기 일정</div><div class="sub" style="margin-top:6px">다음 경기 일정은 확정되는 대로 자동 안내됩니다.</div>';TW(b);}catch(e){}}
+async function fetchResult(){
+  try {
+    const r = await fetch(BASE+'/api/fetch-result', {method: 'POST'});
+    const d = await r.json();
+    if (d.ok) {
+      alert('✅ 경기 결과가 로드되었습니다!\\n다시 로드합니다...');
+      location.reload();
+    } else {
+      alert('⚠️ 결과 로드 실패: ' + (d.error || '알 수 없는 오류'));
+    }
+  } catch (e) {
+    alert('❌ API 오류: ' + e.message);
+  }
+}
 load();setInterval(load,4000);
 </script></body></html>`;
 }
@@ -526,6 +574,24 @@ export default {
         const wd = ['일','월','화','수','목','금','토'][k.getUTCDay()];
         return json(200, { oppKo: nat.ko, oppFlag: nat.flag, label: `${k.getUTCFullYear()}.${pad(k.getUTCMonth() + 1)}.${pad(k.getUTCDate())} (${wd}) ${pad(k.getUTCHours())}:${pad(k.getUTCMinutes())} KST` });
       } catch (e) { return json(200, { none: true }); }
+    }
+
+    // API에서 경기 결과 자동 로드
+    if (path === '/api/fetch-result' && m === 'POST') {
+      const lastResult = await fetchLastKoreaResult();
+      if (!lastResult) {
+        return json(200, { ok: false, error: 'API에서 결과를 가져올 수 없습니다. 경기가 종료되었는지 확인하세요.' });
+      }
+
+      const db = await loadDB(env, tenant);
+      db.result = {
+        k: lastResult.k,
+        m: lastResult.m,
+        first: lastResult.first,
+        ts: Date.now()
+      };
+      await saveDB(env, tenant, db);
+      return json(200, { ok: true, result: db.result });
     }
 
     // 모임 설정 (제목·관리자비번). 미설정이면 입력 pin이 새 관리자비번이 됨(self-serve).
