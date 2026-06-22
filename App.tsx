@@ -325,6 +325,13 @@ export default function App() {
   const [showBattingModal, setShowBattingModal] = useState(false);
   const [battingMatches, setBattingMatches] = useState(BATTING_MATCHES);
 
+  // 홈 진입 시 배팅 팝업 자동 표시
+  useEffect(() => {
+    if (activeTab === 'home' && isLoggedIn) {
+      setShowBattingModal(true);
+    }
+  }, [activeTab, isLoggedIn]);
+
   // Notification Modal State
   const [showNotification, setShowNotification] = useState(false);
   const [notificationData, setNotificationData] = useState<{
@@ -3788,7 +3795,10 @@ export default function App() {
           )
         }
 
-        {/* Betting Modal - 임시 팝업 접근용 */}
+        {/* Betting Modal - 홈 진입 시 팝업 */}
+        {showBattingModal && (
+          <BattingModal isOpen={showBattingModal} onClose={() => setShowBattingModal(false)} />
+        )}
 
         {/* App Install Guide Modal */}
         {
