@@ -276,11 +276,7 @@ export default function Community({
         throw new Error(errData.error || "Server Error");
       }
 
-      const savedNotice = notice as Notice;
-      if (window.confirm('공지 저장 완료. 기존 카카오 단체방에 공유할까요?')) {
-        await shareNoticeToKakao(savedNotice);
-      }
-
+      alert('✅ 공지가 등록되었습니다.\n카카오톡 단톡방에 자동으로 알림이 발송됩니다.');
       resetNoticeComposer();
       onRefreshNotices(); // Refresh Parent
     } catch (err: any) {
