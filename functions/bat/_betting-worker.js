@@ -243,6 +243,20 @@ img.emoji{height:1em;width:1em;margin:0 .05em 0 .1em;vertical-align:-0.12em;obje
 .ball img.emoji{animation:spin 1.8s linear infinite}
 .flag img.emoji,.wf img.emoji,.pf img.emoji{animation:flagwave 1.4s ease-in-out infinite;transform-origin:10% 50%;display:inline-block}
 .flag.mexf img.emoji,.pick .pf img.emoji{animation-delay:.5s}
+/* ════ SEASTAR 3D-skin 가산 오버레이 (다크 메탈릭 골드) — 외형만 덮어씀 ════ */
+body{background:radial-gradient(130% 100% at 50% -5%,#2a2f37,#0a0b0e 72%) !important}
+.title{background:linear-gradient(180deg,#f7dd8c,#d8a236 55%,#a87b22);-webkit-background-clip:text;background-clip:text;color:transparent !important;text-shadow:none !important}
+.card{background:linear-gradient(160deg,#23262c,#15171b) !important;border:1px solid rgba(0,0,0,.5) !important;box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 -2px 2px rgba(0,0,0,.5) inset,0 6px 18px rgba(0,0,0,.45) !important}
+.userbadge,.modal-box,.statbox{background:linear-gradient(160deg,#23262c,#16181d) !important;box-shadow:0 1px 0 rgba(255,255,255,.07) inset,0 6px 16px rgba(0,0,0,.45) !important}
+.modal-box{border:1px solid rgba(201,150,42,.5) !important}
+input[type=text],input[type=number],input[type=password],.scoregrid input{background:linear-gradient(180deg,#0d0f13,#181b20) !important;border:1px solid rgba(0,0,0,.55) !important;box-shadow:inset 0 3px 7px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,255,255,.04) !important;color:#e9eaee !important}
+.btn{background:linear-gradient(180deg,#3c4047,#2c2f35 52%,#1b1d21) !important;border:none !important;color:#cfd3da !important;box-shadow:0 1px 0 rgba(255,255,255,.13) inset,0 -2px 2px rgba(0,0,0,.4) inset,0 2px 4px rgba(0,0,0,.5),0 6px 14px rgba(0,0,0,.4) !important;transition:filter .1s ease,box-shadow .1s ease,transform .08s ease}
+.btn:hover{filter:brightness(1.12);background:linear-gradient(180deg,#3c4047,#2c2f35 52%,#1b1d21) !important;color:#fff !important}
+.btn:active{box-shadow:inset 0 3px 8px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.04) !important;transform:translateY(1px)}
+.btn-gold{background:linear-gradient(180deg,#e7bd56,#c9962a 55%,#9c7320) !important;border:none !important;color:#1a1208 !important;text-shadow:0 1px 0 rgba(255,255,255,.3);box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 -3px 6px rgba(110,80,20,.5) inset,0 2px 6px rgba(0,0,0,.5),0 0 16px rgba(201,150,42,.4) !important}
+.btn-gold:hover{filter:brightness(1.07)}
+.pick{background:linear-gradient(180deg,#2c2f35,#1b1d21) !important;box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 2px 4px rgba(0,0,0,.45) !important}
+.notice{background:radial-gradient(ellipse at 50% 0%,rgba(201,150,42,.22),transparent 70%),linear-gradient(180deg,#181b20,#0e1014) !important;border:1px solid rgba(201,150,42,.5) !important;box-shadow:inset 0 2px 8px rgba(0,0,0,.55),0 0 18px rgba(201,150,42,.18) !important}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js" crossorigin="anonymous"></script>
 <script>function TW(el){try{if(window.twemoji)twemoji.parse(el||document.body,{base:'https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/',folder:'svg',ext:'.svg'});}catch(e){}}document.addEventListener('DOMContentLoaded',function(){TW();});

@@ -9,47 +9,47 @@ export default function BattingModal({ isOpen, onClose }: BattingModalProps) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm animate-fade-in">
-      {/* 모달 카드 */}
-      <div className="w-full max-w-sm sm:rounded-3xl rounded-t-3xl bg-white shadow-2xl overflow-hidden flex flex-col animate-slide-up sm:animate-scale-in">
+    <div className="bm3d fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in">
+      {/* 모달 카드 — 다크 메탈릭 3D */}
+      <div className="bm3d-card relative z-50 w-full max-w-sm sm:rounded-3xl rounded-t-3xl overflow-hidden flex flex-col animate-slide-up sm:animate-scale-in">
         {/* 헤더 */}
-        <div className="flex items-center justify-between bg-gradient-to-r from-amber-50 to-yellow-50 px-6 py-4 border-b border-amber-200">
-          <h2 className="text-lg font-black text-amber-900">⚽ 사이좋계 총무배 경품게임</h2>
+        <div className="bm3d-head flex items-center justify-between px-6 py-4">
+          <h2 className="text-lg font-black bm3d-gold-text">⚽ 사이좋계 총무배 경품게임</h2>
           <button
             onClick={onClose}
-            className="rounded-full p-2 hover:bg-white/50 active:scale-95 transition"
+            className="bm3d-x rounded-full p-2 active:scale-95 transition"
             aria-label="닫기"
           >
-            <span className="material-icons-round text-2xl text-slate-600">close</span>
+            <span className="material-icons-round text-2xl">close</span>
           </button>
         </div>
 
         {/* 컨텐츠 */}
         <div className="px-6 py-6 space-y-4 flex flex-col">
           <div className="text-center space-y-1">
-            <h3 className="text-lg font-black text-slate-900">2026 월드컵 예측하기</h3>
-            <p className="text-xs text-slate-600">당신의 예측을 등록하고 경품을 노려보세요!</p>
+            <h3 className="text-lg font-black bm3d-title">2026 월드컵 예측하기</h3>
+            <p className="text-xs bm3d-sub">당신의 예측을 등록하고 경품을 노려보세요!</p>
           </div>
 
-          {/* 경품 정보 - 화려하게 강조 */}
-          <div className="bg-gradient-to-br from-yellow-50 to-amber-50 rounded-2xl p-5 border-2 border-yellow-300 text-center space-y-2">
-            <div className="text-5xl">🏆</div>
-            <div className="text-xl font-black text-amber-900">1등 상품</div>
-            <div className="text-sm font-bold text-amber-800">배달의민족 상품권</div>
-            <div className="text-3xl font-black text-amber-700">₩50,000</div>
+          {/* 경품 정보 — 다크 골드 글로우 */}
+          <div className="bm3d-prize rounded-2xl p-5 text-center space-y-2">
+            <div className="text-5xl drop-shadow-[0_2px_8px_rgba(201,150,42,.6)]">🏆</div>
+            <div className="text-xl font-black bm3d-gold-text">1등 상품</div>
+            <div className="text-sm font-bold bm3d-sub">배달의민족 상품권</div>
+            <div className="text-3xl font-black bm3d-gold-amt">₩50,000</div>
           </div>
 
           <a
             href="https://jot.blogreet.com/bat"
             target="_self"
-            className="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white py-3.5 rounded-2xl font-black text-lg hover:from-blue-700 hover:to-blue-800 active:scale-95 transition shadow-lg text-center no-underline"
+            className="bm3d-cta w-full py-3.5 rounded-2xl font-black text-lg active:scale-95 transition text-center no-underline"
           >
             🚀 지금 배팅하기
           </a>
 
           <button
             onClick={onClose}
-            className="w-full bg-slate-100 text-slate-700 py-2.5 rounded-xl font-bold hover:bg-slate-200 active:scale-95 transition"
+            className="bm3d-close w-full py-2.5 rounded-xl font-bold active:scale-95 transition"
           >
             닫기
           </button>
@@ -59,8 +59,75 @@ export default function BattingModal({ isOpen, onClose }: BattingModalProps) {
       {/* 배경 클릭으로 닫기 */}
       <div className="absolute inset-0 z-40" onClick={onClose} aria-hidden="true" />
 
-      {/* 애니메이션 */}
+      {/* 다크 메탈릭 3D 스킨 + 애니메이션 (SEASTAR 3D-skin 레시피 참조) */}
       <style>{`
+        /* 메탈 면 */
+        .bm3d-card{
+          background:linear-gradient(160deg,#23262c,#15171b);
+          box-shadow:0 1px 0 rgba(255,255,255,.10) inset, 0 -2px 2px rgba(0,0,0,.5) inset,
+                     0 10px 30px rgba(0,0,0,.6), 0 0 0 1px rgba(0,0,0,.55);
+          color:#e9eaee;
+        }
+        .bm3d-head{
+          background:linear-gradient(180deg,#23262c,#1b1d21);
+          border-bottom:1px solid rgba(0,0,0,.5);
+          box-shadow:0 1px 0 rgba(255,255,255,.08) inset, 0 -1px 0 rgba(0,0,0,.5) inset;
+        }
+        .bm3d-title{ color:#e9eaee; }
+        .bm3d-sub{ color:#9095a0; }
+        .bm3d-gold-text{
+          background:linear-gradient(180deg,#f2d27a,#c9962a);
+          -webkit-background-clip:text; background-clip:text; color:transparent;
+        }
+        .bm3d-gold-amt{
+          background:linear-gradient(180deg,#f7dd8c,#d8a236 55%,#a87b22);
+          -webkit-background-clip:text; background-clip:text; color:transparent;
+          text-shadow:0 0 22px rgba(201,150,42,.35);
+        }
+
+        /* 닫기(X) — 중립 다크 베벨 */
+        .bm3d-x{ color:#9095a0; }
+        .bm3d-x:hover{ background:rgba(255,255,255,.06); color:#e9eaee; }
+
+        /* 경품 박스 — 인셋 다크 + 골드 글로우 테두리 */
+        .bm3d-prize{
+          background:radial-gradient(ellipse at 50% 0%, rgba(201,150,42,.22), transparent 70%),
+                     linear-gradient(180deg,#181b20,#0e1014);
+          border:1px solid rgba(201,150,42,.45);
+          box-shadow:inset 0 3px 10px rgba(0,0,0,.6),
+                     0 0 22px rgba(201,150,42,.18),
+                     0 1px 0 rgba(255,255,255,.04) inset;
+        }
+
+        /* 1차 액션 — 골드 메탈릭 베벨 */
+        .bm3d-cta{
+          background:linear-gradient(180deg,#e7bd56,#c9962a 55%,#9c7320);
+          color:#1a1208;
+          text-shadow:0 1px 0 rgba(255,255,255,.3);
+          box-shadow:0 1px 0 rgba(255,255,255,.45) inset, 0 -3px 6px rgba(110,80,20,.5) inset,
+                     0 2px 6px rgba(0,0,0,.5), 0 0 18px rgba(201,150,42,.45);
+          transition:filter .1s ease, box-shadow .1s ease, transform .08s ease;
+        }
+        .bm3d-cta:hover{ filter:brightness(1.07); }
+        .bm3d-cta:active{
+          box-shadow:inset 0 3px 8px rgba(0,0,0,.72), inset 0 1px 0 rgba(255,255,255,.04);
+          transform:translateY(1px);
+        }
+
+        /* 보조 액션 — 중립 다크 글로시 베벨 */
+        .bm3d-close{
+          background:linear-gradient(180deg,#3c4047,#2c2f35 52%,#1b1d21);
+          color:#9095a0;
+          box-shadow:0 1px 0 rgba(255,255,255,.13) inset, 0 -2px 2px rgba(0,0,0,.4) inset,
+                     0 2px 3px rgba(0,0,0,.5), 0 6px 14px rgba(0,0,0,.4);
+          transition:filter .1s ease, box-shadow .1s ease, transform .08s ease;
+        }
+        .bm3d-close:hover{ filter:brightness(1.12); color:#e9eaee; }
+        .bm3d-close:active{
+          box-shadow:inset 0 3px 8px rgba(0,0,0,.72), inset 0 1px 0 rgba(255,255,255,.04);
+          transform:translateY(1px);
+        }
+
         @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
         @keyframes slide-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
         @keyframes scale-in { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
