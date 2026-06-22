@@ -2229,6 +2229,7 @@ export default function App() {
           <button
             onClick={handleLogin}
             className="w-full rounded-[18px] bg-slate-950 py-4 text-base font-black text-[#FEE500] shadow-[0_16px_32px_rgba(15,23,42,0.20)] transition-all active:scale-[0.98] hover:bg-slate-900"
+            style={{ color: '#FEE500', fontWeight: 900 }}
           >
             입장하기
           </button>

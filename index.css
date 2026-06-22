@@ -1009,3 +1009,43 @@ table td,
   color: #0f172a !important;
   font-weight: 700 !important;
 }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   검은색/어두운 배경에 텍스트 색상 명시 (대비 확보)
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/* 모든 어두운 배경 요소 */
+.bg-slate-950,
+.bg-black,
+.bg-gray-900,
+.bg-slate-900,
+[class*="bg-slate-950"],
+[class*="bg-black"],
+[class*="bg-gray-900"] {
+  color: #ffffff !important;
+}
+
+/* 명시적 노란색 테스트 우선 */
+.bg-slate-950 .text-yellow-300,
+.bg-slate-950 .text-\[\#FEE500\],
+.bg-black .text-yellow-300,
+.bg-black .text-\[\#FEE500\],
+.bg-gray-900 .text-white,
+.bg-slate-900 .text-white {
+  color: inherit !important;
+}
+
+/* 버튼에 명시적 텍스트 색상 */
+.bg-slate-950 button,
+.bg-black button,
+.bg-gray-900 button {
+  color: #ffffff !important;
+  font-weight: 900 !important;
+}
+
+button[class*="bg-slate-950"],
+button[class*="bg-black"],
+button[class*="bg-gray-900"] {
+  color: #ffffff !important;
+  font-weight: 900 !important;
+}
