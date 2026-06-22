@@ -80,9 +80,18 @@
   - ✅ filteredTransactions: date+content 기준 중복 제거 로직 추가
   - ✅ Map 기반 deduplication으로 첫 항목만 유지
 
+### ✅ 2026-06-22: 배팅 게임 접근 방식 변경
+- **요청**: "배팅게임은 메뉴에서 없애고 좋계로 로그인하게 되면 팝업에서 버튼 클릭하면 이동하게 세팅해"
+- **구현**:
+  - ✅ HomeGrid: quickActions에서 배팅 버튼 제거
+  - ✅ App.tsx: 로그인 직후 showBattingModal(true) → 자동 팝업 표시
+  - ✅ BettingApp: '📤 제출' → '⚽ 배팅하기' 버튼으로 변경
+  - ✅ 버튼 클릭 시 /bat으로 리다이렉트
+- **사용 흐름**: 로그인 → 팝업 자동 표시 → 배팅하기 버튼 → /bat 페이지
+
 ### ✅ 2026-06-22: 배포 완료
 - ✅ 빌드 성공: vite build
-- ✅ Cloudflare Pages 배포: https://a58ab2c7.jot-8pj.pages.dev
+- ✅ Cloudflare Pages 배포: https://0a24a902.jot-8pj.pages.dev (최신)
 - ✅ 모든 변경사항 적용됨
 
 ---
