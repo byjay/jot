@@ -98,9 +98,16 @@
   - ✅ transactionTime 기반 시간순 정렬 추가
 - **결과**: 삭제한 항목이 더 이상 재발생하지 않음, 시간순 정렬 정확
 
+### ✅ 2026-06-22: 배팅게임 참가자 확대
+- **요청**: "이금자,강귀선,정미숙,박희정,강옥희,김순영도 기타 부인 자격으로 배팅게임은 참가 가능하게해"
+- **구현**:
+  - ✅ memberAccess.ts: LOGIN_MEMBER_NAMES에 6명 추가
+  - ✅ 이 6명이 로그인/배팅게임 참가 가능
+  - ✅ 기타(부의) 자격으로 배팅게임 접근 권한 부여
+
 ### ✅ 2026-06-22: 최종 배포
 - ✅ 빌드 성공: vite build
-- ✅ Cloudflare Pages 배포: https://c902985e.jot-8pj.pages.dev (최신)
+- ✅ Cloudflare Pages 배포: https://92d32384.jot-8pj.pages.dev (최신)
 - ✅ 캐시 버스팅 적용 (BUILD_VERSION)
 - ✅ 모든 변경사항 적용됨
 
