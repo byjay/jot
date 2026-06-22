@@ -33,7 +33,7 @@ export default function BattingModal({ isOpen, onClose }: BattingModalProps) {
           </div>
 
           <a
-            href="https://blogreet.com/bat"
+            href="https://jot.blogreet.com/bat"
             target="_self"
             className="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white py-3.5 rounded-2xl font-black text-lg hover:from-blue-700 hover:to-blue-800 active:scale-95 transition shadow-lg text-center no-underline"
           >
