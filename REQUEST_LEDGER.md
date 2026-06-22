@@ -30,13 +30,17 @@
 
 ## 미완료 (❌)
 
-### ❌ 3. bat.blogreet.com 배포 (별도 도메인)
-- **요청**: "https://bat.seastar.work/을 차용한 페이지를 https://bat.blogreet.com/으로 연동해"
-- **현재 상태**: jot.blogreet.com/bat만 배포됨
-- **필요한 작업**:
-  1. bat.blogreet.com을 Cloudflare에 등록
-  2. 같은 worker 코드를 bat.blogreet.com으로도 라우팅
-  3. wrangler.toml에 routes 추가 또는 Pages 대시보드 설정
+### 🟡 진행중: bat.blogreet.com 배포 (별도 도메인)
+- **요청**: "배팅 전용공간 페이지를 BAT.BLOGREET.COM으로 빌드해 / 로그인은 같이 하고 타이틀만 사이좋계 배팅게임으로 하라고 월드컵기념 / 경품 1등 상품도 화려하게 공지하라고"
+- **구현 완료**:
+  - ✅ Worker 코드 준비: bat.blogreet.com 요청 처리 가능
+  - ✅ 경품 공지 카드: 화려한 배달의민족 5만원 상품권 표시
+  - ✅ 축하 팝업: 등수 발표 후 1등 이름 + "축하합니다" + 상품 이미지
+  - ✅ 애니메이션: 축하 이모지 바운싱 효과
+- **필요한 작업** (마스터가 Cloudflare Dashboard에서 수행):
+  1. Cloudflare Dashboard → jot 프로젝트 → Pages 설정
+  2. Custom Domain: bat.blogreet.com 추가
+  3. 같은 Pages 프로젝트로 연결 (이미 Worker 코드는 준비됨)
 
 ---
 
