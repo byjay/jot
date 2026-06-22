@@ -87,10 +87,10 @@ export default function Dashboard({
     return Array.from(s).sort();
   }, [transactions]);
 
-  // Apply filters on localTxList for live editing view
+  // Apply filters on localTxList for live editing view, with deduplication
   const filteredTransactions = useMemo(() => {
     const listToFilter = viewMode === 'excel' ? localTxList : transactions;
-    return listToFilter.filter(t => {
+    const filtered = listToFilter.filter(t => {
       const parsed = parseTransactionDate(t.date);
       if (!parsed) return false;
       const year = String(parsed.year);
@@ -100,6 +100,14 @@ export default function Dashboard({
       const monthMatch = filterMonth === 'all' || month === filterMonth;
       const contentMatch = filterContent === 'all' || t.content === filterContent;
       return typeMatch && yearMatch && monthMatch && contentMatch;
+    });
+    // Remove duplicates: keep first entry for each date+content combination
+    const seen = new Map<string, boolean>();
+    return filtered.filter(t => {
+      const key = `${t.date}|${t.content}`;
+      if (seen.has(key)) return false;
+      seen.set(key, true);
+      return true;
     });
   }, [transactions, localTxList, viewMode, filterType, filterYear, filterMonth, filterContent]);
 
@@ -566,7 +574,6 @@ export default function Dashboard({
                     <tr>
                       <th className="excel-th excel-th-sticky w-24">날짜 (YY.MM.DD)</th>
                       <th className="excel-th excel-th-sticky w-20">시간</th>
-                      <th className="excel-th excel-th-sticky w-48">적요 (상세내역)</th>
                       <th className="excel-th excel-th-sticky w-32">분류 / 매핑</th>
                       <th className="excel-th excel-th-sticky w-28 text-right">입금액(₩)</th>
                       <th className="excel-th excel-th-sticky w-28 text-right">출금액(₩)</th>
@@ -635,33 +642,6 @@ export default function Dashboard({
                               />
                             ) : (
                               <span className="font-mono text-[11px]">{t.transactionTime || '—'}</span>
-                            )}
-                          </td>
-
-                          {/* Raw Content (적요) */}
-                          <td 
-                            onClick={() => handleCellClick(t.id, 'rawContent')}
-                            className={`excel-td ${currentUser === '김봉정' ? 'excel-cell-editable' : ''} ${isEditing('rawContent') ? 'excel-cell-editing' : ''}`}
-                          >
-                            {isEditing('rawContent') ? (
-                              <input
-                                type="text"
-                                defaultValue={t.rawContent}
-                                autoFocus
-                                onBlur={(e) => {
-                                  handleCellChange(t.id, 'rawContent', e.target.value);
-                                  setEditingCell(null);
-                                }}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    handleCellChange(t.id, 'rawContent', e.currentTarget.value);
-                                    setEditingCell(null);
-                                  }
-                                }}
-                                className="excel-input"
-                              />
-                            ) : (
-                              <span className="font-bold text-slate-700">{t.rawContent}</span>
                             )}
                           </td>
 
