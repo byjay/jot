@@ -1,1 +1,0 @@
-OK: Fixed getMemberStatusSnapshot shortage calculation

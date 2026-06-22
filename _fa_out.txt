@@ -1,6 +1,0 @@
-OK: Dashboard.tsx - transaction sorting within month groups fixed
-Dashboard done
-OK: Community.tsx - file input set to multiple
-WARN: Could not find end of handleFileUpload
-WARN: Could not find upload UI boundaries. s1=-1 s2=-1
-Community done
