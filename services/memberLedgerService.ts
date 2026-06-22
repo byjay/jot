@@ -1,6 +1,9 @@
 import { Transaction } from '../types';
 import { getTransactionDateTimeValue } from './dataService';
 
+// 장부/통계/미납에 표시되는 정회원 목록 (정회원 7 + 기타(부인)).
+// ⚠️ 배팅 전용 여자 6명(강귀선·이금자·김순영·정미숙·박희정·강옥희)은 장부에 절대 노출 금지 →
+//    여기에 넣지 말 것. (배팅게임 /bat 만 가능, services/memberAccess.ts BETTING_ONLY_NAMES 참고)
 export const MEMBERS_LIST = [
   '김봉철',
   '김봉정',
@@ -9,11 +12,6 @@ export const MEMBERS_LIST = [
   '황상호',
   '곽상태',
   '이한욱',
-  '이금자',
-  '강귀선',
-  '강옥희',
-  '박희정',
-  '장미숙',
   '기타(부인)',
 ];
 

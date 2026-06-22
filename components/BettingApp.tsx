@@ -159,12 +159,18 @@ export function BettingApp({ onClose, currentUser, matches }: BettingAppProps) {
           border:1px solid rgba(201,150,42,.5) !important;
           box-shadow:inset 0 3px 10px rgba(0,0,0,.6), 0 0 22px rgba(201,150,42,.2) !important;
         }
-        .ba3d-gold-text{ background:linear-gradient(180deg,#f2d27a,#c9962a); -webkit-background-clip:text; background-clip:text; color:transparent; }
+        .ba3d-gold-text{ background:linear-gradient(180deg,#ffeeb0,#ffd35e) !important; -webkit-background-clip:text; background-clip:text; color:transparent !important; filter:drop-shadow(0 1px 2px rgba(0,0,0,.55)); }
         .ba3d-inset{
           background:linear-gradient(180deg,#0d0f13,#181b20) !important;
           border:1px solid rgba(0,0,0,.55) !important;
           box-shadow:inset 0 3px 7px rgba(0,0,0,.68), inset 0 1px 0 rgba(255,255,255,.04) !important;
         }
+        /* ⚠️ 전역 p/span/div/td{color:#0f172a !important} 무력화 — 다크 패널 내부 글자 흰색 진하게 */
+        .ba3d-panel, .ba3d-panel p, .ba3d-panel span, .ba3d-panel div, .ba3d-panel td, .ba3d-panel th, .ba3d-panel label,
+        .ba3d-inset, .ba3d-inset input, .ba3d-prize, .ba3d-prize p, .ba3d-prize span, .ba3d-prize div { color:#ffffff !important; font-weight:700 !important; }
+        /* 액센트(앰버/골드)는 위 흰색 규칙 뒤에서 다시 살림 */
+        .ba3d-panel .text-amber-200\/80, .ba3d-panel .text-amber-200\/90, .ba3d-prize .text-amber-200\/90 { color:#fde6a8 !important; }
+        .ba3d-panel .ba3d-gold-text, .ba3d-prize .ba3d-gold-text { color:transparent !important; }
       `}</style>
 
       {/* 헤더 — 골드 메탈릭 */}

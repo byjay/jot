@@ -73,21 +73,25 @@ export default function BattingModal({ isOpen, onClose }: BattingModalProps) {
           border-bottom:1px solid rgba(0,0,0,.5);
           box-shadow:0 1px 0 rgba(255,255,255,.08) inset, 0 -1px 0 rgba(0,0,0,.5) inset;
         }
-        .bm3d-title{ color:#ffffff; font-weight:900; }
-        .bm3d-sub{ color:#ffffff; font-weight:700; }
+        /* ⚠️ 전역 index.css 의 h*/p/div/button{color:#0f172a !important} 를 이기려면 !important 필수 */
+        .bm3d-title{ color:#ffffff !important; font-weight:900 !important; text-shadow:0 1px 3px rgba(0,0,0,.7); }
+        .bm3d-sub{ color:#ffffff !important; font-weight:800 !important; text-shadow:0 1px 2px rgba(0,0,0,.7); }
+        /* 골드 텍스트 — 밝은 금색으로 끌어올려 검은 배경에서도 또렷하게 (color:transparent 유지가 핵심) */
         .bm3d-gold-text{
-          background:linear-gradient(180deg,#f2d27a,#c9962a);
-          -webkit-background-clip:text; background-clip:text; color:transparent;
+          background:linear-gradient(180deg,#ffeeb0,#ffd35e);
+          -webkit-background-clip:text; background-clip:text; color:transparent !important;
+          filter:drop-shadow(0 1px 2px rgba(0,0,0,.55));
         }
         .bm3d-gold-amt{
-          background:linear-gradient(180deg,#f7dd8c,#d8a236 55%,#a87b22);
-          -webkit-background-clip:text; background-clip:text; color:transparent;
-          text-shadow:0 0 22px rgba(201,150,42,.35);
+          background:linear-gradient(180deg,#fff0bd,#ffce5a 55%,#f0a92e);
+          -webkit-background-clip:text; background-clip:text; color:transparent !important;
+          filter:drop-shadow(0 1px 2px rgba(0,0,0,.5));
+          text-shadow:0 0 22px rgba(255,200,70,.45);
         }
 
         /* 닫기(X) — 중립 다크 베벨 */
-        .bm3d-x{ color:#9095a0; }
-        .bm3d-x:hover{ background:rgba(255,255,255,.06); color:#e9eaee; }
+        .bm3d-x{ color:#d6d9e0 !important; }
+        .bm3d-x:hover{ background:rgba(255,255,255,.10); color:#ffffff !important; }
 
         /* 경품 박스 — 인셋 다크 + 골드 글로우 테두리 */
         .bm3d-prize{
@@ -102,7 +106,7 @@ export default function BattingModal({ isOpen, onClose }: BattingModalProps) {
         /* 1차 액션 — 골드 메탈릭 베벨 */
         .bm3d-cta{
           background:linear-gradient(180deg,#e7bd56,#c9962a 55%,#9c7320);
-          color:#1a1208;
+          color:#1a1208 !important;
           text-shadow:0 1px 0 rgba(255,255,255,.3);
           box-shadow:0 1px 0 rgba(255,255,255,.45) inset, 0 -3px 6px rgba(110,80,20,.5) inset,
                      0 2px 6px rgba(0,0,0,.5), 0 0 18px rgba(201,150,42,.45);
@@ -117,13 +121,13 @@ export default function BattingModal({ isOpen, onClose }: BattingModalProps) {
         /* 보조 액션 — 중립 다크 글로시 베벨 */
         .bm3d-close{
           background:linear-gradient(180deg,#3c4047,#2c2f35 52%,#1b1d21);
-          color:#ffffff;
-          font-weight:700;
+          color:#ffffff !important;
+          font-weight:700 !important;
           box-shadow:0 1px 0 rgba(255,255,255,.13) inset, 0 -2px 2px rgba(0,0,0,.4) inset,
                      0 2px 3px rgba(0,0,0,.5), 0 6px 14px rgba(0,0,0,.4);
           transition:filter .1s ease, box-shadow .1s ease, transform .08s ease;
         }
-        .bm3d-close:hover{ filter:brightness(1.12); color:#ffffff; }
+        .bm3d-close:hover{ filter:brightness(1.12); color:#ffffff !important; }
         .bm3d-close:active{
           box-shadow:inset 0 3px 8px rgba(0,0,0,.72), inset 0 1px 0 rgba(255,255,255,.04);
           transform:translateY(1px);

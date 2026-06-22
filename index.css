@@ -1014,26 +1014,63 @@ table td,
    검은색/어두운 배경에 텍스트 색상 명시 (대비 확보)
    ════════════════════════════════════════════════════════════════════════════ */
 
-/* 모든 어두운 배경 요소 */
+/* 모든 어두운 배경 요소 — 컨테이너 + 자식 텍스트까지 흰색 진하게.
+   ⚠️ 전역 `p,span,div{color:#0f172a !important}` 규칙을 이기려면 자손 셀렉터로 명시해야 함
+   (자식에 직접 걸린 !important 선언은 컨테이너에서 상속된 color 를 무시하기 때문). */
 .bg-slate-950,
 .bg-black,
 .bg-gray-900,
 .bg-slate-900,
 [class*="bg-slate-950"],
 [class*="bg-black"],
-[class*="bg-gray-900"] {
+[class*="bg-gray-900"],
+[class*="bg-slate-900"],
+.bg-slate-950 p, .bg-slate-950 span, .bg-slate-950 div, .bg-slate-950 li, .bg-slate-950 label, .bg-slate-950 a, .bg-slate-950 strong, .bg-slate-950 small, .bg-slate-950 h1, .bg-slate-950 h2, .bg-slate-950 h3, .bg-slate-950 h4, .bg-slate-950 h5,
+.bg-black p, .bg-black span, .bg-black div, .bg-black li, .bg-black label, .bg-black a, .bg-black strong, .bg-black small, .bg-black h1, .bg-black h2, .bg-black h3, .bg-black h4, .bg-black h5,
+.bg-gray-900 p, .bg-gray-900 span, .bg-gray-900 div, .bg-gray-900 li, .bg-gray-900 label, .bg-gray-900 a, .bg-gray-900 strong, .bg-gray-900 small, .bg-gray-900 h1, .bg-gray-900 h2, .bg-gray-900 h3, .bg-gray-900 h4, .bg-gray-900 h5,
+.bg-slate-900 p, .bg-slate-900 span, .bg-slate-900 div, .bg-slate-900 li, .bg-slate-900 label, .bg-slate-900 a, .bg-slate-900 strong, .bg-slate-900 small, .bg-slate-900 h1, .bg-slate-900 h2, .bg-slate-900 h3, .bg-slate-900 h4, .bg-slate-900 h5 {
   color: #ffffff !important;
 }
 
-/* 명시적 노란색 테스트 우선 */
-.bg-slate-950 .text-yellow-300,
-.bg-slate-950 .text-\[\#FEE500\],
-.bg-black .text-yellow-300,
-.bg-black .text-\[\#FEE500\],
-.bg-gray-900 .text-white,
-.bg-slate-900 .text-white {
-  color: inherit !important;
+/* 어두운 컨테이너 안의 '밝은 배경(흰색)' 카드는 다시 진한 글씨로 (흰색-위-흰색 방지) */
+.bg-slate-950 .bg-white, .bg-black .bg-white, .bg-gray-900 .bg-white, .bg-slate-900 .bg-white,
+.bg-slate-950 .bg-white p, .bg-slate-950 .bg-white span, .bg-slate-950 .bg-white div, .bg-slate-950 .bg-white li, .bg-slate-950 .bg-white label, .bg-slate-950 .bg-white h1, .bg-slate-950 .bg-white h2, .bg-slate-950 .bg-white h3, .bg-slate-950 .bg-white h4,
+.bg-black .bg-white p, .bg-black .bg-white span, .bg-black .bg-white div, .bg-black .bg-white li, .bg-black .bg-white label, .bg-black .bg-white h1, .bg-black .bg-white h2, .bg-black .bg-white h3, .bg-black .bg-white h4,
+.bg-gray-900 .bg-white p, .bg-gray-900 .bg-white span, .bg-gray-900 .bg-white div, .bg-gray-900 .bg-white li, .bg-gray-900 .bg-white label, .bg-gray-900 .bg-white h1, .bg-gray-900 .bg-white h2, .bg-gray-900 .bg-white h3, .bg-gray-900 .bg-white h4,
+.bg-slate-900 .bg-white p, .bg-slate-900 .bg-white span, .bg-slate-900 .bg-white div, .bg-slate-900 .bg-white li, .bg-slate-900 .bg-white label, .bg-slate-900 .bg-white h1, .bg-slate-900 .bg-white h2, .bg-slate-900 .bg-white h3, .bg-slate-900 .bg-white h4 {
+  color: #0f172a !important;
 }
+
+/* 명시적 밝은 액센트 텍스트 (어두운 배경 위) — 흰색 자손 규칙보다 뒤에 와서 이김.
+   inherit 금지(이제 부모가 흰색이라 액센트가 사라짐) → 밝은 명시 색으로 유지 */
+.bg-slate-950 .text-yellow-300, .bg-black .text-yellow-300, .bg-gray-900 .text-yellow-300, .bg-slate-900 .text-yellow-300 { color:#fde047 !important; }
+.bg-slate-950 .text-yellow-400, .bg-black .text-yellow-400, .bg-gray-900 .text-yellow-400, .bg-slate-900 .text-yellow-400 { color:#facc15 !important; }
+.bg-slate-950 .text-amber-300, .bg-black .text-amber-300, .bg-gray-900 .text-amber-300, .bg-slate-900 .text-amber-300 { color:#fcd34d !important; }
+.bg-slate-950 .text-amber-400, .bg-black .text-amber-400, .bg-gray-900 .text-amber-400, .bg-slate-900 .text-amber-400 { color:#fbbf24 !important; }
+.bg-slate-950 .text-cyan-200, .bg-black .text-cyan-200, .bg-gray-900 .text-cyan-200, .bg-slate-900 .text-cyan-200 { color:#a5f3fc !important; }
+.bg-slate-950 .text-cyan-300, .bg-black .text-cyan-300, .bg-gray-900 .text-cyan-300, .bg-slate-900 .text-cyan-300 { color:#67e8f9 !important; }
+.bg-slate-950 .text-emerald-300, .bg-black .text-emerald-300, .bg-gray-900 .text-emerald-300, .bg-slate-900 .text-emerald-300 { color:#6ee7b7 !important; }
+.bg-slate-950 .text-\[\#FEE500\], .bg-black .text-\[\#FEE500\], .bg-gray-900 .text-\[\#FEE500\], .bg-slate-900 .text-\[\#FEE500\] { color:#FEE500 !important; }
+.bg-slate-950 .text-\[\#03C75A\], .bg-black .text-\[\#03C75A\], .bg-gray-900 .text-\[\#03C75A\], .bg-slate-900 .text-\[\#03C75A\] { color:#03C75A !important; }
+
+/* 추가 다크 배경 (slate-800 / slate-700) — 동일하게 자식 텍스트 흰색 진하게 */
+.bg-slate-800, .bg-slate-700, [class*="bg-slate-800"], [class*="bg-slate-700"],
+.bg-slate-800 p, .bg-slate-800 span, .bg-slate-800 div, .bg-slate-800 li, .bg-slate-800 label, .bg-slate-800 a, .bg-slate-800 strong, .bg-slate-800 small, .bg-slate-800 h1, .bg-slate-800 h2, .bg-slate-800 h3, .bg-slate-800 h4, .bg-slate-800 h5, .bg-slate-800 button,
+.bg-slate-700 p, .bg-slate-700 span, .bg-slate-700 div, .bg-slate-700 li, .bg-slate-700 label, .bg-slate-700 a, .bg-slate-700 strong, .bg-slate-700 small, .bg-slate-700 h1, .bg-slate-700 h2, .bg-slate-700 h3, .bg-slate-700 h4, .bg-slate-700 h5, .bg-slate-700 button {
+  color: #ffffff !important;
+}
+/* slate-800/700 안의 밝은 카드 복원 */
+.bg-slate-800 .bg-white, .bg-slate-700 .bg-white,
+.bg-slate-800 .bg-white p, .bg-slate-800 .bg-white span, .bg-slate-800 .bg-white div, .bg-slate-800 .bg-white h1, .bg-slate-800 .bg-white h2, .bg-slate-800 .bg-white h3, .bg-slate-800 .bg-white h4, .bg-slate-800 .bg-white label,
+.bg-slate-700 .bg-white p, .bg-slate-700 .bg-white span, .bg-slate-700 .bg-white div, .bg-slate-700 .bg-white h1, .bg-slate-700 .bg-white h2, .bg-slate-700 .bg-white h3, .bg-slate-700 .bg-white h4, .bg-slate-700 .bg-white label {
+  color: #0f172a !important;
+}
+/* slate-800/700 위 밝은 액센트 유지 */
+.bg-slate-800 .text-yellow-300, .bg-slate-700 .text-yellow-300 { color:#fde047 !important; }
+.bg-slate-800 .text-amber-300, .bg-slate-700 .text-amber-300 { color:#fcd34d !important; }
+.bg-slate-800 .text-cyan-300, .bg-slate-700 .text-cyan-300 { color:#67e8f9 !important; }
+.bg-slate-800 .text-indigo-300, .bg-slate-700 .text-indigo-300 { color:#a5b4fc !important; }
+.bg-slate-800 .text-emerald-300, .bg-slate-700 .text-emerald-300 { color:#6ee7b7 !important; }
 
 /* 버튼에 명시적 텍스트 색상 */
 .bg-slate-950 button,

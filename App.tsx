@@ -1977,10 +1977,10 @@ export default function App() {
 
   const handleLogin = async () => {
     try {
-      // 배팅 전용 멤버(여자 6명)는 회원명부에서 제외 — 메인앱 로그인 불가, 배팅게임만 가능.
-      // 이름 입력 시 안내 없이 배팅게임(/bat)으로 보낸다.
+      // 배팅 전용 6명(여자)은 사이좋게 회원도 부인도 아님 → 메인앱 입장 거부.
+      // (배팅게임 /bat 은 독립 워커라 거기서 이름만으로 별도 참여)
       if (isBettingOnlyMember(loginName)) {
-        window.location.href = '/bat';
+        setLoginError('회원이 아닙니다. 입장할 수 없습니다.');
         return;
       }
 

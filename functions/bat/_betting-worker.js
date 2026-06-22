@@ -3,6 +3,8 @@
 // 대진·마감(fixture)은 전 모임 공유(같은 한국 경기). 씨스타=기본 모임(slug 'sista', 기존 키 호환).
 // 4쿼터제: 전반 2 + 후반 2 + 연장 1 = 5구간. record={name,k[5],m[5],first,ts,pw}.
 
+import { PRIZE_IMG } from './_prize-img.js';
+
 // 4쿼터(하이드레이션 브레이크) + 연장 = 5구간
 const SEGS = [['1쿼터',"전반 0-23'"],['2쿼터',"전반 23-45'"],['3쿼터',"후반 45-68'"],['4쿼터',"후반 68-90'"],['연장',"90-120'"]];
 const SN = SEGS.length;
@@ -10,6 +12,12 @@ const KOREA_ID = '134517';
 const MOUNT = '/bat';
 const SPORTSDB = 'https://www.thesportsdb.com/api/v1/json/3';
 const DEFAULT_FX = { idEvent: '2391748', oppName: 'South Africa', oppKo: '남아공', oppFlag: '🇿🇦', kickoffMs: Date.UTC(2026, 5, 25, 1, 0, 0), dateEvent: '2026-06-25' };
+
+// 🔒 배팅 참가 허용 명단(기본 모임 'sista' 전용): 정회원 7 + 배팅전용 6 = 13명. 그 외 이름은 입장 거부.
+// (다른 테넌트 /bat/t/<slug>/ 는 종전대로 누구나 참가 가능)
+const BET_ALLOW = ['이한욱','이해경','김봉정','김봉철','곽상태','배정길','황상호','강귀선','이금자','김순영','정미숙','박희정','강옥희'];
+const normNm = (s) => String(s || '').replace(/\s+/g, '').trim();
+const betAllowed = (tenant, name) => tenant !== 'sista' || BET_ALLOW.some(n => normNm(n) === normNm(name));
 
 const NATIONS = {
   'Mexico': { ko: '멕시코', flag: '🇲🇽' }, 'Czech Republic': { ko: '체코', flag: '🇨🇿' },
@@ -196,8 +204,17 @@ input:focus{border-color:#ffd700;box-shadow:0 0 6px rgba(255,215,0,.3)}
 .scoregrid{width:100%;border-collapse:collapse;margin-top:6px}
 .scoregrid th{color:#ffd700;font-size:0.8rem;padding:4px 5px;border-bottom:1px solid #2a3352}
 .scoregrid td{padding:4px;text-align:center;border-bottom:1px solid #161c30}
-.scoregrid th:first-child,.scoregrid td.tcell{text-align:left;font-family:'Black Han Sans',sans-serif;color:#cdd;width:30%;font-size:0.9rem}
+.scoregrid th:first-child,.scoregrid td.tcell{text-align:left;font-family:'Black Han Sans',sans-serif;color:#cdd;width:22%;font-size:0.9rem}
+.scoregrid td{padding:4px 2px}
 .scoregrid input{width:100%;text-align:center;font-size:1.1rem;font-weight:700;font-family:'Black Han Sans',sans-serif;padding:6px 2px;background:#0d1120;border:1px solid #2a3352;color:#fff;border-radius:6px}
+/* 점수 올리고 내리는 버튼 (가로 스테퍼) — native 스피너 숨기고 큰 −/+ 버튼 사용 */
+.scoregrid input[type=number]::-webkit-inner-spin-button,.scoregrid input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.scoregrid input[type=number]{-moz-appearance:textfield;appearance:textfield}
+.stpw{display:flex;align-items:stretch;gap:3px}
+.stpw input{flex:1 1 auto;min-width:0;width:auto !important;padding:6px 0 !important}
+.stp{flex:0 0 auto;width:34px;font-size:1.3rem;font-weight:900;line-height:1;background:linear-gradient(180deg,#2a3352,#1a2138);border:1px solid #3a4570;color:#fff;border-radius:6px;cursor:pointer;-webkit-user-select:none;user-select:none;padding:0;touch-action:manipulation}
+.stp:active{background:#3a4570;transform:translateY(1px)}
+.stp:disabled{opacity:.35;pointer-events:none}
 .scoregrid tr.sumrow td{border-top:2px solid #2a3352;color:#ffd700;font-family:'Black Han Sans',sans-serif;font-size:1.05rem}
 .btn{display:block;width:100%;padding:10px;margin-top:5px;font-size:0.95rem;font-weight:700;background:linear-gradient(135deg,#1a2540,#253060);border:1px solid #4169E1;color:#fff;border-radius:10px;cursor:pointer;letter-spacing:1px;font-family:'Noto Sans KR',sans-serif}
 .btn:hover{background:#253060}
@@ -287,7 +304,7 @@ function scoreboardHTML(fx) {
 }
 
 // ── 1) 개인 입력 페이지 ────────────────────────
-function pageHome(fx, cfg, base) {
+function pageHome(fx, cfg, base, allow) {
   const OF = fx.oppFlag, OK = fx.oppKo;
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
@@ -321,6 +338,7 @@ ${scoreboardHTML(fx)}
   <button class="btn btn-gold" id="submitBtn" onclick="submit()" style="flex:1;padding:13px 4px;font-size:0.8rem;margin-top:0">📤 제출</button>
   <button class="btn" onclick="location.href='${base}/board'" style="flex:1;padding:13px 4px;font-size:0.8rem;margin-top:0">👀 현황</button>
   <button class="btn" onclick="showRules()" style="flex:1;padding:13px 4px;font-size:0.8rem;margin-top:0">📐 점수방식</button>
+  <button class="btn btn-gold" onclick="showPrize()" style="flex:1;padding:13px 4px;font-size:0.8rem;margin-top:0">🎁 경품</button>
 </div>
 <div class="modal" id="rulesModal" onclick="if(event.target===this)this.classList.remove('on')">
   <div class="modal-box">
@@ -335,6 +353,17 @@ ${scoreboardHTML(fx)}
       <span style="color:#778">최종 점수를 못 맞힌 사람은 위 가산점 순으로 그 아래 정렬됩니다.</span>
     </div>
     <button class="btn btn-gold" onclick="document.getElementById('rulesModal').classList.remove('on')" style="margin-top:14px">닫기</button>
+  </div>
+</div>
+<div class="modal" id="prizeModal" onclick="if(event.target===this)this.classList.remove('on')">
+  <div class="modal-box" style="text-align:center;max-width:330px">
+    <div class="label" style="color:#ffd700;font-weight:800;font-size:1.12rem">🎁 1등 경품 이벤트</div>
+    <img src="${PRIZE_IMG}" alt="배달의민족 상품권 5만원" loading="eager" style="width:100%;max-width:240px;border-radius:14px;margin:12px auto 8px;display:block;box-shadow:0 8px 20px rgba(0,0,0,.5)">
+    <div style="color:#fff;font-weight:800;font-size:1.05rem">🥇 1등 · 배달의민족 상품권</div>
+    <div style="color:#ffd700;font-weight:900;font-size:1.7rem;margin:2px 0 8px">₩50,000</div>
+    <div class="sub" style="color:#cdd;line-height:1.6">최종 점수를 맞히면 <b style="color:#ff5252">1등</b>! 예측을 등록하고 <b style="color:#ffd700">5만원 상품권</b>에 도전하세요.</div>
+    <button class="btn btn-gold" onclick="document.getElementById('prizeModal').classList.remove('on');showRules();" style="margin-top:13px">📐 점수 산정 방식 보기</button>
+    <button class="btn" onclick="document.getElementById('prizeModal').classList.remove('on')" style="margin-top:8px">닫기</button>
   </div>
 </div>
 <div class="nav" style="margin-top:14px"><a href="${base}/board">👀 전체 배팅 현황</a> · <a href="${base}/result">🏅 결과/순위</a> · <a href="${base}/admin">🔒 관리자</a></div>
@@ -362,6 +391,9 @@ ${scoreboardHTML(fx)}
 </div>
 <script>
 const BASE='${base}', DEADLINE=${fx.deadlineMs}, OPP={flag:'${OF}',ko:'${OK}'}, HASET=${fx.hasET ? 'true' : 'false'};
+const ALLOW=${allow ? JSON.stringify(allow) : 'null'};
+function nmKey(s){return String(s||'').replace(/\\s+/g,'').trim();}
+function betAllowed(n){return !ALLOW || ALLOW.some(function(x){return nmKey(x)===nmKey(n);});}
 let firstPick=null, _loaded=false;
 function tick(){
   const cd=document.getElementById('countdown'),diff=DEADLINE-Date.now();
@@ -375,17 +407,20 @@ async function loadMeta(){try{const nr=await (await fetch(BASE+'/api/notice')).j
 loadMeta();setInterval(loadMeta,10000);
 (function(){
   let g='<table class="scoregrid"><tr><th>쿼터(시간)</th><th><span class="wf">🇰🇷</span>한국</th><th><span class="wf">'+OPP.flag+'</span>'+OPP.ko+'</th></tr>';
-  for(let i=0;i<SEGS.length;i++){var dis=(!HASET&&i===SEGS.length-1);var a=dis?'disabled value="0" style="opacity:.4"':'value="0"';g+='<tr><td class="tcell">'+SEGS[i][0]+(dis?' <span style="color:#e06b6b;font-size:0.6rem">(연장없음)</span>':'')+'<div style="font-size:0.6rem;color:#778">'+SEGS[i][1]+'</div></td><td><input type="number" id="k'+i+'" class="kor-inp" min="0" max="20" '+a+' inputmode="numeric"></td><td><input type="number" id="m'+i+'" class="mex-inp" min="0" max="20" '+a+' inputmode="numeric"></td></tr>';}
+  for(let i=0;i<SEGS.length;i++){var dis=(!HASET&&i===SEGS.length-1);var a=dis?'disabled value="0" style="opacity:.4"':'value="0"';var bd=dis?'disabled':'';g+='<tr><td class="tcell">'+SEGS[i][0]+(dis?' <span style="color:#e06b6b;font-size:0.6rem">(연장없음)</span>':'')+'<div style="font-size:0.6rem;color:#778">'+SEGS[i][1]+'</div></td><td><div class="stpw"><button type="button" class="stp" id="kdn'+i+'" '+bd+'>−</button><input type="number" id="k'+i+'" class="kor-inp" min="0" max="20" '+a+' inputmode="numeric"><button type="button" class="stp" id="kup'+i+'" '+bd+'>+</button></div></td><td><div class="stpw"><button type="button" class="stp" id="mdn'+i+'" '+bd+'>−</button><input type="number" id="m'+i+'" class="mex-inp" min="0" max="20" '+a+' inputmode="numeric"><button type="button" class="stp" id="mup'+i+'" '+bd+'>+</button></div></td></tr>';}
   g+='<tr class="sumrow"><td class="tcell">합계</td><td id="ksum">0</td><td id="msum">0</td></tr></table>';
   document.getElementById('scoreBox').innerHTML=g; TW(document.getElementById('scoreBox'));
-  for(let i=0;i<SEGS.length;i++){document.getElementById('k'+i).addEventListener('input',onChg);document.getElementById('m'+i).addEventListener('input',onChg);}
+  for(let i=0;i<SEGS.length;i++){document.getElementById('k'+i).addEventListener('input',onChg);document.getElementById('m'+i).addEventListener('input',onChg);
+    ['k','m'].forEach(function(p){var dn=document.getElementById(p+'dn'+i),up=document.getElementById(p+'up'+i);if(dn)dn.addEventListener('click',function(){bump(p+i,-1);});if(up)up.addEventListener('click',function(){bump(p+i,1);});});}
 })();
+function bump(id,d){var el=document.getElementById(id);if(!el||el.disabled)return;var v=(parseInt(el.value)||0)+d;if(v<0)v=0;if(v>20)v=20;el.value=String(v);onChg();}
 function sums(){let k=0,m=0;for(let i=0;i<SEGS.length;i++){k+=parseInt(document.getElementById('k'+i).value)||0;m+=parseInt(document.getElementById('m'+i).value)||0;}return{k,m};}
 function firstEligible(){for(let i=0;i<SEGS.length;i++){if((parseInt(document.getElementById('k'+i).value)||0)>=1&&(parseInt(document.getElementById('m'+i).value)||0)>=1)return true;}return false;}
 function onChg(){const s=sums();document.getElementById('ksum').textContent=s.k;document.getElementById('msum').textContent=s.m;syncFirst();}
 function syncFirst(){const show=firstEligible();document.getElementById('firstCard').style.display=show?'block':'none';if(!show){firstPick=null;document.getElementById('pickKor').className='pick';document.getElementById('pickMex').className='pick';}}
 function pickFirst(t){firstPick=t;document.getElementById('pickKor').className='pick'+(t==='KOR'?' on-kor':'');document.getElementById('pickMex').className='pick'+(t==='MEX'?' on-mex':'');}
 function showRules(){document.getElementById('rulesModal').classList.add('on');}
+function showPrize(){var m=document.getElementById('prizeModal');if(m)m.classList.add('on');}
 async function loadMine(){
   const em=document.getElementById('editMsg');const set=(t,c)=>{if(em){em.textContent=t;em.style.color=c||'#9aa';}};
   if(Date.now()>DEADLINE){set('마감되어 수정할 수 없습니다.','#e06b6b');return;}
@@ -398,8 +433,10 @@ async function loadMine(){
   }catch(e){set('불러오기 실패','#e06b6b');}
 }
 syncFirst();
-function enterName(nm){document.getElementById('name').value=nm;document.getElementById('whoName').textContent=nm+'님';document.getElementById('loginModal').classList.remove('on');if(window.ubInit)ubInit();setTimeout(loadMine,300);}
-function doLogin(){const n=document.getElementById('loginName').value.trim();if(!n){alert('이름을 입력하세요');return;}try{localStorage.setItem('betName',n);}catch(e){}enterName(n);}
+function enterName(nm){document.getElementById('name').value=nm;document.getElementById('whoName').textContent=nm+'님';document.getElementById('loginModal').classList.remove('on');if(window.ubInit)ubInit();setTimeout(loadMine,300);
+  // 🎁 로그인/입장 시 경품 안내 팝업 자동 표시 (페이지 진입당 1회)
+  try{if(!window.__prizeShown){window.__prizeShown=true;setTimeout(showPrize,400);}}catch(e){}}
+function doLogin(){const n=document.getElementById('loginName').value.trim();if(!n){alert('이름을 입력하세요');return;}if(!betAllowed(n)){alert('회원이 아닙니다. 입장할 수 없습니다.');return;}try{localStorage.setItem('betName',n);}catch(e){}enterName(n);}
 function logout(){try{localStorage.removeItem('betName');}catch(e){}location.href=BASE+'/';}
 async function showSchedule(){const b=document.getElementById('schedBox');document.getElementById('schedModal').classList.add('on');b.textContent='불러오는 중…';
   try{const d=await (await fetch(BASE+'/api/search-next')).json();const ev=(d.events||[]).slice(0,6);
@@ -410,6 +447,7 @@ async function showSchedule(){const b=document.getElementById('schedBox');docume
     b.innerHTML=h;TW(b);
   }catch(e){b.innerHTML='일정을 불러오지 못했습니다.';}}
 (function(){let nm='';const ep=new URLSearchParams(location.search).get('edit');if(ep)nm=ep;else{try{nm=localStorage.getItem('betName')||'';}catch(e){}}
+  if(nm&&!betAllowed(nm)){try{localStorage.removeItem('betName');}catch(e){}nm='';}
   if(nm)enterName(nm);else setTimeout(()=>{const li=document.getElementById('loginName');if(li)li.focus();},150);
 })();
 async function submit(){
@@ -703,7 +741,7 @@ export default {
     const fx = await loadFixture(env);
     const cfg = await loadConfig(env, tenant);
 
-    if (path === '/' && m === 'GET') return html(pageHome(fx, cfg, base));
+    if (path === '/' && m === 'GET') return html(pageHome(fx, cfg, base, tenant === 'sista' ? BET_ALLOW : null));
     if (path === '/admin' && m === 'GET') return html(pageAdmin(fx, cfg, base));
     if (path === '/result' && m === 'GET') return html(pageResult(fx, cfg, base));
     if (path === '/board' && m === 'GET') return html(pageBoard(fx, cfg, base));
@@ -823,6 +861,7 @@ export default {
       if (Date.now() > fx.deadlineMs) return json(403, { ok: false, error: '등록이 마감되었습니다 (' + fx.deadlineLabel + ')' });
       const { name, k, m: mm, first } = await readBody(request);
       if (!name || typeof name !== 'string') return json(400, { ok: false, error: '이름 필요' });
+      if (!betAllowed(tenant, name)) return json(403, { ok: false, error: '참가 명단에 없는 이름입니다. 입장할 수 없습니다.' });
       const K = arrN(k), M = arrN(mm); if (!fx.hasET) { K[SN - 1] = 0; M[SN - 1] = 0; }
       // 선제골: 같은 쿼터에서 양 팀이 1골 이상씩 예상한 쿼터가 있을 때만 유효
       let qBoth = false; for (let i = 0; i < SN; i++) { if (K[i] >= 1 && M[i] >= 1) { qBoth = true; break; } }
