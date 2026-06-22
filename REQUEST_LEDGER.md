@@ -105,9 +105,20 @@
   - ✅ 이 6명이 로그인/배팅게임 참가 가능
   - ✅ 기타(부의) 자격으로 배팅게임 접근 권한 부여
 
+### ✅ 2026-06-22: 장부 삭제 기능 강화 & 버그 수정
+- **요청**: "이런 삭제기능도 장부리스트는 반드시 김봉정은 삭제 할수있게 세팅하고 버그 잡아"
+- **구현**:
+  - ✅ Dashboard: 모든 데이터 수정 함수에 명시적 권한 체크 추가
+  - ✅ handleExcelDeleteRow: 김봉정만 삭제 가능 (권한 없음 alert)
+  - ✅ handleCellChange: 김봉정만 수정 가능
+  - ✅ handleExcelSaveAll: 김봉정만 저장 가능
+  - ✅ handleExcelReset: 김봉정만 리셋 가능
+  - ✅ 삭제 시 console 로깅으로 추적 가능
+- **버그 수정**: 권한 체크 강화로 권한 없는 사용자의 우발적 데이터 수정 방지
+
 ### ✅ 2026-06-22: 최종 배포
 - ✅ 빌드 성공: vite build
-- ✅ Cloudflare Pages 배포: https://92d32384.jot-8pj.pages.dev (최신)
+- ✅ Cloudflare Pages 배포: https://b85fc95c.jot-8pj.pages.dev (최신)
 - ✅ 캐시 버스팅 적용 (BUILD_VERSION)
 - ✅ 모든 변경사항 적용됨
 
