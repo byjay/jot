@@ -32,7 +32,7 @@ npm run deploy        # = vite build → wrangler pages deploy dist --project-na
 | 마운트 경로(`/bat` → 다른 경로) | `const MOUNT = '/bat'` |
 | 구간 정의(쿼터/전후반/세트…) | `const SEGS = [...]` |
 | 대진·팀·국기 | `scoreboardHTML`, `NATIONS`, 대진소스 `KOREA_ID/fetchNextKorea/DEFAULT_FX` |
-| 마감 규칙 | `decorate()` 의 `deadlineMs = kickoffMs + 600000` |
+| 마감 규칙 | `decorate()` 의 `deadlineMs = kickoffMs + 300000` (킥오프+5분) |
 | 채점/동점 우선순위 | `/api/rank` (구간오차합 + 선제골 ± + 전후/전체 정확) |
 | KV 바인딩명 | `env.BAT_KV` (wrangler.toml과 일치) |
 

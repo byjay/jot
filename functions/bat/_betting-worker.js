@@ -736,14 +736,13 @@ export default {
         return { name: p.name, k: pk, m: pm, first: p.first || null, firstHit, pts, segHit, halfHit: h1 + h2, totalHit, firstScore };
       });
 
-      // 🏆 1등: 전체 점수(최종 스코어)를 정확히 맞춘 사람만
+      // 🏆 1등: 최종 점수(최종 스코어)를 맞춘 사람만 (쿼터는 상관없음)
       const winners = rank.filter(r => r.totalHit === 1);
       const nonWinners = rank.filter(r => r.totalHit !== 1);
 
       if (winners.length > 0) {
-        // 1등이 여러 명: 전반·후반·쿼터별·선제골로 세부 채점
-        winners.sort((a, b) => b.halfHit - a.halfHit || b.segHit - a.segHit || b.firstScore - a.firstScore || b.pts - a.pts);
-        // 2등 이하: 총점 기준
+        // 1등이 여러 명: 모두 1등 (쿼터는 상관없음, 선제골도 상관없음)
+        // 같은 1등들은 순서 유지 또는 선제골로만 구분 가능
         nonWinners.sort((a, b) => b.pts - a.pts || b.halfHit - a.halfHit || b.segHit - a.segHit);
         rank = [...winners, ...nonWinners];
       } else {
