@@ -16,7 +16,6 @@ export const QUARTER_COUNT = QUARTERS.length;
 // 거래내역 content 정규화 (rawContent → content)
 export const CONTENT_NORMALIZE_MAP: Record<string, string> = {
   '김봉정계비': '김봉정',
-  '이금자': '배정길',
   '김봉철(성찬)': '김봉철',
   '@이자': '@이자',
   '!정규모임': '!정규모임',

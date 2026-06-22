@@ -11,7 +11,7 @@ import { calculateUnpaidStatus, getPaymentSummaryForAI, NICKNAME_MAP, calculateB
 import { streamChatResponse, analyzeReceiptWithAI } from './services/aiService';
 import { getLedger, saveLedger, getNotices, getEvents, saveEvents, saveReceipt } from './services/storage';
 import { loadChatHistory, saveChatHistory, clearChatHistory, loadReceiptMemories, saveReceiptMemories } from './services/chatStorage';
-import { LOGIN_MEMBER_NAMES, canWriteNotices, isAdminMemberName, isAdditionalNoticeWriterName, normalizeMemberName, resolveLoginMemberName } from './services/memberAccess';
+import { LOGIN_MEMBER_NAMES, REGULAR_MEMBER_NAMES, canWriteNotices, isAdminMemberName, isAdditionalNoticeWriterName, normalizeMemberName, resolveLoginMemberName } from './services/memberAccess';
 import { getLedgerTransactionTitle } from './services/ledgerDisplay';
 import Dashboard from './components/Dashboard';
 import Statistics from './components/Statistics';
@@ -319,7 +319,7 @@ export default function App() {
   const [activeFilterDropdown, setActiveFilterDropdown] = useState<'year' | 'month' | 'member' | null>(null);
   const [loginName, setLoginName] = useState('');
   const [loginError, setLoginError] = useState('');
-  const [memberOptions, setMemberOptions] = useState<string[]>([...LOGIN_MEMBER_NAMES]);
+  const [memberOptions, setMemberOptions] = useState<string[]>([...REGULAR_MEMBER_NAMES]);
 
   // Betting Modal State (임시 접근용 팝업)
   const [showBattingModal, setShowBattingModal] = useState(false);
