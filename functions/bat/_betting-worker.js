@@ -211,9 +211,9 @@ th{color:#ffd700;font-size:0.76rem}
 tr.rank1 td{background:rgba(255,215,0,0.08)}
 .rk{font-family:'Black Han Sans',sans-serif;font-size:1.1rem}
 .rk1{color:#ffd700}.rk2{color:#c0c0c0}.rk3{color:#cd7f32}
-.msg{text-align:center;padding:30px;color:#aab}
+.msg{text-align:center;padding:30px;color:#fff}
 .big{font-family:'Black Han Sans',sans-serif;font-size:1.45rem;color:#ffd700;text-align:center;margin:4px 0}
-.sub{font-size:0.8rem;color:#888;text-align:center}
+.sub{font-size:0.8rem;color:#ccc;text-align:center}
 .pick-row{display:flex;gap:12px;margin-top:6px}
 .pick{flex:1;padding:9px 6px;border-radius:9px;cursor:pointer;text-align:center;background:#0d1120;border:2px solid #2a3352;color:#ccd;font-weight:700;font-family:'Noto Sans KR',sans-serif;font-size:0.95rem;transition:all .15s}
 .pick .pf{font-size:1.3rem;display:block;margin-bottom:1px}
@@ -346,7 +346,7 @@ ${scoreboardHTML(fx)}
 <div class="modal on" id="loginModal" style="z-index:200">
   <div class="modal-box" style="text-align:center;max-width:340px">
     <div class="label" style="color:#ff5252;font-weight:800;font-size:1.25rem;text-align:center">⚽ ${cfg.title}</div>
-    <div class="sub" style="margin:12px 0 8px">이름을 입력하고 로그인하세요</div>
+    <div class="sub" style="margin:12px 0 8px;color:#fff;font-weight:700">이름을 입력하고 로그인하세요</div>
     <input type="text" id="loginName" placeholder="이름" maxlength="10" style="text-align:center;font-size:1.1rem" onkeydown="if(event.key==='Enter')doLogin()">
     <button class="btn btn-gold" onclick="doLogin()" style="margin-top:14px">🔓 로그인하세요</button>
     <button class="btn" onclick="showSchedule()" style="margin-top:8px">📅 다음게임 일정보기</button>
