@@ -177,16 +177,26 @@ export const getLedger = async (): Promise<Transaction[]> => {
   const localData = localStorage.getItem(STORAGE_KEYS.LEDGER);
   const localLedger: Transaction[] = localData ? JSON.parse(localData) : [];
 
+  // 🔴 명시적으로 제거해야 할 항목들 (D1에만 있는 중복/오류 항목)
+  const blacklist = [
+    { id: 307, date: '26.05.26' },  // 3대서가밀면
+    { id: 292, date: '26.04.17' },  // 씨유(CU)정관이지
+  ];
+
   try {
     const res = await fetch('/api/ledger');
     if (!res.ok) throw new Error("Failed to fetch ledger");
     const data = await res.json() as Transaction[];
 
-    // D1 DB에서 가져온 데이터(data)는 전체가 유효하고 무결함 (필터링하지 않음)
+    // D1 DB에서 가져온 데이터를 블랙리스트로 필터링
+    const filteredData = data.filter(t =>
+      !blacklist.some(bl => t.id === bl.id && t.date === bl.date)
+    );
+
     // LocalStorage 데이터(localLedger)는 사용자가 수동으로 추가한 항목(id > 999)만 필터링하여 병합에 반영
     const newLocalEntries = localLedger.filter(tx => tx.id > 999);
 
-    const canonicalLedger = mergeLedgerTransactions(INITIAL_DATA, data, newLocalEntries);
+    const canonicalLedger = mergeLedgerTransactions(INITIAL_DATA, filteredData, newLocalEntries);
     localStorage.setItem(STORAGE_KEYS.LEDGER, JSON.stringify(canonicalLedger));
     return canonicalLedger;
   } catch (err) {

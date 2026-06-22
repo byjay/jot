@@ -91,15 +91,6 @@ export default function Dashboard({
   const filteredTransactions = useMemo(() => {
     const listToFilter = viewMode === 'excel' ? localTxList : transactions;
     const filtered = listToFilter.filter(t => {
-      // 🔴 명시적으로 제거해야 할 항목들 (D1에만 있는 중복/오류 항목)
-      const blacklist = [
-        { id: 307, date: '26.05.26' },  // 3대서가밀면
-        { id: 292, date: '26.04.17' },  // 씨유(CU)정관이지
-      ];
-      if (blacklist.some(bl => t.id === bl.id && t.date === bl.date)) {
-        return false;
-      }
-
       const parsed = parseTransactionDate(t.date);
       if (!parsed) return false;
       const year = String(parsed.year);
