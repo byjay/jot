@@ -170,6 +170,12 @@ export default function Dashboard({
   };
 
   const handleCellChange = (txId: number, field: keyof Transaction, val: any) => {
+    // 김봉정만 수정 가능
+    if (currentUser !== '김봉정') {
+      console.warn('❌ 수정 권한 없음');
+      return;
+    }
+
     const updated = localTxList.map(t => {
       if (t.id === txId) {
         let parsedVal = val;
@@ -206,6 +212,12 @@ export default function Dashboard({
   };
 
   const handleExcelSaveAll = async () => {
+    // 김봉정만 저장 가능
+    if (currentUser !== '김봉정') {
+      alert('❌ 저장 권한이 없습니다. 관리자(김봉정)만 저장할 수 있습니다.');
+      return;
+    }
+
     if (!onUpdateTransactions) {
       alert('❌ 저장 기능을 사용할 수 없습니다.');
       return;
@@ -244,6 +256,12 @@ export default function Dashboard({
   };
 
   const handleExcelReset = () => {
+    // 김봉정만 리셋 가능
+    if (currentUser !== '김봉정') {
+      alert('❌ 리셋 권한이 없습니다. 관리자(김봉정)만 리셋할 수 있습니다.');
+      return;
+    }
+
     if (window.confirm('변경사항을 모두 버리고 원래대로 복구할까요?')) {
       setLocalTxList(transactions);
       setHasChanges(false);
@@ -274,9 +292,22 @@ export default function Dashboard({
   };
 
   const handleExcelDeleteRow = (txId: number) => {
+    // 김봉정만 삭제 가능
+    if (currentUser !== '김봉정') {
+      alert('❌ 삭제 권한이 없습니다. 관리자(김봉정)만 삭제할 수 있습니다.');
+      return;
+    }
+
     if (!window.confirm('선택한 행을 정말 삭제할까요?\n(일괄 저장 버튼을 눌러야 데이터베이스에 영구 반영됩니다.)')) {
       return;
     }
+
+    // 해당 거래 정보 출력 (삭제 추적용)
+    const toDelete = localTxList.find(t => t.id === txId);
+    if (toDelete) {
+      console.log(`[삭제 대기] ID: ${txId}, 날짜: ${toDelete.date}, 항목: ${toDelete.content}`);
+    }
+
     const updated = localTxList.filter(t => t.id !== txId);
     setLocalTxList(updated);
     setHasChanges(true);
