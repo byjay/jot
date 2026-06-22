@@ -297,10 +297,10 @@ export function BettingApp({ onClose, currentUser, matches }: BettingAppProps) {
                 )}
 
                 <button
-                  onClick={handleSubmit}
+                  onClick={() => window.location.href = '/bat'}
                   className="w-full bg-gradient-to-r from-amber-500 to-yellow-500 text-white font-bold py-1.5 rounded-lg hover:from-amber-600 hover:to-yellow-600 active:scale-95 transition mt-1.5 text-sm"
                 >
-                  📤 제출
+                  ⚽ 배팅하기
                 </button>
 
                 {/* 추가 버튼들 */}

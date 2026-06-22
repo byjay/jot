@@ -2013,6 +2013,9 @@ export default function App() {
         console.warn('Failed to log activity:', e);
       }
 
+      // 로그인 후 배팅 팝업 표시
+      setShowBattingModal(true);
+
       // 배팅 모드면 /bat으로 리다이렉트
       if (isBattingMode) {
         window.location.href = '/bat';
