@@ -424,22 +424,35 @@ export default function App() {
         const data = await res.json() as any;
         if (Number(data.resetAt || 0) > sessionStartedAtRef.current) {
           const currentMember = loginName;
+
+          // 전체 상태 초기화 (안정적인 순서)
           setIsLoggedIn(false);
           setIsAdmin(false);
           setAdminPassword(null);
-          setReceiptMemories([]);
-          clearChatAttachment();
-          sessionStorage.removeItem('memberName');
-          loginNotificationCheckedRef.current = false;
-          if (currentMember) {
-            clearChatHistory(currentMember);
-          }
           setLoginName('');
           setChatMessages([]);
           setActiveUsers([]);
           setActiveTab('home');
           setShowNotification(false);
-          alert('관리자가 전체 로그아웃을 실행했습니다. 다시 로그인해주세요.');
+          setLoginError('');
+          setReceiptMemories([]);
+          clearChatAttachment();
+
+          // 저장소 정리
+          sessionStorage.removeItem('memberName');
+          document.cookie = 'jot_user=; path=/; max-age=0; Secure; SameSite=Strict';
+          loginNotificationCheckedRef.current = false;
+
+          // 채팅 히스토리 정리
+          if (currentMember) {
+            try {
+              clearChatHistory(currentMember);
+            } catch (e) {
+              console.warn('Failed to clear chat history:', e);
+            }
+          }
+
+          alert('관리자가 전체 로그아웃을 실행했습니다.\n다시 로그인하면 모든 기능을 사용할 수 있습니다.');
           return;
         }
         if (data.users) {
@@ -1925,59 +1938,86 @@ export default function App() {
   }, [isLoggedIn, loginName, isLoadingLedger, isNoticesLoaded, transactions, notices]);
 
   const handleLogin = async () => {
-    const memberName = await resolveSelectableMemberNameAsync(loginName);
-    if (!memberName) {
-      setLoginError('입력한 이름을 다시 확인해주세요.');
-      return;
-    }
-
-    if (isAdminMemberName(memberName)) {
-      const password = prompt('관리자(김봉정) 로그인입니다. 관리자 비밀번호를 입력해주세요.');
-      if (!password) {
-        setLoginError('관리자 로그인 확인이 취소되었습니다.');
+    try {
+      const memberName = await resolveSelectableMemberNameAsync(loginName);
+      if (!memberName) {
+        setLoginError('입력한 이름을 다시 확인해주세요.');
         return;
       }
 
-      try {
-        const response = await fetch('/api/auth', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password })
-        });
-        const result = await response.json() as any;
+      let adminPassword: string | null = null;
 
-        if (!result.success) {
-          setLoginError('관리자 비밀번호가 일치하지 않습니다.');
+      if (isAdminMemberName(memberName)) {
+        const password = prompt('관리자(김봉정) 로그인입니다. 관리자 비밀번호를 입력해주세요.');
+        if (!password) {
+          setLoginError('관리자 로그인 확인이 취소되었습니다.');
           return;
         }
 
-        setAdminPassword(password);
-      } catch (error) {
-        setLoginError('인증 서버 통신 오류가 발생했습니다.');
-        return;
+        try {
+          const response = await fetch('/api/auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password })
+          });
+
+          if (!response.ok) {
+            setLoginError('인증 서버 통신 오류가 발생했습니다.');
+            return;
+          }
+
+          const result = await response.json() as any;
+
+          if (!result.success) {
+            setLoginError('관리자 비밀번호가 일치하지 않습니다.');
+            return;
+          }
+
+          adminPassword = password;
+        } catch (error) {
+          console.error('Auth error:', error);
+          setLoginError('인증 서버와 통신할 수 없습니다. 다시 시도해주세요.');
+          return;
+        }
       }
-    } else {
-      setAdminPassword(null);
-    }
 
-    setLoginError('');
+      // 모든 검증 완료 후 상태 업데이트
+      setLoginError('');
+      setIsLoggedIn(true);
+      setLoginName(memberName);
+      setIsAdmin(isAdminMemberName(memberName));
 
-    const userChatHistory = await loadChatHistory(memberName);
-    setIsLoggedIn(true);
-    setLoginName(memberName);
-    setIsAdmin(isAdminMemberName(memberName));
-    setChatMessages(userChatHistory);
-    clearChatAttachment();
-    sessionStorage.setItem('memberName', memberName);
-    // 쿠키에도 저장 (Worker에서 접근 가능하게)
-    document.cookie = `jot_user=${encodeURIComponent(memberName)}; path=/; max-age=86400; Secure; SameSite=Strict`;
-    loginNotificationCheckedRef.current = false;
-    setFilterContent(memberName);
-    await logActivity('LOGIN', { member: memberName }, memberName);
+      if (adminPassword) {
+        setAdminPassword(adminPassword);
+      }
 
-    // 배팅 모드면 /bat으로 리다이렉트
-    if (isBattingMode) {
-      window.location.href = '/bat';
+      // 저장소 업데이트
+      sessionStorage.setItem('memberName', memberName);
+      document.cookie = `jot_user=${encodeURIComponent(memberName)}; path=/; max-age=86400; Secure; SameSite=Strict`;
+
+      // 채팅 히스토리 로드
+      const userChatHistory = await loadChatHistory(memberName);
+      setChatMessages(userChatHistory);
+      clearChatAttachment();
+
+      // 알림 상태 초기화
+      loginNotificationCheckedRef.current = false;
+      setFilterContent(memberName);
+
+      // 활동 로그
+      try {
+        await logActivity('LOGIN', { member: memberName }, memberName);
+      } catch (e) {
+        console.warn('Failed to log activity:', e);
+      }
+
+      // 배팅 모드면 /bat으로 리다이렉트
+      if (isBattingMode) {
+        window.location.href = '/bat';
+      }
+    } catch (error) {
+      console.error('Login error:', error);
+      setLoginError('로그인 처리 중 예기치 않은 오류가 발생했습니다.');
     }
   };
 
