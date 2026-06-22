@@ -22,6 +22,7 @@ const NATIONS = {
   'Japan': { ko: '일본', flag: '🇯🇵' }, 'United States': { ko: '미국', flag: '🇺🇸' },
   'USA': { ko: '미국', flag: '🇺🇸' }, 'Canada': { ko: '캐나다', flag: '🇨🇦' },
   'Morocco': { ko: '모로코', flag: '🇲🇦' }, 'Senegal': { ko: '세네갈', flag: '🇸🇳' },
+  'South Africa': { ko: '남아공', flag: '🇿🇦' },
   'Switzerland': { ko: '스위스', flag: '🇨🇭' }, 'Denmark': { ko: '덴마크', flag: '🇩🇰' },
   'Poland': { ko: '폴란드', flag: '🇵🇱' }, 'Colombia': { ko: '콜롬비아', flag: '🇨🇴' },
   'Australia': { ko: '호주', flag: '🇦🇺' }, 'Saudi Arabia': { ko: '사우디아라비아', flag: '🇸🇦' },
@@ -52,6 +53,16 @@ async function loadDB(env, tenant) {
 async function saveDB(env, tenant, db) { await env.BAT_KV.put(kvKey(tenant, 'state'), JSON.stringify(db)); }
 async function loadNotice(env, tenant) { try { return (await env.BAT_KV.get(kvKey(tenant, 'notice'), 'json')) || null; } catch { return null; } }
 
+// 이벤트 로그(모임별, 최근 50개): 자동 대진전환·결과입력·리셋 등
+async function logEvent(env, tenant, msg) {
+  try {
+    const key = kvKey(tenant, 'log');
+    const arr = (await env.BAT_KV.get(key, 'json')) || [];
+    arr.unshift({ t: Date.now(), msg: String(msg).slice(0, 200) });
+    await env.BAT_KV.put(key, JSON.stringify(arr.slice(0, 50)));
+  } catch {}
+}
+
 // 모임 설정(config): 제목·관리자비번. 미설정 모임은 setup:false.
 async function loadConfig(env, tenant) {
   let c = null;
@@ -70,63 +81,51 @@ async function loadFixture(env) {
 }
 function decorate(fx) {
   const kickoffMs = fx.kickoffMs;
-  const deadlineMs = kickoffMs + 300000; // 마감 = 킥오프 + 5분 (2026-06-25 10:05 KST)
+  const deadlineMs = kickoffMs + 300000; // 마감 = 킥오프 + 5분
   const k = new Date(kickoffMs + 9 * 3600000), dl = new Date(deadlineMs + 9 * 3600000);
   const W = ['일','월','화','수','목','금','토']; const pad = (n) => String(n).padStart(2, '0');
   const dateKo = `${k.getUTCFullYear()}.${pad(k.getUTCMonth() + 1)}.${pad(k.getUTCDate())} (${W[k.getUTCDay()]})`;
   const kickoffKST = `${pad(k.getUTCHours())}:${pad(k.getUTCMinutes())}`;
   const deadlineLabel = `${dl.getUTCFullYear()}-${pad(dl.getUTCMonth() + 1)}-${pad(dl.getUTCDate())} (${W[dl.getUTCDay()]}) ${pad(dl.getUTCHours())}:${pad(dl.getUTCMinutes())} KST`;
-  return { ...fx, deadlineMs, dateKo, kickoffKST, deadlineLabel, matchInfo: `2026 FIFA 월드컵 · ${dateKo} ${kickoffKST} KST` };
+  return { ...fx, hasET: !!fx.hasET, deadlineMs, dateKo, kickoffKST, deadlineLabel, matchInfo: `2026 FIFA 월드컵 · ${dateKo} ${kickoffKST} KST` };
 }
 async function fetchNextKorea() {
   const r = await fetch(`${SPORTSDB}/eventsnext.php?id=${KOREA_ID}`, { cf: { cacheTtl: 60 } });
   if (!r.ok) return null;
-  const e = ((await r.json()).events || [])[0]; if (!e) return null;
-  const oppName = e.strHomeTeam === 'South Korea' ? e.strAwayTeam : e.strHomeTeam;
-  const kickoffMs = Date.parse((e.strTimestamp || (e.dateEvent + 'T' + (e.strTime || '00:00:00'))) + 'Z');
-  if (!oppName || isNaN(kickoffMs)) return null;
-  const nat = nation(oppName);
-  return { idEvent: e.idEvent, oppName, oppKo: nat.ko, oppFlag: nat.flag, kickoffMs, dateEvent: e.dateEvent };
-}
-
-async function fetchLastKoreaResult() {
-  try {
-    const r = await fetch(`${SPORTSDB}/eventslast.php?id=${KOREA_ID}`, { cf: { cacheTtl: 60 } });
-    if (!r.ok) return null;
-    const e = ((await r.json()).results || [])[0];
-    if (!e) return null;
-
-    const homeTeam = e.strHomeTeam === 'South Korea';
-    const k = homeTeam ? parseInt(e.intHomeScore) : parseInt(e.intAwayScore);
-    const m = homeTeam ? parseInt(e.intAwayScore) : parseInt(e.intHomeScore);
-
-    if (isNaN(k) || isNaN(m)) return null;
-
-    // 선제골 판단 (첫 골 팀)
-    const goals = [];
-    for (let i = 1; i <= 5; i++) {
-      const minHome = e[`intGoalHome${i}`];
-      const minAway = e[`intGoalAway${i}`];
-      if (minHome || minAway) {
-        goals.push({
-          min: parseInt(minHome || minAway || 0),
-          team: minHome ? 'KOR' : 'MEX'
-        });
-      }
-    }
-    const firstGoal = goals.length > 0 ? goals[0].team : 'none';
-
-    return { k: [0,0,0,0,0], m: [0,0,0,0,0], first: firstGoal, idEvent: e.idEvent };
-  } catch (err) {
-    console.log('경기 결과 조회 오류:', err);
-    return null;
+  const evs = (await r.json()).events || [];
+  const now = Date.now();
+  for (const e of evs) {
+    const oppName = e.strHomeTeam === 'South Korea' ? e.strAwayTeam : e.strHomeTeam;
+    const kickoffMs = Date.parse((e.strTimestamp || (e.dateEvent + 'T' + (e.strTime || '00:00:00'))) + 'Z');
+    if (!oppName || isNaN(kickoffMs)) continue;
+    if (kickoffMs < now - 3 * 3600000) continue; // 3시간 전보다 과거면 스킵(진행중은 허용) → 끝난 경기로 회귀 방지
+    const nat = nation(oppName);
+    return { idEvent: e.idEvent, oppName, oppKo: nat.ko, oppFlag: nat.flag, kickoffMs, dateEvent: e.dateEvent };
   }
+  return null;
 }
 async function syncFixture(env) {
+  let cur = null; try { cur = await env.BAT_KV.get('fixture', 'json'); } catch {}
+  const now = Date.now();
+  // 수동 지정 경기는 그 경기 종료(킥오프+2.5h) 전까지 보호 → 과거 경기로 회귀 방지
+  if (cur && cur.manual && now < cur.kickoffMs + 9000000) {
+    return { ok: false, reason: '수동 대진 보호(경기 종료 전)' };
+  }
   const nx = await fetchNextKorea();
   if (!nx) return { ok: false, reason: '다가오는 한국 경기 없음(소스 미등록)' };
+  if (cur && cur.idEvent === nx.idEvent) {
+    await env.BAT_KV.put('fixture', JSON.stringify(nx)); // 시각 등 갱신만
+    return { ok: true, changed: false, fixture: nx };
+  }
+  // 새 경기 감지 → 자동 전환: 이전 라운드 아카이브 + 씨스타 새 라운드 리셋 + 로그
+  if (cur) {
+    const old = await loadDB(env, 'sista');
+    if (old.predictions.length || old.result) await env.BAT_KV.put('archive:' + cur.idEvent, JSON.stringify({ fixture: cur, ...old }));
+    await saveDB(env, 'sista', { predictions: [], result: null });
+  }
   await env.BAT_KV.put('fixture', JSON.stringify(nx));
-  return { ok: true, fixture: nx };
+  await logEvent(env, 'sista', `⚽ 경기 자동 전환 → 한국 vs ${nx.oppKo} (${nx.dateEvent}) · 이전 라운드 아카이브+리셋`);
+  return { ok: true, changed: true, fixture: nx };
 }
 
 function computeStats(preds) {
@@ -237,9 +236,8 @@ function scoreboardHTML(fx) {
 }
 
 // ── 1) 개인 입력 페이지 ────────────────────────
-function pageHome(fx, cfg, base, loginUser = '') {
+function pageHome(fx, cfg, base) {
   const OF = fx.oppFlag, OK = fx.oppKo;
-  const userDisplay = loginUser ? decodeURIComponent(loginUser) : '';
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>${cfg.title} - 예측 입력</title>${STYLE}</head><body><div class="wrap">
@@ -252,32 +250,45 @@ ${scoreboardHTML(fx)}
   <div class="sub" id="dlInfo">마감: ${fx.deadlineLabel}</div>
 </div>
 <div class="card">
-  <div style="display:flex;justify-content:space-between;align-items:center">
-    <span class="label">👤 내 이름</span>
-    <a href="https://jot.blogreet.com/" style="font-size:0.85rem;color:#9bb6ff;text-decoration:none">← 장부로 돌아가기</a>
-  </div>
-  <input type="text" id="name" placeholder="이름을 입력하세요" maxlength="10" value="${userDisplay}">
-  <div class="sub" style="text-align:left;margin-top:6px">※ 제출 후 '👀 전체 배팅 현황'에서 이름 클릭으로 수정 가능합니다.</div>
+  <span class="label">👤 내 이름</span>
+  <input type="text" id="name" placeholder="이름을 입력하세요" maxlength="10">
+  <div class="sub" style="text-align:left;margin-top:6px">※ 처음 한 번만 이름 입력 — 이 기기가 기억합니다. 다음부턴 예측만 입력해 전송. 수정은 같은 이름으로 다시 제출.</div>
   <div class="sub" id="editMsg" style="text-align:left;margin-top:4px"></div>
 </div>
 <div class="card">
   <span class="label" style="text-align:center;color:#ffd700;font-weight:700">⚽ 쿼터별 예상 (왼쪽 시간 / 오른쪽 골 수)</span>
   <div id="scoreBox"></div>
-  <div class="sub" style="text-align:left;margin-top:6px">※ 각 쿼터에 난 골 수만 입력(누적 아님). 연장 없으면 연장칸은 0.</div>
 </div>
 <div class="card" id="firstCard" style="display:none">
   <span class="label" style="text-align:center;color:#ffd700;font-weight:700">⚡ 선제골(첫 골)은 누가?</span>
-  <div class="sub" style="margin-bottom:8px">양 팀 모두 득점 예측 시 선택 · 적중 −1 / 빗나감 +1</div>
+  <div class="sub" style="margin-bottom:8px"><b style="color:#9bb6ff">같은 쿼터에서 양 팀이 1골 이상씩</b>(예 1:1) 예상할 때만 선택 · 적중 시 <b style="color:#4caf7d">+2점</b> (감점 없음)</div>
   <div class="pick-row">
     <div class="pick" id="pickKor" onclick="pickFirst('KOR')"><span class="pf">🇰🇷</span>한국 선제골</div>
     <div class="pick" id="pickMex" onclick="pickFirst('MEX')"><span class="pf">${OF}</span>${OK} 선제골</div>
   </div>
 </div>
 <button class="btn btn-gold" id="submitBtn" onclick="submit()">📤 예측 제출하기</button>
-<div class="footer">${cfg.title} · 멀티모임 배팅</div>
+<button class="btn" onclick="location.href='${base}/board'" style="margin-top:10px">👀 전체 배팅 현황 보기</button>
+<button class="btn" onclick="showRules()" style="margin-top:10px">📐 점수 산정 방식 보기</button>
+<div class="modal" id="rulesModal" onclick="if(event.target===this)this.classList.remove('on')">
+  <div class="modal-box">
+    <div class="label" style="text-align:center;color:#ffd700;font-weight:700;font-size:1rem">📐 점수 산정 방식</div>
+    <div class="sub" style="text-align:left;line-height:1.9;margin-top:8px">
+      <b style="color:#ffd700">점수가 높을수록 이깁니다.</b> (정확히 맞출수록 점수 획득)<br><br>
+      <b style="color:#9bb6ff">① 구간 점수</b> = 각 쿼터에서 한국·${OK} 골수를 맞히면 <span class="hit">각 +1점</span><br>
+      <b style="color:#9bb6ff">② 선제골</b> 적중 시 <span class="hit">+2점</span> (틀리면 0)<br><br>
+      <b style="color:#ffd700">동점이면</b><br>
+      ⅰ. <b>전·후반 점수</b>를 정확히 맞춘 사람 우선<br>
+      ⅱ. 그 다음 <b>전체(최종) 점수</b> 맞춘 사람 우선
+    </div>
+    <button class="btn btn-gold" onclick="document.getElementById('rulesModal').classList.remove('on')" style="margin-top:14px">닫기</button>
+  </div>
+</div>
+<div class="nav" style="margin-top:14px"><a href="${base}/board">👀 전체 배팅 현황</a> · <a href="${base}/result">🏅 결과/순위</a> · <a href="${base}/admin">🔒 관리자</a></div>
+<div class="footer">${cfg.title}</div>
 </div>
 <script>
-const BASE='${base}', DEADLINE=${fx.deadlineMs}, OPP={flag:'${OF}',ko:'${OK}'};
+const BASE='${base}', DEADLINE=${fx.deadlineMs}, OPP={flag:'${OF}',ko:'${OK}'}, HASET=${fx.hasET ? 'true' : 'false'};
 let firstPick=null, _loaded=false;
 function tick(){
   const cd=document.getElementById('countdown'),diff=DEADLINE-Date.now();
@@ -291,13 +302,13 @@ async function loadMeta(){try{const nr=await (await fetch(BASE+'/api/notice')).j
 loadMeta();setInterval(loadMeta,10000);
 (function(){
   let g='<table class="scoregrid"><tr><th>쿼터(시간)</th><th><span class="wf">🇰🇷</span>한국</th><th><span class="wf">'+OPP.flag+'</span>'+OPP.ko+'</th></tr>';
-  for(let i=0;i<SEGS.length;i++){g+='<tr><td class="tcell">'+SEGS[i][0]+'<div style="font-size:0.6rem;color:#778">'+SEGS[i][1]+'</div></td><td><input type="number" id="k'+i+'" class="kor-inp" min="0" max="20" value="0" inputmode="numeric"></td><td><input type="number" id="m'+i+'" class="mex-inp" min="0" max="20" value="0" inputmode="numeric"></td></tr>';}
+  for(let i=0;i<SEGS.length;i++){var dis=(!HASET&&i===SEGS.length-1);var a=dis?'disabled value="0" style="opacity:.4"':'value="0"';g+='<tr><td class="tcell">'+SEGS[i][0]+(dis?' <span style="color:#e06b6b;font-size:0.6rem">(연장없음)</span>':'')+'<div style="font-size:0.6rem;color:#778">'+SEGS[i][1]+'</div></td><td><input type="number" id="k'+i+'" class="kor-inp" min="0" max="20" '+a+' inputmode="numeric"></td><td><input type="number" id="m'+i+'" class="mex-inp" min="0" max="20" '+a+' inputmode="numeric"></td></tr>';}
   g+='<tr class="sumrow"><td class="tcell">합계</td><td id="ksum">0</td><td id="msum">0</td></tr></table>';
   document.getElementById('scoreBox').innerHTML=g; TW(document.getElementById('scoreBox'));
   for(let i=0;i<SEGS.length;i++){document.getElementById('k'+i).addEventListener('input',onChg);document.getElementById('m'+i).addEventListener('input',onChg);}
 })();
 function sums(){let k=0,m=0;for(let i=0;i<SEGS.length;i++){k+=parseInt(document.getElementById('k'+i).value)||0;m+=parseInt(document.getElementById('m'+i).value)||0;}return{k,m};}
-function firstEligible(){const s=sums();return s.k>=1&&s.m>=1;}
+function firstEligible(){for(let i=0;i<SEGS.length;i++){if((parseInt(document.getElementById('k'+i).value)||0)>=1&&(parseInt(document.getElementById('m'+i).value)||0)>=1)return true;}return false;}
 function onChg(){const s=sums();document.getElementById('ksum').textContent=s.k;document.getElementById('msum').textContent=s.m;syncFirst();}
 function syncFirst(){const show=firstEligible();document.getElementById('firstCard').style.display=show?'block':'none';if(!show){firstPick=null;document.getElementById('pickKor').className='pick';document.getElementById('pickMex').className='pick';}}
 function pickFirst(t){firstPick=t;document.getElementById('pickKor').className='pick'+(t==='KOR'?' on-kor':'');document.getElementById('pickMex').className='pick'+(t==='MEX'?' on-mex':'');}
@@ -310,29 +321,25 @@ async function loadMine(){
     if(!p){set('"'+name+'"(으)로 등록된 예측이 없습니다. 새로 입력하세요.','#e06b6b');return;}
     for(let i=0;i<SEGS.length;i++){document.getElementById('k'+i).value=(p.k&&p.k[i])||0;document.getElementById('m'+i).value=(p.m&&p.m[i])||0;}
     onChg();if(p.first==='KOR'||p.first==='MEX')pickFirst(p.first);_loaded=true;
-    set('✏️ '+name+'님 예측을 불러왔습니다. 수정 후 제출 시 본인 비밀번호를 입력하세요.','#4caf7d');
+    set('✏️ '+name+'님 예측을 불러왔습니다. 값을 고친 뒤 제출하면 갱신됩니다.','#4caf7d');
   }catch(e){set('불러오기 실패','#e06b6b');}
 }
 syncFirst();
-const _ep=new URLSearchParams(location.search).get('edit');
+let _ep=new URLSearchParams(location.search).get('edit');
+if(!_ep){try{_ep=localStorage.getItem('betName')||'';}catch(e){}}
 if(_ep){document.getElementById('name').value=_ep;setTimeout(loadMine,500);}
 async function submit(){
   if(Date.now()>DEADLINE){alert('등록이 마감되었습니다.');return;}
   const name=document.getElementById('name').value.trim();if(!name){alert('이름을 입력하세요!');return;}
   const K=[],M=[];for(let i=0;i<SEGS.length;i++){K.push(parseInt(document.getElementById('k'+i).value)||0);M.push(parseInt(document.getElementById('m'+i).value)||0);}
   const bothScore=firstEligible();
-  if(bothScore&&!firstPick){alert('양 팀 모두 득점 예측! 선제골(첫 골)을 넣을 팀을 선택하세요.');return;}
+  if(bothScore&&!firstPick){alert('같은 쿼터에 양 팀이 함께 득점! 선제골(첫 골)을 넣을 팀을 선택하세요.');return;}
   const first=bothScore?firstPick:null;
-  const editing=_loaded||!!new URLSearchParams(location.search).get('edit');
-  const pw=''; // 비밀번호 제거
-  const r=await fetch(BASE+'/api/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,k:K,m:M,first,pw})});
+  try{localStorage.setItem('betName',name);}catch(e){}
+  const r=await fetch(BASE+'/api/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,k:K,m:M,first})});
   const d=await r.json();
-  if(d.ok){
-    const sm=sums();let rows='';for(let i=0;i<SEGS.length;i++){if(K[i]||M[i])rows+='<div class="sub">'+SEGS[i][0]+' 🇰🇷 '+K[i]+' : '+M[i]+' '+OPP.flag+'</div>';}
-    const fLine=first?'<div class="sub" style="margin-top:6px">⚡ 선제골 예측: '+(first==='KOR'?'🇰🇷 한국':OPP.flag+' '+OPP.ko)+'</div>':'';
-    document.querySelector('.wrap').innerHTML='<div class="header"><div class="title">✅ 제출 완료!</div></div><div class="card"><div class="big">'+name+'</div>'+rows+'<div class="big kor" style="color:#6b8fff;margin-top:8px">⚽ 합계 🇰🇷 '+sm.k+' : '+sm.m+' '+OPP.flag+'</div>'+fLine+'<div class="sub">예측이 중앙으로 전송되었습니다</div></div><div class="nav"><a href="'+BASE+'/">🔄 다시 입력</a> · <a href="'+BASE+'/board">👀 전체 배팅 현황</a> · <a href="'+BASE+'/result">🏅 순위</a></div>';
-    TW();
-  } else alert('오류: '+(d.error||'제출 실패'));
+  if(d.ok){alert('✅ 예측 전송 완료!');location.href=BASE+'/board';}
+  else alert('오류: '+(d.error||'제출 실패'));
 }
 </script></body></html>`;
 }
@@ -354,14 +361,22 @@ ${headerHTML('🔒 관리자', fx, cfg.title)}
   <button class="btn btn-gold" onclick="saveCfg()" style="margin-top:10px">💾 모임 설정 저장</button>
   <div class="sub" id="cfgMsg"></div>
 </div>
-<div class="card" style="text-align:center">
-  <div class="sub">🔄 현재 대진(전 모임 공유)</div>
-  <div class="big" style="font-size:1.3rem;margin:6px 0">🇰🇷 한국 vs ${OF} ${OK}</div>
-  <div class="sub">${fx.matchInfo} · 마감 ${fx.deadlineLabel}</div>
-  <button class="btn" onclick="syncFx()" style="margin-top:10px">🔄 대진 동기화</button>
-  <div class="sub" id="syncMsg" style="margin-top:6px"></div>
+<div class="card">
+  <div class="sub" style="text-align:center">🔄 현재 대진 (전 모임 공유)</div>
+  <div class="big" style="font-size:1.3rem;margin:6px 0;text-align:center">🇰🇷 한국 vs ${OF} ${OK}</div>
+  <div class="sub" style="text-align:center">${fx.matchInfo} · 마감 ${fx.deadlineLabel}</div>
+  <button class="btn" onclick="searchNext()" style="margin-top:10px">🔎 인터넷에서 다음 경기 검색</button>
+  <div id="searchBox"></div>
+  <div class="label" style="text-align:center;margin-top:14px;color:#ffd700;font-weight:700">✍ 수동 대진 직접 입력</div>
+  <input type="text" id="mOpp" placeholder="상대국 영문 (예: South Africa)">
+  <input type="text" id="mOppKo" placeholder="상대국 한글 (선택, 예: 남아공)" style="margin-top:4px">
+  <input type="datetime-local" id="mKick" style="margin-top:4px;width:100%;background:#0d1120;border:1px solid #2a3352;color:#fff;padding:8px;border-radius:7px;font-family:'Noto Sans KR',sans-serif">
+  <input type="password" id="fxPin" placeholder="관리자 비밀번호" style="margin-top:4px">
+  <button class="btn btn-gold" onclick="setFixtureManual()" style="margin-top:6px">✅ 이 대진으로 적용 (새 라운드 시작)</button>
+  <div class="sub" id="fxMsg"></div>
 </div>
 <div class="card"><span class="label" style="text-align:center;color:#ffd700;font-weight:700">📊 배팅 통계</span><div id="statsBox"><div class="sub">불러오는 중...</div></div></div>
+<div class="card"><span class="label" style="text-align:center;color:#ffd700;font-weight:700">🧾 활동 로그 (자동 대진전환·결과·리셋)</span><div id="logBox"><div class="sub">불러오는 중...</div></div></div>
 <div class="card">
   <span class="label" style="text-align:center;color:#ffd700;font-weight:700">📢 공지</span>
   <textarea id="noticeText" rows="2" placeholder="공지 내용(비우고 저장하면 삭제)" style="width:100%;background:#0d1120;border:1px solid #2a3352;color:#fff;padding:10px;border-radius:8px;font-family:'Noto Sans KR',sans-serif;font-size:0.9rem"></textarea>
@@ -390,14 +405,14 @@ ${headerHTML('🔒 관리자', fx, cfg.title)}
   <div class="sub" id="resetMsg"></div>
 </div>
 <div class="nav"><a href="${base}/">⚽ 예측 입력</a> · <a href="${base}/result">🏅 결과/순위</a></div>
-<div class="footer">모임: ${cfg.title}${base ? ' · ' + base : ' (기본)'}</div>
+<div class="footer">${cfg.title}</div>
 </div>
 <script>
-const BASE='${base}', OPP={flag:'${OF}',ko:'${OK}'}, SETUP=${cfg.setup};
+const BASE='${base}', OPP={flag:'${OF}',ko:'${OK}'}, SETUP=${cfg.setup}, HASET=${fx.hasET ? 'true' : 'false'};
 document.getElementById('setupHint').innerHTML = SETUP ? '이 모임 관리자입니다. 제목·비번을 바꾸려면 현재 비번 입력 후 저장.' : '<b style="color:#ffd700">🆕 새 모임입니다.</b> 제목과 관리자 비밀번호를 정해 저장하면 이 모임의 관리자가 됩니다.';
 document.getElementById('pinLabel').textContent = SETUP ? '🔒 관리자 비밀번호 (변경 시 입력 = 현재 비번)' : '🔒 새 관리자 비밀번호 설정';
 (function(){let g='<table class="scoregrid"><tr><th>쿼터(시간)</th><th><span class="wf">🇰🇷</span>한국</th><th><span class="wf">'+OPP.flag+'</span>'+OPP.ko+'</th></tr>';
-  for(let i=0;i<SEGS.length;i++){g+='<tr><td class="tcell">'+SEGS[i][0]+'<div style="font-size:0.6rem;color:#778">'+SEGS[i][1]+'</div></td><td><input type="number" id="rk'+i+'" class="kor-inp" min="0" max="20" value="0" inputmode="numeric"></td><td><input type="number" id="rm'+i+'" class="mex-inp" min="0" max="20" value="0" inputmode="numeric"></td></tr>';}
+  for(let i=0;i<SEGS.length;i++){var dis=(!HASET&&i===SEGS.length-1);var a=dis?'disabled value="0" style="opacity:.4"':'value="0"';g+='<tr><td class="tcell">'+SEGS[i][0]+(dis?' <span style="color:#e06b6b;font-size:0.6rem">(연장없음)</span>':'')+'<div style="font-size:0.6rem;color:#778">'+SEGS[i][1]+'</div></td><td><input type="number" id="rk'+i+'" class="kor-inp" min="0" max="20" '+a+' inputmode="numeric"></td><td><input type="number" id="rm'+i+'" class="mex-inp" min="0" max="20" '+a+' inputmode="numeric"></td></tr>';}
   g+='</table>';document.getElementById('resBox').innerHTML=g;TW(document.getElementById('resBox'));})();
 async function saveCfg(){
   const title=document.getElementById('cfgTitle').value.trim();const pin=document.getElementById('cfgPin').value.trim();
@@ -408,13 +423,35 @@ async function saveCfg(){
   if(d.ok){document.getElementById('cfgMsg').textContent='✅ 저장됨 → 새로고침';setTimeout(()=>location.reload(),900);}
   else document.getElementById('cfgMsg').textContent='⚠ '+(d.error||'실패');
 }
-async function syncFx(){document.getElementById('syncMsg').textContent='동기화 중...';const r=await fetch(BASE+'/api/sync');const d=await r.json();document.getElementById('syncMsg').textContent=d.ok?'✅ 최신 ('+(d.fixture?d.fixture.oppKo:'')+'전) → 새로고침':'⚠ '+(d.reason||'실패');if(d.ok)setTimeout(()=>location.reload(),1200);}
+async function searchNext(){
+  const sb=document.getElementById('searchBox');sb.innerHTML='<div class="sub">🔎 검색 중...</div>';
+  try{const d=await (await fetch(BASE+'/api/search-next')).json();
+    if(!d.events||!d.events.length){sb.innerHTML='<div class="sub">검색 결과 없음 (소스에 다가오는 한국 경기 미등록 — 수동 입력 사용)</div>';return;}
+    window._sr=d.events;
+    sb.innerHTML=d.events.map((e,i)=>'<div class="sub" style="border:1px solid #2a3352;border-radius:7px;padding:7px;margin-top:5px">🇰🇷 vs '+e.oppFlag+' '+e.oppKo+' · '+e.dateEvent+' '+e.timeKST+' KST<button class="btn btn-gold" style="margin-top:5px" onclick="applySearch('+i+')">이 경기로 적용</button></div>').join('');
+    TW(sb);
+  }catch(e){sb.innerHTML='<div class="sub">검색 실패</div>';}
+}
+async function applySearch(i){
+  const e=window._sr[i];const pin=prompt('관리자 비밀번호');if(!pin)return;
+  const d=await (await fetch(BASE+'/api/setfixture',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin,idEvent:e.idEvent,oppName:e.oppName,oppKo:e.oppKo,kickoffMs:e.kickoffMs,dateEvent:e.dateEvent})})).json();
+  if(d.ok){alert('✅ 적용됨! 새 라운드 시작.');location.reload();}else alert('오류: '+(d.error||'실패'));
+}
+async function setFixtureManual(){
+  const oppName=document.getElementById('mOpp').value.trim();const oppKo=document.getElementById('mOppKo').value.trim();
+  const kv=document.getElementById('mKick').value;const pin=document.getElementById('fxPin').value.trim();
+  if(!kv){alert('킥오프 일시를 선택하세요');return;}if(!pin){alert('관리자 비밀번호');return;}
+  if(!oppName&&!oppKo){alert('상대국을 입력하세요');return;}
+  const kickoffMs=new Date(kv+':00+09:00').getTime(); // 입력은 KST로 해석
+  const d=await (await fetch(BASE+'/api/setfixture',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin,oppName,oppKo,kickoffMs})})).json();
+  document.getElementById('fxMsg').textContent=d.ok?'✅ 적용됨 → 새로고침':'⚠ '+(d.error||'실패');if(d.ok)setTimeout(()=>location.reload(),900);
+}
 async function load(){
   const r=await fetch(BASE+'/api/list');const d=await r.json();const c=document.getElementById('listCard');
   if(!d.predictions.length){c.innerHTML='<div class="msg">아직 제출한 사람이 없습니다.</div>';return;}
   let h='<table><tr><th>이름</th><th>합계<br>🇰🇷:'+OPP.flag+'</th><th>선제골</th><th>등록시간</th><th>삭제</th></tr>';
   d.predictions.forEach(p=>{const tk=sumA(p.k),tm=sumA(p.m);const f=p.first==='KOR'?'🇰🇷':p.first==='MEX'?OPP.flag:'-';
-    h+='<tr><td>'+p.name+'</td><td style="color:#ffd700">'+tk+':'+tm+'</td><td>'+f+'</td><td style="font-size:0.72rem;color:#9aa">'+tsKst(p.ts)+'</td><td><button class="del" onclick="deleteEntry(\''+encodeURIComponent(p.name)+'\')">🗑</button></td></tr>';});
+    h+='<tr><td>'+p.name+'</td><td style="color:#ffd700">'+tk+':'+tm+'</td><td>'+f+'</td><td style="font-size:0.72rem;color:#9aa">'+tsKst(p.ts)+'</td><td><button class="del" onclick="deleteEntry(\\''+encodeURIComponent(p.name)+'\\')">🗑</button></td></tr>';});
   h+='</table><div class="sub" style="margin-top:10px">총 '+d.predictions.length+'명 제출</div>';c.innerHTML=h;TW(c);
 }
 let resFirst=null;
@@ -438,7 +475,12 @@ async function saveNotice(){const text=document.getElementById('noticeText').val
 async function doReset(){const pin=document.getElementById('resetPin').value.trim();if(!pin){alert('관리자 비밀번호');return;}if(!confirm('이 모임 전체 리셋? 되돌릴 수 없습니다.'))return;
   const r=await fetch(BASE+'/api/reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin})});const d=await r.json();
   if(d.ok){document.getElementById('resetMsg').textContent='✅ 리셋 완료';load();loadStats();}else document.getElementById('resetMsg').textContent='⚠ '+(d.error||'실패');}
-load();loadStats();setInterval(()=>{load();loadStats();},4000);
+async function loadLog(){
+  try{const a=await (await fetch(BASE+'/api/log')).json();const b=document.getElementById('logBox');
+  if(!a.length){b.innerHTML='<div class="sub">기록 없음</div>';return;}
+  b.innerHTML=a.map(x=>'<div class="sub" style="text-align:left;border-bottom:1px solid #1a2035;padding:3px 0">'+tsKst(x.t)+' · '+String(x.msg).replace(/</g,"&lt;")+'</div>').join('');}catch(e){}
+}
+load();loadStats();loadLog();setInterval(()=>{load();loadStats();loadLog();},5000);
 </script></body></html>`;
 }
 
@@ -451,44 +493,30 @@ function pageResult(fx, cfg, base) {
 ${headerHTML('🏅 정확도 순위', fx, cfg.title)}
 <div id="root"><div class="msg">불러오는 중...</div></div>
 <div class="nav"><a href="${base}/">⚽ 예측 입력</a> · <a href="${base}/admin">📊 관리자</a></div>
-<div class="footer">실제 스코어와의 오차가 작을수록 상위</div>
+<div class="footer">${cfg.title}</div>
 </div>
 <script>
 const BASE='${base}', OPP={flag:'${OF}',ko:'${OK}'};
 async function load(){
   const r=await fetch(BASE+'/api/rank');const d=await r.json();const root=document.getElementById('root');
-  if(!d.result){root.innerHTML='<div class="card"><div class="msg">⏳ 아직 경기 결과가 입력되지 않았습니다.<br><br>경기 종료 후 자동으로 결과를 로드하거나<br>관리자가 수동으로 입력하면 순위가 확정됩니다.</div></div><div class="card"><button class="btn btn-gold" onclick="fetchResult()" style="width:100%;margin:10px 0">📡 경기 결과 자동 로드 (API)</button><button class="btn" onclick="location.href=\''+base+'/admin\'" style="width:100%">🔒 관리자 수동 입력</button></div>';TW(root);return;}
+  if(!d.result){root.innerHTML='<div class="card"><div class="msg">⏳ 아직 경기 결과가 입력되지 않았습니다.<br><br>경기 종료 후 관리자가 쿼터별 결과를 입력하면<br>자동으로 순위가 확정됩니다.</div></div>';TW(root);return;}
   const r1=d.result;const tk=sumA(r1.k),tm=sumA(r1.m);
   const rfLabel=r1.first==='KOR'?'🇰🇷 한국':r1.first==='MEX'?OPP.flag+' '+OPP.ko:'없음/무득점';
   let segs='';for(let i=0;i<SEGS.length;i++){const a=(r1.k&&r1.k[i])||0,b=(r1.m&&r1.m[i])||0;if(a||b)segs+='<div class="sub">'+SEGS[i][0]+' 🇰🇷 '+a+' : '+b+' '+OPP.flag+'</div>';}
   let h='<div class="card"><div class="sub">🎯 실제 경기 결과 (쿼터별)</div>'+segs+'<div class="big" style="color:#fff;margin-top:6px">⚽ 최종 🇰🇷 '+tk+' : '+tm+' '+OPP.flag+'</div><div class="sub" style="margin-top:4px">⚡ 선제골: '+rfLabel+'</div></div>';
   if(!d.rank.length){root.innerHTML=h+'<div class="card"><div class="msg">제출자가 없습니다.</div></div>';return;}
-  h+='<div class="card"><span class="label" style="text-align:center;color:#ffd700;font-weight:700">📐 점수 산정 방식</span><div class="sub" style="text-align:left;line-height:1.7"><b style="color:#4caf7d">가산제 (높을수록 이김)</b><br>① 정확한 쿼터: 쿼터당 <b>10점</b><br>② 전반 정확: <b>3점</b> | 후반 정확: <b>3점</b><br>③ 전체 점수 정확: <b>5점</b><br>④ 선제골 정확: <b>2점</b><br><b style="color:#ffd700">총점</b> = ①+②+③+④<br><b style="color:#ffd700">동점 시</b>: 보너스 많은 사람 우선</div></div>';
-  h+='<div class="card"><table><tr><th>순위</th><th>이름</th><th>예상<br>🇰🇷:'+OPP.flag+'</th><th>선제골</th><th>오차(산정)</th></tr>';
+  h+='<div class="card"><span class="label" style="text-align:center;color:#ffd700;font-weight:700">📐 점수 산정 방식</span><div class="sub" style="text-align:left;line-height:1.7"><b style="color:#ffd700">점수가 높을수록 이깁니다.</b> 점수 = 각 쿼터 골수 정확히 맞히면 <span class="hit">+1점</span>씩 · 선제골 적중 <span class="hit">+2점</span><br><b style="color:#ffd700">동점 시</b>: ① 전·후반 점수 정확 일치 → ② 전체 점수 정확 일치 순</div></div>';
+  h+='<div class="card"><table><tr><th>순위</th><th>이름</th><th>예상<br>🇰🇷:'+OPP.flag+'</th><th>선제골</th><th>점수(산정)</th></tr>';
   d.rank.forEach((p,i)=>{const cls=i===0?'rank1':'';let rk='<span class="rk">'+(i+1)+'</span>';if(i===0)rk='<span class="rk rk1">🥇</span>';else if(i===1)rk='<span class="rk rk2">🥈</span>';else if(i===2)rk='<span class="rk rk3">🥉</span>';
-    const pf=p.first==='KOR'?'🇰🇷':p.first==='MEX'?OPP.flag:'-';let fcell='<span class="na">'+pf+'</span>';if(p.firstHit==='hit')fcell='<span class="hit">'+pf+' ✓−1</span>';else if(p.firstHit==='miss')fcell='<span class="miss">'+pf+' ✗+1</span>';
-    const fa=p.firstHit==='hit'?' (+2)':p.firstHit==='miss'?' (0)':'';const pb=(p.halfHit?' 전후(+'+p.halfHit+')':'')+(p.totalHit?' 전체(+'+p.totalHit+')':'');
-    h+='<tr class="'+cls+'"><td>'+rk+'</td><td>'+p.name+'</td><td>'+sumA(p.k)+':'+sumA(p.m)+'</td><td>'+fcell+'</td><td style="color:#ffd700;font-weight:700;font-size:1.1rem">'+p.diff+'점<div style="font-size:0.65rem;color:#999;font-weight:400;margin-top:2px">쿼터('+Math.round(p.base*0.5)+'점)'+fa+'<span style="color:#4caf7d">'+pb+'</span></div></td></tr>';});
+    const pf=p.first==='KOR'?'🇰🇷':p.first==='MEX'?OPP.flag:'-';let fcell='<span class="na">'+pf+'</span>';if(p.firstHit==='hit')fcell='<span class="hit">'+pf+' ✓+2</span>';else if(p.firstHit==='miss')fcell='<span class="miss">'+pf+' ✗</span>';
+    const pb=(p.halfHit?' 전후'+'✓'.repeat(p.halfHit):'')+(p.totalHit?' 전체✓':'');
+    h+='<tr class="'+cls+'"><td>'+rk+'</td><td>'+p.name+'</td><td>'+sumA(p.k)+':'+sumA(p.m)+'</td><td>'+fcell+'</td><td style="color:#ffd700;font-weight:700">'+p.pts+'점<div style="font-size:0.62rem;color:#899">정답 '+p.segHit+'칸'+(p.firstHit==='hit'?' +선제골':'')+'<span style="color:#4caf7d">'+pb+'</span></div></td></tr>';});
   h+='</table></div><div class="card" id="nextBox"><div class="sub">📅 다음 경기 일정 불러오는 중...</div></div>';
   root.innerHTML=h;TW(root);loadNext();
 }
 async function loadNext(){try{const n=await (await fetch(BASE+'/api/nextmatch')).json();const b=document.getElementById('nextBox');if(!b)return;
   if(n&&!n.none&&n.oppKo)b.innerHTML='<div class="sub" style="color:#ffd700;font-weight:700">📅 다음 경기 일정</div><div class="big" style="font-size:1.25rem;margin:6px 0">🇰🇷 한국 vs '+n.oppFlag+' '+n.oppKo+'</div><div class="sub">'+n.label+'</div>';
   else b.innerHTML='<div class="sub" style="color:#ffd700;font-weight:700">📅 다음 경기 일정</div><div class="sub" style="margin-top:6px">다음 경기 일정은 확정되는 대로 자동 안내됩니다.</div>';TW(b);}catch(e){}}
-async function fetchResult(){
-  try {
-    const r = await fetch(BASE+'/api/fetch-result', {method: 'POST'});
-    const d = await r.json();
-    if (d.ok) {
-      alert('✅ 경기 결과가 로드되었습니다!\\n다시 로드합니다...');
-      location.reload();
-    } else {
-      alert('⚠️ 결과 로드 실패: ' + (d.error || '알 수 없는 오류'));
-    }
-  } catch (e) {
-    alert('❌ API 오류: ' + e.message);
-  }
-}
 load();setInterval(load,4000);
 </script></body></html>`;
 }
@@ -504,7 +532,7 @@ ${scoreboardHTML(fx)}
 <div class="card" id="listCard"><div class="msg">불러오는 중...</div></div>
 <button class="btn btn-gold" onclick="location.href='${base}/'">⚽ 나도 예측 입력하기</button>
 <div class="nav" style="margin-top:14px"><a href="${base}/">⚽ 예측 입력</a> · <a href="${base}/result">🏅 결과/순위</a></div>
-<div class="footer">실시간 자동 갱신 · 누구나 볼 수 있습니다</div>
+<div class="footer">${cfg.title}</div>
 </div>
 <script>
 const BASE='${base}', OPP={flag:'${fx.oppFlag}',ko:'${fx.oppKo}'};
@@ -514,7 +542,7 @@ async function load(){
   let h='<table><tr><th>이름</th><th>합계<br>🇰🇷:'+OPP.flag+'</th><th>선제골</th><th>등록시간</th><th>수정</th></tr>';
   d.predictions.forEach(p=>{const tk=sumA(p.k),tm=sumA(p.m);const f=p.first==='KOR'?'🇰🇷':p.first==='MEX'?OPP.flag:'-';
     h+='<tr><td>'+p.name+'</td><td style="color:#ffd700">'+tk+':'+tm+'</td><td>'+f+'</td><td style="font-size:0.72rem;color:#9aa">'+tsKst(p.ts)+'</td><td><a class="del" style="text-decoration:none;border-color:#3a55a0;color:#9bb6ff" href="'+BASE+'/?edit='+encodeURIComponent(p.name)+'">✏️</a></td></tr>';});
-  h+='</table><div class="sub" style="margin-top:10px">총 '+d.predictions.length+'명 제출 · ✏️로 본인 예측 수정(비번 필요)</div>';c.innerHTML=h;TW(c);
+  h+='</table><div class="sub" style="margin-top:10px">총 '+d.predictions.length+'명 제출</div>';c.innerHTML=h;TW(c);
 }
 async function loadNotice(){try{const nr=await (await fetch(BASE+'/api/notice')).json();document.getElementById('noticeBox').innerHTML=(nr&&nr.text)?'<div class="notice">📢 '+nr.text.replace(/</g,'&lt;')+'</div>':'';}catch(e){}}
 load();setInterval(load,4000);loadNotice();setInterval(loadNotice,10000);
@@ -522,12 +550,33 @@ load();setInterval(load,4000);loadNotice();setInterval(loadNotice,10000);
 }
 
 // ── 라우터 ──────────────────────────────────────
-const html = (body) => new Response(body, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache', 'Expires': '0' } });
-const json = (code, obj) => new Response(JSON.stringify(obj), { status: code, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache', 'Expires': '0' } });
+const html = (body) => new Response(body, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+const json = (code, obj) => new Response(JSON.stringify(obj), { status: code, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
 async function readBody(request) { try { return await request.json(); } catch { return {}; } }
 
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil(syncFixture(env)); },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil((async () => {
+      await syncFixture(env);
+      // 다음 경기(32강 등) 상대 확정 시 자동 공지 — 씨스타, 관리자 공지 없을 때만
+      try {
+        const fx = await loadFixture(env);
+        const r = await fetch(`${SPORTSDB}/eventsnext.php?id=${KOREA_ID}`, { cf: { cacheTtl: 600 } });
+        if (r.ok) {
+          const nx = (((await r.json()).events) || []).find(e => e.idEvent !== fx.idEvent);
+          if (nx) {
+            const oppName = nx.strHomeTeam === 'South Korea' ? nx.strAwayTeam : nx.strHomeTeam;
+            const nat = nation(oppName);
+            const cur = await loadNotice(env, 'sista');
+            if (!cur || cur.kind === 'auto-next') {
+              await env.BAT_KV.put('notice', JSON.stringify({ kind: 'auto-next', text: `🔜 대한민국 다음 경기: 한국 vs ${nat.ko} · ${nx.dateEvent}`, ts: Date.now() }));
+              await logEvent(env, 'sista', `📢 다음 경기 자동 공지 → 한국 vs ${nat.ko} (${nx.dateEvent})`);
+            }
+          }
+        }
+      } catch {}
+    })());
+  },
 
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -536,24 +585,10 @@ export default {
     const tm = path.match(/^\/t\/([a-zA-Z0-9_-]{1,30})(\/.*)?$/);
     if (tm) { tenant = tm[1].toLowerCase(); base = MOUNT + '/t/' + tenant; path = tm[2] || '/'; }
     const m = request.method;
-
-    // 🔐 로그인 게이트: /bat에 접속하려면 쿠키에서 jot_user 필요
-    const cookies = request.headers.get('cookie') || '';
-    const hasLogin = /jot_user=/i.test(cookies);
-    const loginUser = cookies.match(/jot_user=([^;]*)/)?.[1];
-
-    // /bat 기본 경로에 비로그인 접속 → 로그인 페이지로 리다이렉트 (배팅 컨텍스트 포함)
-    if ((path === '/' || path === '') && m === 'GET' && !hasLogin) {
-      return new Response('Redirecting to login...', {
-        status: 302,
-        headers: { 'Location': 'https://jot.blogreet.com/?from=bat&next=%2Fbat' }
-      });
-    }
-
     const fx = await loadFixture(env);
     const cfg = await loadConfig(env, tenant);
 
-    if (path === '/' && m === 'GET') return html(pageHome(fx, cfg, base, loginUser));
+    if (path === '/' && m === 'GET') return html(pageHome(fx, cfg, base));
     if (path === '/admin' && m === 'GET') return html(pageAdmin(fx, cfg, base));
     if (path === '/result' && m === 'GET') return html(pageResult(fx, cfg, base));
     if (path === '/board' && m === 'GET') return html(pageBoard(fx, cfg, base));
@@ -562,6 +597,23 @@ export default {
     if (path === '/api/sync' && m === 'GET') return json(200, await syncFixture(env));
     if (path === '/api/notice' && m === 'GET') return json(200, (await loadNotice(env, tenant)) || {});
     if (path === '/api/stats' && m === 'GET') { const db = await loadDB(env, tenant); return json(200, computeStats(db.predictions)); }
+    if (path === '/api/log' && m === 'GET') { try { return json(200, (await env.BAT_KV.get(kvKey(tenant, 'log'), 'json')) || []); } catch { return json(200, []); } }
+    // 다음 경기 인터넷 검색 (한국 대표팀 다가오는 경기 후보)
+    if (path === '/api/search-next' && m === 'GET') {
+      try {
+        const r = await fetch(`${SPORTSDB}/eventsnext.php?id=${KOREA_ID}`, { cf: { cacheTtl: 60 } });
+        if (!r.ok) return json(200, { events: [] });
+        const evs = (await r.json()).events || [];
+        const pad = (x) => String(x).padStart(2, '0');
+        const out = evs.map(e => {
+          const oppName = e.strHomeTeam === 'South Korea' ? e.strAwayTeam : e.strHomeTeam;
+          const ms = Date.parse((e.strTimestamp || (e.dateEvent + 'T' + (e.strTime || '00:00:00'))) + 'Z');
+          const nat = nation(oppName); const k = new Date(ms + 9 * 3600000);
+          return { idEvent: e.idEvent, oppName, oppKo: nat.ko, oppFlag: nat.flag, kickoffMs: ms, dateEvent: e.dateEvent, timeKST: isNaN(ms) ? '' : (pad(k.getUTCHours()) + ':' + pad(k.getUTCMinutes())) };
+        }).filter(x => x.oppName && !isNaN(x.kickoffMs));
+        return json(200, { events: out });
+      } catch { return json(200, { events: [] }); }
+    }
     if (path === '/api/list' && m === 'GET') { const db = await loadDB(env, tenant); return json(200, { predictions: db.predictions.map(({ pw, ...r }) => r), result: db.result }); }
     if (path === '/api/nextmatch' && m === 'GET') {
       try {
@@ -574,24 +626,6 @@ export default {
         const wd = ['일','월','화','수','목','금','토'][k.getUTCDay()];
         return json(200, { oppKo: nat.ko, oppFlag: nat.flag, label: `${k.getUTCFullYear()}.${pad(k.getUTCMonth() + 1)}.${pad(k.getUTCDate())} (${wd}) ${pad(k.getUTCHours())}:${pad(k.getUTCMinutes())} KST` });
       } catch (e) { return json(200, { none: true }); }
-    }
-
-    // API에서 경기 결과 자동 로드
-    if (path === '/api/fetch-result' && m === 'POST') {
-      const lastResult = await fetchLastKoreaResult();
-      if (!lastResult) {
-        return json(200, { ok: false, error: 'API에서 결과를 가져올 수 없습니다. 경기가 종료되었는지 확인하세요.' });
-      }
-
-      const db = await loadDB(env, tenant);
-      db.result = {
-        k: lastResult.k,
-        m: lastResult.m,
-        first: lastResult.first,
-        ts: Date.now()
-      };
-      await saveDB(env, tenant, db);
-      return json(200, { ok: true, result: db.result });
     }
 
     // 모임 설정 (제목·관리자비번). 미설정이면 입력 pin이 새 관리자비번이 됨(self-serve).
@@ -629,31 +663,52 @@ export default {
       const old = await loadDB(env, tenant);
       if (old.predictions.length || old.result) await env.BAT_KV.put(kvKey(tenant, 'archive:' + Date.now()), JSON.stringify(old));
       await saveDB(env, tenant, { predictions: [], result: null });
+      await logEvent(env, tenant, `🗑 라운드 리셋 (예측 ${old.predictions.length}건 초기화)`);
+      return json(200, { ok: true });
+    }
+    // 관리자 대진 적용 (검색결과/수동입력) — 새 경기면 이전 라운드 아카이브+리셋+로그
+    if (path === '/api/setfixture' && m === 'POST') {
+      const { pin, oppName, oppKo, kickoffMs, dateEvent, idEvent } = await readBody(request);
+      if (!needAdmin(pin)) return json(403, { ok: false, error: cfg.setup ? '관리자 비밀번호 불일치' : '먼저 모임 설정(제목·비번)을 하세요' });
+      const ms = parseInt(kickoffMs);
+      if (!ms || isNaN(ms)) return json(400, { ok: false, error: '킥오프 시각이 올바르지 않습니다' });
+      const nat = oppName ? nation(oppName) : null;
+      const ko = (oppKo && String(oppKo).trim()) || (nat && nat.ko) || oppName || '상대국';
+      const flag = (nat && nat.flag) || '🏳️';
+      const fx2 = { idEvent: idEvent || ('manual-' + ms), oppName: oppName || ko, oppKo: ko, oppFlag: flag, kickoffMs: ms, dateEvent: dateEvent || new Date(ms).toISOString().slice(0, 10), manual: true };
+      let curfx = null; try { curfx = await env.BAT_KV.get('fixture', 'json'); } catch {}
+      if (curfx && curfx.idEvent !== fx2.idEvent) {
+        const old = await loadDB(env, 'sista');
+        if (old.predictions.length || old.result) await env.BAT_KV.put('archive:' + curfx.idEvent, JSON.stringify({ fixture: curfx, ...old }));
+        await saveDB(env, 'sista', { predictions: [], result: null });
+      }
+      await env.BAT_KV.put('fixture', JSON.stringify(fx2));
+      await logEvent(env, 'sista', `🛠 관리자 대진 적용 → 한국 vs ${ko} (${fx2.dateEvent})`);
       return json(200, { ok: true });
     }
     if (path === '/api/result' && m === 'POST') {
       const { k, m: mm, pin, first } = await readBody(request);
       if (!needAdmin(pin)) return json(403, { ok: false, error: '관리자 비밀번호 불일치' });
       const rf = (first === 'KOR' || first === 'MEX') ? first : 'NONE';
-      const db = await loadDB(env, tenant); db.result = { k: arrN(k), m: arrN(mm), first: rf };
-      await saveDB(env, tenant, db); return json(200, { ok: true });
+      const rk2 = arrN(k), rm2 = arrN(mm); if (!fx.hasET) { rk2[SN - 1] = 0; rm2[SN - 1] = 0; }
+      const db = await loadDB(env, tenant); db.result = { k: rk2, m: rm2, first: rf };
+      await saveDB(env, tenant, db);
+      await logEvent(env, tenant, `🎯 결과 입력: 🇰🇷 ${sum(arrN(k))} : ${sum(arrN(mm))} (선제골 ${rf})`);
+      return json(200, { ok: true });
     }
 
     if (path === '/api/submit' && m === 'POST') {
       if (Date.now() > fx.deadlineMs) return json(403, { ok: false, error: '등록이 마감되었습니다 (' + fx.deadlineLabel + ')' });
-      const { name, k, m: mm, first, pw } = await readBody(request);
+      const { name, k, m: mm, first } = await readBody(request);
       if (!name || typeof name !== 'string') return json(400, { ok: false, error: '이름 필요' });
-      const cleanPw = /^[0-9]{4}$/.test(pw || '') ? pw : null;
-      if (!cleanPw) return json(400, { ok: false, error: '수정용 비밀번호(4자리 숫자) 필요' });
-      const K = arrN(k), M = arrN(mm); const tk = sum(K), tm = sum(M);
-      const ff = (tk >= 1 && tm >= 1 && (first === 'KOR' || first === 'MEX')) ? first : null;
+      const K = arrN(k), M = arrN(mm); if (!fx.hasET) { K[SN - 1] = 0; M[SN - 1] = 0; }
+      // 선제골: 같은 쿼터에서 양 팀이 1골 이상씩 예상한 쿼터가 있을 때만 유효
+      let qBoth = false; for (let i = 0; i < SN; i++) { if (K[i] >= 1 && M[i] >= 1) { qBoth = true; break; } }
+      const ff = (qBoth && (first === 'KOR' || first === 'MEX')) ? first : null;
       const rec = { k: K, m: M, first: ff, ts: Date.now() };
       const db = await loadDB(env, tenant);
       const ex = db.predictions.find(p => p.name === name.trim());
-      if (ex) {
-        if (ex.pw && ex.pw !== cleanPw) return json(403, { ok: false, error: '비밀번호가 일치하지 않습니다. 본인만 수정할 수 있습니다.' });
-        Object.assign(ex, rec); ex.pw = ex.pw || cleanPw;
-      } else db.predictions.push({ name: name.trim(), ...rec, pw: cleanPw });
+      if (ex) { Object.assign(ex, rec); } else db.predictions.push({ name: name.trim(), ...rec });
       await saveDB(env, tenant, db); return json(200, { ok: true });
     }
 
@@ -664,23 +719,37 @@ export default {
       const rf = (r.first === 'KOR' || r.first === 'MEX') ? r.first : null;
       const rH1k = rk[0] + rk[1], rH1m = rm[0] + rm[1], rH2k = rk[2] + rk[3], rH2m = rm[2] + rm[3];
       const rTk = sum(rk), rTm = sum(rm);
-      const rank = db.predictions.map(p => {
+      let rank = db.predictions.map(p => {
         const pk = arrN(p.k), pm = arrN(p.m);
-        // 가산제: 정확한 쿼터 개수 계산 (최대 5점)
-        let hitCount = 0;
+        // 가산점: 각 쿼터에서 한국·상대 골수를 정확히 맞히면 각 +1점 (연장 없으면 연장 구간 제외)
+        let pts = 0, segHit = 0;
         for (let i = 0; i < SN; i++) {
-          if (pk[i] === rk[i] && pm[i] === rm[i]) hitCount++;
+          if (i === SN - 1 && !fx.hasET) continue;
+          if (pk[i] === rk[i]) { pts++; segHit++; }
+          if (pm[i] === rm[i]) { pts++; segHit++; }
         }
-        // 보너스 점수
-        const h1 = ((pk[0] + pk[1]) === rH1k && (pm[0] + pm[1]) === rH1m) ? 3 : 0; // 전반 정확
-        const h2 = ((pk[2] + pk[3]) === rH2k && (pm[2] + pm[3]) === rH2m) ? 3 : 0; // 후반 정확
-        const totalHit = (sum(pk) === rTk && sum(pm) === rTm) ? 5 : 0; // 전체 점수 정확
         let firstHit = 'na', firstScore = 0;
-        if (rf && (p.first === 'KOR' || p.first === 'MEX')) { if (p.first === rf) { firstHit = 'hit'; firstScore = 2; } else { firstHit = 'miss'; firstScore = 0; } }
-        const base = hitCount * 10; // 기본: 쿼터당 10점
-        const totalScore = base + h1 + h2 + totalHit + firstScore;
-        return { name: p.name, k: pk, m: pm, first: p.first || null, firstHit, base: totalScore, diff: totalScore, halfHit: h1 + h2, totalHit };
-      }).sort((a, b) => b.diff - a.diff || b.halfHit - a.halfHit || b.totalHit - a.totalHit);
+        if (rf && (p.first === 'KOR' || p.first === 'MEX')) { if (p.first === rf) { firstHit = 'hit'; firstScore = 1; } else firstHit = 'miss'; } // 선제골 적중
+        const h1 = ((pk[0] + pk[1]) === rH1k && (pm[0] + pm[1]) === rH1m) ? 1 : 0;
+        const h2 = ((pk[2] + pk[3]) === rH2k && (pm[2] + pm[3]) === rH2m) ? 1 : 0;
+        const totalHit = (sum(pk) === rTk && sum(pm) === rTm) ? 1 : 0;
+        return { name: p.name, k: pk, m: pm, first: p.first || null, firstHit, pts, segHit, halfHit: h1 + h2, totalHit, firstScore };
+      });
+
+      // 🏆 1등: 전체 점수(최종 스코어)를 정확히 맞춘 사람만
+      const winners = rank.filter(r => r.totalHit === 1);
+      const nonWinners = rank.filter(r => r.totalHit !== 1);
+
+      if (winners.length > 0) {
+        // 1등이 여러 명: 전반·후반·쿼터별·선제골로 세부 채점
+        winners.sort((a, b) => b.halfHit - a.halfHit || b.segHit - a.segHit || b.firstScore - a.firstScore || b.pts - a.pts);
+        // 2등 이하: 총점 기준
+        nonWinners.sort((a, b) => b.pts - a.pts || b.halfHit - a.halfHit || b.segHit - a.segHit);
+        rank = [...winners, ...nonWinners];
+      } else {
+        // 1등이 없으면 모든 사람을 총점으로 정렬
+        rank.sort((a, b) => b.pts - a.pts || b.halfHit - a.halfHit || b.segHit - a.segHit);
+      }
       return json(200, { result: db.result, rank });
     }
 
