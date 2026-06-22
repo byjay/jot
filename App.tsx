@@ -1954,6 +1954,12 @@ export default function App() {
         return;
       }
 
+      // 정회원만 로그인 가능 (배팅 전용은 /bat에서만)
+      if (!REGULAR_MEMBER_NAMES.includes(memberName as any)) {
+        setLoginError('배팅 전용 사용자입니다. 배팅 게임(/bat)에서만 로그인 가능합니다.');
+        return;
+      }
+
       let adminPassword: string | null = null;
 
       if (isAdminMemberName(memberName)) {
