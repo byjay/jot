@@ -40,7 +40,8 @@ export default function BattingModal({ isOpen, onClose }: BattingModalProps) {
 
           <button
             onClick={() => {
-              window.location.href = '/bat';
+              const baseUrl = window.location.origin || 'https://jot.blogreet.com';
+              window.location.href = `${baseUrl}/bat`;
             }}
             className="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white py-3.5 rounded-2xl font-black text-lg hover:from-blue-700 hover:to-blue-800 active:scale-95 transition shadow-lg"
           >
