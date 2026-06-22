@@ -267,41 +267,35 @@ function pageHome(fx, cfg, base) {
   const OF = fx.oppFlag, OK = fx.oppKo;
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>${cfg.title} - 예측 입력</title>${STYLE}</head><body><div class="wrap">
-${headerHTML('⚽ 4쿼터 골 예측 (하이드레이션 브레이크 기준)', fx, cfg.title)}
+<title>${cfg.title} - 예측 입력</title>${STYLE}</head><body><div class="wrap" style="padding:8px;gap:8px">
+${headerHTML('', fx, cfg.title)}
 ${scoreboardHTML(fx)}
-<div class="card" style="background:linear-gradient(135deg,#fff5e6,#ffe8cc);border:2px solid #ffd700;border-radius:14px;padding:14px;text-align:center">
-  <div style="font-size:1.3rem;font-weight:900;color:#ff6b35;margin-bottom:8px">🏆 1등 상품 🎁</div>
-  <div style="font-size:1.1rem;font-weight:700;color:#2c3e50;margin-bottom:6px">배달의민족 상품권</div>
-  <div style="font-size:2rem;color:#ff6b35;font-weight:900;margin:8px 0">5만원 (₩50,000)</div>
-  <div style="font-size:0.9rem;color:#555;margin-top:8px">최종 점수를 맞힌 1등에게 드립니다! 🎉</div>
+<div class="card" style="background:linear-gradient(135deg,#fff5e6,#ffe8cc);border:2px solid #ffd700;border-radius:10px;padding:10px;text-align:center;margin:6px 0">
+  <div style="font-size:1.1rem;font-weight:900;color:#ff6b35;margin-bottom:4px">🏆 1등 상품</div>
+  <div style="font-size:1.4rem;color:#ff6b35;font-weight:900">₩50,000 배민</div>
 </div>
-<div id="noticeBox"></div>
-<div class="card" id="deadlineCard" style="text-align:center">
-  <div class="sub">⏰ 등록·수정 마감까지</div>
-  <div class="big" id="countdown" style="margin:6px 0">--:--:--</div>
-  <div class="sub" id="dlInfo">마감: ${fx.deadlineLabel}</div>
-</div>
-<div class="card" id="nameCard">
-  <span class="label">👤 <span id="whoName">내 이름</span> <button onclick="logout()" style="float:right;background:none;border:1px solid #456;color:#9bb6ff;border-radius:6px;font-size:0.7rem;padding:3px 8px;cursor:pointer">↩ 다른 이름</button></span>
+<div id="noticeBox" style="margin:6px 0"></div>
+<div class="card" id="nameCard" style="margin:6px 0">
+  <span class="label" style="font-size:0.9rem">👤 <span id="whoName">이름</span> <button onclick="logout()" style="float:right;background:none;border:1px solid #456;color:#9bb6ff;border-radius:4px;font-size:0.65rem;padding:2px 6px;cursor:pointer">↩</button></span>
   <input type="hidden" id="name">
-  <div class="sub" id="editMsg" style="text-align:left;margin-top:4px"></div>
+  <div class="sub" id="editMsg" style="text-align:left;margin-top:2px;font-size:0.8rem"></div>
 </div>
-<div class="card">
-  <span class="label" style="text-align:center;color:#ffd700;font-weight:700">⚽ 쿼터별 예상 (왼쪽 시간 / 오른쪽 골 수)</span>
-  <div id="scoreBox"></div>
+<div class="card" style="margin:6px 0;padding:10px">
+  <div style="font-size:0.85rem;text-align:center;color:#ffd700;font-weight:700;margin-bottom:8px">쿼터별 예상</div>
+  <div id="scoreBox" style="font-size:0.85rem"></div>
 </div>
-<div class="card" id="firstCard" style="display:none">
-  <span class="label" style="text-align:center;color:#ffd700;font-weight:700">⚡ 선제골(첫 골)은 누가?</span>
-  <div class="sub" style="margin-bottom:8px"><b style="color:#9bb6ff">같은 쿼터에서 양 팀이 1골 이상씩</b>(예 1:1) 예상할 때만 선택 · 적중 시 <b style="color:#4caf7d">+2점</b> (감점 없음)</div>
-  <div class="pick-row">
-    <div class="pick" id="pickKor" onclick="pickFirst('KOR')"><span class="pf">🇰🇷</span>한국 선제골</div>
-    <div class="pick" id="pickMex" onclick="pickFirst('MEX')"><span class="pf">${OF}</span>${OK} 선제골</div>
+<div class="card" id="firstCard" style="display:none;margin:6px 0;padding:10px">
+  <div style="font-size:0.9rem;text-align:center;color:#ffd700;font-weight:700;margin-bottom:6px">⚡ 선제골</div>
+  <div class="pick-row" style="gap:8px;margin-top:6px">
+    <div class="pick" id="pickKor" onclick="pickFirst('KOR')" style="padding:6px 4px;font-size:0.85rem"><span class="pf" style="font-size:1rem">🇰🇷</span>한국</div>
+    <div class="pick" id="pickMex" onclick="pickFirst('MEX')" style="padding:6px 4px;font-size:0.85rem"><span class="pf" style="font-size:1rem">${OF}</span>${OK}</div>
   </div>
 </div>
-<button class="btn btn-gold" id="submitBtn" onclick="submit()">📤 예측 제출하기</button>
-<button class="btn" onclick="location.href='${base}/board'" style="margin-top:10px">👀 전체 배팅 현황 보기</button>
-<button class="btn" onclick="showRules()" style="margin-top:10px">📐 점수 산정 방식 보기</button>
+<div style="display:flex;gap:6px;margin:6px 0">
+  <button class="btn btn-gold" id="submitBtn" onclick="submit()" style="flex:1;padding:8px;font-size:0.85rem">📤 제출</button>
+  <button class="btn" onclick="location.href='${base}/board'" style="flex:1;padding:8px;font-size:0.85rem">👀 현황</button>
+  <button class="btn" onclick="showRules()" style="flex:1;padding:8px;font-size:0.85rem">📐 규칙</button>
+</div>
 <div class="modal" id="rulesModal" onclick="if(event.target===this)this.classList.remove('on')">
   <div class="modal-box">
     <div class="label" style="text-align:center;color:#ffd700;font-weight:700;font-size:1rem">📐 점수 산정 방식</div>
