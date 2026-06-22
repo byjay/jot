@@ -559,9 +559,9 @@ export default function Dashboard({
                 </div>
               </div>
 
-              {/* Excel Spreadsheet Container */}
+              {/* Excel Spreadsheet Container — SEcMS Professional Style */}
               <div className="excel-spreadsheet-container flex-1 overflow-auto custom-scrollbar">
-                <table className="excel-table">
+                <table className="excel-table scms-table">
                   <thead>
                     <tr>
                       <th className="excel-th excel-th-sticky w-24">날짜 (YY.MM.DD)</th>

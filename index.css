@@ -666,3 +666,230 @@ html, body {
   border-color: #1e293b !important;
   color: #cbd5e1 !important;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SEcMS Professional Excel & Form Control Styles (차용됨 2026-06-22)
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* 입력 필드 — SAP Fiori 스타일 */
+input.scms-input,
+select.scms-input {
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #1e293b !important;
+  font-size: 12px !important;
+  padding: 5px 8px !important;
+  border-radius: 4px !important;
+  outline: none;
+  font-family: 'Pretendard', 'Courier New', monospace !important;
+  transition: all 0.15s ease !important;
+}
+
+input.scms-input:focus,
+select.scms-input:focus {
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1) !important;
+  background: #ffffff !important;
+}
+
+input.scms-input:hover,
+select.scms-input:hover {
+  border-color: #94a3b8 !important;
+}
+
+/* 폼 필드 행 레이아웃 */
+.scms-form-row {
+  display: grid;
+  gap: 6px 12px;
+  align-items: center;
+}
+
+.scms-form-row.cols-6 { grid-template-columns: repeat(6, 1fr); }
+.scms-form-row.cols-5 { grid-template-columns: repeat(5, 1fr); }
+.scms-form-row.cols-4 { grid-template-columns: repeat(4, 1fr); }
+.scms-form-row.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.scms-form-row.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.scms-form-row.cols-1 { grid-template-columns: 1fr; }
+
+/* 폼 필드 (라벨 + 입력) */
+.scms-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.scms-form-field label {
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+  color: #64748b !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scms-form-field input,
+.scms-form-field select {
+  width: 100%;
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 4px !important;
+  color: #1e293b !important;
+  font-size: 12px !important;
+  padding: 4px 6px !important;
+  outline: none;
+  min-width: 0;
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+
+.scms-form-field input:focus,
+.scms-form-field select:focus {
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1) !important;
+  background: #ffffff !important;
+}
+
+.scms-form-field input:hover,
+.scms-form-field select:hover {
+  border-color: #94a3b8 !important;
+}
+
+.scms-form-field input.auto-filled {
+  background: rgba(245, 158, 11, 0.08) !important;
+  border-color: rgba(245, 158, 11, 0.3) !important;
+}
+
+.scms-form-field input.auto-filled:focus {
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.1) !important;
+}
+
+/* SAP Fieldset 섹션 박스 */
+.scms-fieldset {
+  position: relative;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 10px 10px 6px;
+  margin-top: 10px;
+  background: #f8fafc;
+}
+
+.scms-fieldset-title {
+  position: absolute;
+  top: -7px;
+  left: 8px;
+  background: #ffffff;
+  padding: 0 5px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748b;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* SEcMS 프로페셔널 테이블 — Excel 모드 업그레이드 */
+.scms-table,
+.scms-data-table {
+  border-spacing: 0;
+  border-collapse: collapse;
+}
+
+.scms-data-table thead th,
+table.scms-table thead th {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 6px 8px !important;
+  background: #f1f5f9 !important;
+  border-bottom: 2px solid #cbd5e1 !important;
+  border-right: 1px solid #e2e8f0 !important;
+  color: #475569 !important;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.scms-data-table tbody td,
+table.scms-table tbody td {
+  font-size: 12px !important;
+  padding: 5px 8px !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  border-right: 1px solid #e2e8f0 !important;
+  color: #334155 !important;
+  vertical-align: middle;
+}
+
+/* 교번색 (미세한 차이) */
+table.scms-table tbody tr:nth-child(even) {
+  background-color: rgba(248, 250, 252, 0.5) !important;
+}
+
+/* 호버 행 강조 */
+table.scms-table tbody tr:hover {
+  background-color: #f1f5f9 !important;
+}
+
+/* 선택 행 강조 */
+table.scms-table tbody tr.selected {
+  background-color: #fef3c7 !important;
+  border-left: 3px solid #f59e0b;
+}
+
+/* 숫자형 셀 */
+td.scms-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-family: 'JetBrains Mono', 'Courier New', monospace;
+  font-weight: 600;
+}
+
+/* 상태 뱃지 */
+.scms-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.scms-badge-ok  { background: rgba(16, 185, 129, 0.1); color: #059669; border: 1px solid rgba(16, 185, 129, 0.2); }
+.scms-badge-err { background: rgba(239, 68, 68, 0.1);  color: #dc2626; border: 1px solid rgba(239, 68, 68, 0.2); }
+.scms-badge-warn { background: rgba(245, 158, 11, 0.1); color: #d97706; border: 1px solid rgba(245, 158, 11, 0.2); }
+
+/* 섹션 헤더 */
+.scms-section-header {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748b;
+  padding: 6px 12px;
+  border-bottom: 1px solid #cbd5e1;
+  background: #f8fafc;
+}
+
+/* 툴바 */
+.scms-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.scms-toolbar-sep {
+  width: 1px;
+  height: 16px;
+  background: #cbd5e1;
+  margin: 0 4px;
+  flex-shrink: 0;
+}
