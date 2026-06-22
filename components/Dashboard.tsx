@@ -315,10 +315,9 @@ export default function Dashboard({
 
   // Export Table Data to CSV
   const handleExportCSV = () => {
-    const headers = ['날짜', '시간', '구분', '적요', '내용', '입금액', '출금액', '잔액', '메모'];
+    const headers = ['날짜', '구분', '적요', '내용', '입금액', '출금액', '잔액', '메모'];
     const rows = filteredTransactions.map(t => [
       t.date,
-      t.transactionTime || '',
       t.deposit > 0 ? '입금' : '출금',
       t.rawContent,
       t.content,
@@ -609,7 +608,6 @@ export default function Dashboard({
                   <thead>
                     <tr>
                       <th className="excel-th excel-th-sticky w-24">날짜 (YY.MM.DD)</th>
-                      <th className="excel-th excel-th-sticky w-20">시간</th>
                       <th className="excel-th excel-th-sticky w-32">분류 / 매핑</th>
                       <th className="excel-th excel-th-sticky w-28 text-right">입금액(₩)</th>
                       <th className="excel-th excel-th-sticky w-28 text-right">출금액(₩)</th>
@@ -651,33 +649,6 @@ export default function Dashboard({
                               />
                             ) : (
                               <span className="font-mono">{t.date}</span>
-                            )}
-                          </td>
-
-                          {/* Time */}
-                          <td 
-                            onClick={() => handleCellClick(t.id, 'transactionTime')}
-                            className={`excel-td ${currentUser === '김봉정' ? 'excel-cell-editable' : ''} ${isEditing('transactionTime') ? 'excel-cell-editing' : ''}`}
-                          >
-                            {isEditing('transactionTime') ? (
-                              <input
-                                type="text"
-                                defaultValue={t.transactionTime || ''}
-                                autoFocus
-                                onBlur={(e) => {
-                                  handleCellChange(t.id, 'transactionTime', e.target.value);
-                                  setEditingCell(null);
-                                }}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    handleCellChange(t.id, 'transactionTime', e.currentTarget.value);
-                                    setEditingCell(null);
-                                  }
-                                }}
-                                className="excel-input"
-                              />
-                            ) : (
-                              <span className="font-mono text-[11px]">{t.transactionTime || '—'}</span>
                             )}
                           </td>
 
