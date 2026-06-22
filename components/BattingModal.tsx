@@ -117,12 +117,13 @@ export default function BattingModal({ isOpen, onClose }: BattingModalProps) {
         /* 보조 액션 — 중립 다크 글로시 베벨 */
         .bm3d-close{
           background:linear-gradient(180deg,#3c4047,#2c2f35 52%,#1b1d21);
-          color:#9095a0;
+          color:#ffffff;
+          font-weight:700;
           box-shadow:0 1px 0 rgba(255,255,255,.13) inset, 0 -2px 2px rgba(0,0,0,.4) inset,
                      0 2px 3px rgba(0,0,0,.5), 0 6px 14px rgba(0,0,0,.4);
           transition:filter .1s ease, box-shadow .1s ease, transform .08s ease;
         }
-        .bm3d-close:hover{ filter:brightness(1.12); color:#e9eaee; }
+        .bm3d-close:hover{ filter:brightness(1.12); color:#ffffff; }
         .bm3d-close:active{
           box-shadow:inset 0 3px 8px rgba(0,0,0,.72), inset 0 1px 0 rgba(255,255,255,.04);
           transform:translateY(1px);

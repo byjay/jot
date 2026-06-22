@@ -11,7 +11,7 @@ import { calculateUnpaidStatus, getPaymentSummaryForAI, NICKNAME_MAP, calculateB
 import { streamChatResponse, analyzeReceiptWithAI } from './services/aiService';
 import { getLedger, saveLedger, getNotices, getEvents, saveEvents, saveReceipt } from './services/storage';
 import { loadChatHistory, saveChatHistory, clearChatHistory, loadReceiptMemories, saveReceiptMemories } from './services/chatStorage';
-import { LOGIN_MEMBER_NAMES, REGULAR_MEMBER_NAMES, canWriteNotices, isAdminMemberName, isAdditionalNoticeWriterName, normalizeMemberName, resolveLoginMemberName } from './services/memberAccess';
+import { LOGIN_MEMBER_NAMES, REGULAR_MEMBER_NAMES, canWriteNotices, isAdminMemberName, isAdditionalNoticeWriterName, isBettingOnlyMember, normalizeMemberName, resolveLoginMemberName } from './services/memberAccess';
 import { getLedgerTransactionTitle } from './services/ledgerDisplay';
 import Dashboard from './components/Dashboard';
 import Statistics from './components/Statistics';
@@ -1977,6 +1977,13 @@ export default function App() {
 
   const handleLogin = async () => {
     try {
+      // 배팅 전용 멤버(여자 6명)는 회원명부에서 제외 — 메인앱 로그인 불가, 배팅게임만 가능.
+      // 이름 입력 시 안내 없이 배팅게임(/bat)으로 보낸다.
+      if (isBettingOnlyMember(loginName)) {
+        window.location.href = '/bat';
+        return;
+      }
+
       const memberName = await resolveSelectableMemberNameAsync(loginName);
       if (!memberName) {
         setLoginError('입력한 이름을 다시 확인해주세요.');
@@ -2946,7 +2953,7 @@ export default function App() {
                       {activeFilterDropdown === 'member' && (
                         <>
                           <button onClick={() => { setFilterContent('all'); setActiveFilterDropdown(null); }} className={`col-span-2 px-3 py-3 rounded-2xl text-sm font-bold text-center transition-all duration-150 ${filterContent === 'all' ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-lg' : 'bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-95'}`}>전체 멤버</button>
-                          {memberOptions.map(name => (
+                          {REGULAR_MEMBER_NAMES.map(name => (
                             <button key={name} onClick={() => { setFilterContent(name); setActiveFilterDropdown(null); }} className={`col-span-1 px-3 py-2.5 rounded-xl text-sm font-bold text-center transition-all duration-150 ${filterContent === name ? 'bg-amber-500 text-white shadow-md' : 'bg-slate-50 text-slate-600 hover:bg-slate-100 active:scale-95'}`}>{name}</button>
                           ))}
                         </>
