@@ -8,6 +8,7 @@ interface HomeGridProps {
   onShowAdminArchitecture: () => void;
   onShowClaims: () => void;
   onShowInstall: () => void;
+  onShowBetting: () => void;
   isAdmin: boolean;
   transactions: Transaction[];
   loginName: string;
@@ -39,6 +40,7 @@ export default function HomeGrid({
   onShowAdminArchitecture,
   onShowClaims,
   onShowInstall,
+  onShowBetting,
   isAdmin,
   transactions,
   loginName,
@@ -135,6 +137,7 @@ export default function HomeGrid({
   }
 
   const quickActions = [
+    { id: 'betting', label: '⚽ 배팅', icon: 'sports_soccer', iconClass: 'bg-amber-600 text-white', action: onShowBetting },
     { id: 'event', label: '일정', icon: 'event_available', iconClass: 'bg-[#03C75A] text-white', action: () => setShowCalendar(true) },
     { id: 'settle', label: '정산', icon: 'calculate', iconClass: 'bg-[#00B050] text-white', action: () => setShowSettlement(true) },
     { id: 'claim', label: '청구', icon: 'receipt_long', iconClass: 'bg-[#FEE500] text-slate-950', action: onShowClaims },

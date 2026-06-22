@@ -2932,6 +2932,7 @@ export default function App() {
               onShowAdminArchitecture={() => openAdminPanel('architecture')}
               onShowClaims={() => openClaimModalWithDraft(null)}
               onShowInstall={() => setShowAppInstallGuide(true)}
+              onShowBetting={() => setShowBattingModal(true)}
               isAdmin={isAdmin}
               transactions={transactions}
               loginName={loginName}
