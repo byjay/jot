@@ -25,27 +25,20 @@ export default function BattingModal({ isOpen, onClose }: BattingModalProps) {
         </div>
 
         {/* 컨텐츠 */}
-        <div className="px-6 py-8 space-y-4">
+        <div className="px-6 py-8 space-y-4 flex flex-col">
           <div className="text-center space-y-2">
             <div className="text-4xl">🏆</div>
             <h3 className="text-xl font-black text-slate-900">2026 월드컵 예측하기</h3>
             <p className="text-sm text-slate-600">당신의 예측을 등록하고<br />경품을 노려보세요!</p>
           </div>
 
-          <div className="bg-gradient-to-br from-yellow-50 to-amber-50 rounded-2xl p-4 border border-yellow-200 text-center">
-            <div className="text-3xl font-black text-amber-900">🎁 1등 상품</div>
-            <p className="text-sm font-bold text-amber-800 mt-2">배달의민족 상품권</p>
-            <p className="text-2xl font-black text-amber-700">₩50,000</p>
-          </div>
-
-          <button
-            onClick={() => {
-              window.location.href = 'https://blogreet.com/bat';
-            }}
-            className="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white py-3.5 rounded-2xl font-black text-lg hover:from-blue-700 hover:to-blue-800 active:scale-95 transition shadow-lg"
+          <a
+            href="https://blogreet.com/bat"
+            target="_self"
+            className="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white py-3.5 rounded-2xl font-black text-lg hover:from-blue-700 hover:to-blue-800 active:scale-95 transition shadow-lg text-center no-underline"
           >
             🚀 지금 배팅하기
-          </button>
+          </a>
 
           <button
             onClick={onClose}
@@ -53,6 +46,11 @@ export default function BattingModal({ isOpen, onClose }: BattingModalProps) {
           >
             닫기
           </button>
+
+          {/* 하단 상품 정보 - 아주 작게 */}
+          <div className="text-center pt-2 border-t border-slate-200">
+            <p className="text-[11px] text-slate-500 font-semibold">🎁 1등: 배달의민족 상품권 ₩50,000</p>
+          </div>
         </div>
       </div>
 
