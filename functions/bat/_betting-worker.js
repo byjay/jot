@@ -299,14 +299,18 @@ ${scoreboardHTML(fx)}
 <div class="modal" id="rulesModal" onclick="if(event.target===this)this.classList.remove('on')">
   <div class="modal-box">
     <div class="label" style="text-align:center;color:#ffd700;font-weight:700;font-size:1rem">📐 점수 산정 방식</div>
-    <div class="sub" style="text-align:left;line-height:1.9;margin-top:8px">
-      <b style="color:#ff5252;font-size:1.05rem">🥇 1등 = 최종 점수를 맞힌 사람</b><br>
+    <div class="sub" style="text-align:left;line-height:1.8;margin-top:8px;font-size:0.9rem">
+      <b style="color:#4caf7d">📢 쿼터제 입력 이유:</b> 이번 월드컵부터 <b>하이드레이션 브레이크(수분 보충 시간)</b>가 추가되어 정확한 쿼터별 분석을 위해 4쿼터로 구분합니다. (1·2·3·4쿼터 + 연장)<br><br>
+
+      <b style="color:#ff5252;font-size:1rem">🥇 1등 = 최종 점수를 맞힌 사람</b><br>
       최종 스코어(예 🇰🇷 2 : 1 ${OK})만 맞으면 <b>쿼터가 다 틀려도</b> 최상위입니다.<br><br>
-      <b style="color:#ffd700">최종 점수를 맞힌 사람이 여러 명이면</b> — 아래로 순위를 가립니다.<br>
-      <b style="color:#9bb6ff">① 쿼터별 점수</b> = 각 쿼터 한국·${OK} 골수 정확히 맞히면 <span class="hit">각 +1점</span><br>
-      <b style="color:#9bb6ff">② 선제골</b> 적중 시 <span class="hit">+2점</span><br>
-      <b style="color:#9bb6ff">③ 전·후반 합계</b> 정확 시 추가 우선<br><br>
-      <span style="color:#778">최종 점수를 못 맞힌 사람은 위 가산점 순으로 그 아래 정렬됩니다.</span>
+
+      <b style="color:#ffd700">최종 점수를 맞힌 사람이 여러 명이면</b> — 아래로 순위를 가립니다:<br>
+      <b style="color:#9bb6ff">① 각 쿼터 정확도</b> = 한국·${OK} 골수 맞히면 <span class="hit">각 +1점</span><br>
+      <b style="color:#9bb6ff">② 전·후반 합계</b> 정확 시 추가 우선<br>
+      <b style="color:#9bb6ff">③ ⚡ 선제골 (동점자 변별용)</b> = <b style="color:#ff6b35">점수 추가 없음</b>, 동점인 사람들 중에서만 순위 결정<br><br>
+
+      <span style="color:#778">⚠️ 최종 점수를 못 맞힌 사람은 위 가산점 순으로 그 아래 정렬됩니다. (선제골만 맞춰도 점수 없음)</span>
     </div>
     <button class="btn btn-gold" onclick="document.getElementById('rulesModal').classList.remove('on')" style="margin-top:14px">닫기</button>
   </div>
