@@ -111,7 +111,7 @@ export default function Dashboard({
     });
   }, [transactions, localTxList, viewMode, filterType, filterYear, filterMonth, filterContent]);
 
-  // Grouping transactions by month (Descending)
+  // Grouping transactions by month (Descending), sorted by date+time
   const groupedTransactions = useMemo(() => {
     const groups: { [key: string]: Transaction[] } = {};
     filteredTransactions.forEach(t => {
@@ -121,13 +121,18 @@ export default function Dashboard({
       if (!groups[monthKey]) groups[monthKey] = [];
       groups[monthKey].push(t);
     });
-    // Sort transactions within each month (Descending)
+    // Sort transactions within each month (Descending by date+time)
     Object.values(groups).forEach(arr => arr.sort((a, b) => {
       const pa = parseTransactionDate(a.date);
       const pb = parseTransactionDate(b.date);
       if (!pa || !pb) return a.id - b.id;
+      // Compare date first
       const dd = (pb.year - pa.year) || (pb.month - pa.month) || (pb.day - pa.day);
-      return dd !== 0 ? dd : b.id - a.id;
+      if (dd !== 0) return dd;
+      // Same date: compare time
+      const timeA = a.transactionTime || '';
+      const timeB = b.transactionTime || '';
+      return timeB.localeCompare(timeA) || (b.id - a.id);
     }));
     return Object.entries(groups).sort((a, b) => b[0].localeCompare(a[0]));
   }, [filteredTransactions]);
