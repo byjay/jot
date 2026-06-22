@@ -2013,9 +2013,6 @@ export default function App() {
         console.warn('Failed to log activity:', e);
       }
 
-      // 로그인 후 배팅 팝업 표시
-      setShowBattingModal(true);
-
       // 배팅 모드면 /bat으로 리다이렉트
       if (isBattingMode) {
         window.location.href = '/bat';
@@ -3792,17 +3789,6 @@ export default function App() {
         }
 
         {/* Betting Modal - 임시 팝업 접근용 */}
-        {showBattingModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-            <div className="w-full h-full max-w-2xl rounded-3xl bg-white overflow-hidden flex flex-col">
-              <BettingApp
-                onClose={() => setShowBattingModal(false)}
-                currentUser={loginName}
-                matches={battingMatches}
-              />
-            </div>
-          </div>
-        )}
 
         {/* App Install Guide Modal */}
         {
