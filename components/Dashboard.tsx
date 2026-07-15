@@ -147,17 +147,17 @@ export default function Dashboard({
         <div className="jot-tab-shell flex p-1 relative h-12 items-center">
           <button
             onClick={() => setMainView('ledger')}
-            className={`flex-1 h-full text-xs font-black rounded-xl transition-all z-10 flex items-center justify-center ${mainView === 'ledger' ? 'text-yellow-300' : 'text-slate-500'}`}
+            className={`flex-1 h-full text-xs font-black rounded-xl transition-all z-10 flex items-center justify-center ${mainView === 'ledger' ? 'text-slate-800' : 'text-slate-400'}`}
           >
             거래 내역
           </button>
           <button
             onClick={() => setMainView('members')}
-            className={`flex-1 h-full text-xs font-black rounded-xl transition-all z-10 flex items-center justify-center ${mainView === 'members' ? 'text-yellow-300' : 'text-slate-500'}`}
+            className={`flex-1 h-full text-xs font-black rounded-xl transition-all z-10 flex items-center justify-center ${mainView === 'members' ? 'text-slate-800' : 'text-slate-400'}`}
           >
             멤버 현황
           </button>
-          <div className={`absolute top-1 bottom-1 w-[calc(50%-4px)] bg-slate-950 rounded-xl shadow-md transition-all duration-300 ease-in-out ${mainView === 'ledger' ? 'left-1' : 'left-[calc(50%)]'}`}></div>
+          <div className={`absolute top-1 bottom-1 w-[calc(50%-4px)] bg-white rounded-xl shadow-sm transition-all duration-300 ease-in-out ${mainView === 'ledger' ? 'left-1' : 'left-[calc(50%)]'}`}></div>
         </div>
       </div>
 
@@ -176,7 +176,7 @@ export default function Dashboard({
           <div className="flex-1 overflow-visible p-0 pb-24">
             {groupedTransactions.map(([month, txs]) => (
               <div key={month} className="mb-2">
-                <div className="jot-page sticky top-[125px] z-10 px-5 py-2 flex items-center gap-3 border-b border-[#03C75A]/15 backdrop-blur-sm">
+                <div className="jot-page sticky top-[125px] z-10 px-5 py-2 flex items-center gap-3 border-b border-slate-100 backdrop-blur-sm">
                   <span className="text-xs font-bold text-gray-500">{month}</span>
                   <div className="h-px flex-1 bg-gray-200"></div>
                 </div>
@@ -215,7 +215,7 @@ export default function Dashboard({
                         {/* Amount & Balance in one compact block */}
                         <div className="flex items-center gap-4 shrink-0 pl-2">
                           <div className="text-right min-w-[70px]">
-                            <span className={`text-[13px] font-black tracking-tighter ${isDeposit ? 'text-[#03C75A]' : 'text-rose-500'}`}>
+                            <span className={`text-[13px] font-black tracking-tighter ${isDeposit ? 'text-[#3182f6]' : 'text-rose-500'}`}>
                               {isDeposit ? '+' : '-'}{formatMoney(isDeposit ? t.deposit : t.withdrawal)}
                             </span>
                           </div>
@@ -342,7 +342,7 @@ export default function Dashboard({
                   const years = Object.keys(historyByYear).map(Number).sort((a, b) => b - a);
 
                   return (
-                    <div key={stat.name} className={`jot-card overflow-hidden transition-all duration-300 ${isExpanded ? 'ring-2 ring-[#03C75A]/15' : ''}`}>
+                    <div key={stat.name} className={`jot-card overflow-hidden transition-all duration-300 ${isExpanded ? 'ring-1 ring-[#3182f6]/20 shadow-md' : ''}`}>
                       <div
                         onClick={() => setSelectedMember(isExpanded ? null : stat.name)}
                         className="flex items-center justify-between p-4 cursor-pointer active:bg-gray-50"

@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { INITIAL_DATA } from './constants';
 import type { Transaction, Notice, Receipt, ChatAttachment, ChatMessage, Event, ReceiptAnalysis, ReceiptMemory, ClaimDraft } from './types';
 import { processExcelData, mapContent, getTransactionMergeKey } from './services/dataService';
@@ -18,7 +18,6 @@ import HomeGrid from './components/HomeGrid';
 import ClaimModal from './components/ClaimModal';
 import UsageGuide from './components/UsageGuide';
 import CalendarView from './components/CalendarView';
-import AdminChatLogs from './components/AdminChatLogs';
 import AppInstallGuide from './components/AppInstallGuide';
 
 // Build Version: 2026.04.30.1448
@@ -431,9 +430,6 @@ export default function App() {
   const [showAdminAuth, setShowAdminAuth] = useState(false);
   const [adminAuthError, setAdminAuthError] = useState('');
 
-  // Admin Chat Logs Modal
-  const [showAdminChatLogs, setShowAdminChatLogs] = useState(false);
-
   // App Install Guide Modal
   const [showAppInstallGuide, setShowAppInstallGuide] = useState(false);
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -474,7 +470,7 @@ export default function App() {
         })
       });
     } catch (e) {
-      console.error("Logging failed:", e);
+      console.error('Logging failed:', e);
     }
   };
 
@@ -484,56 +480,6 @@ export default function App() {
       logActivity('TAB_CHANGE', { to: activeTab });
     }
   }, [activeTab, isLoggedIn]);
-  const [showSettlement, setShowSettlement] = useState(false);
-  const [showUsage, setShowUsage] = useState(false);
-
-  // Back Button Handling State
-  const [showExitToast, setShowExitToast] = useState(false);
-  const lastBackPress = useRef(0);
-
-  // Back Button Logic
-  useEffect(() => {
-    // Push initial state to trap back button
-    window.history.pushState(null, '', window.location.href);
-
-    const handlePopState = (e: PopStateEvent) => {
-      // Priority 1: Close Modals
-      if (showChat) { setShowChat(false); window.history.pushState(null, '', window.location.href); return; }
-      if (showNotification) { setShowNotification(false); window.history.pushState(null, '', window.location.href); return; }
-      if (showClaimModal) { setShowClaimModal(false); window.history.pushState(null, '', window.location.href); return; }
-      if (showAdminChatLogs) { setShowAdminChatLogs(false); window.history.pushState(null, '', window.location.href); return; }
-      if (showAdminAuth) { setShowAdminAuth(false); window.history.pushState(null, '', window.location.href); return; }
-      if (showYearDropdown) { setShowYearDropdown(false); window.history.pushState(null, '', window.location.href); return; }
-
-      // HomeGrid Modals
-      if (showCalendar) { setShowCalendar(false); window.history.pushState(null, '', window.location.href); return; }
-      if (showSettlement) { setShowSettlement(false); window.history.pushState(null, '', window.location.href); return; }
-
-      // Priority 2: Navigation to Home
-      if (activeTab !== 'home') {
-        setActiveTab('home');
-        window.history.pushState(null, '', window.location.href);
-        return;
-      }
-
-      // Priority 3: Exit App (Double Press)
-      const now = Date.now();
-      if (now - lastBackPress.current < 2000) {
-        // Allow exit (browser back)
-      } else {
-        lastBackPress.current = now;
-        setShowExitToast(true);
-        setTimeout(() => setShowExitToast(false), 2000);
-        window.history.pushState(null, '', window.location.href);
-      }
-    };
-
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, [
-    showChat, showNotification, showClaimModal, showAdminAuth, showYearDropdown,
-    showCalendar, showSettlement, activeTab, showAdminChatLogs
-  ]);
 
   // Event State
   const [events, setEvents] = useState<Event[]>([]);
@@ -933,7 +879,8 @@ export default function App() {
       return;
     }
 
-    setShowAdminChatLogs(true);
+    setAdminInitialView('logs');
+    setActiveTab('admin');
   };
 
   const openAdminPanel = (view: AdminPanelView = 'upload') => {
@@ -3212,6 +3159,7 @@ export default function App() {
           </div>
         )}
 
+
         {/* AI Vote Confirmation Modal */}
         {suggestedVote && (
           <div className="fixed inset-0 z-[110] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-fade-in">
@@ -3358,22 +3306,14 @@ export default function App() {
                   <span className="material-icons-round text-2xl">notifications_active</span>
                 </div>
                 <div>
-                  <h2 className="font-extrabold text-gray-800">알림센터</h2>
-                  <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Notification Center</p>
+                  <h3 className="font-black text-gray-800">알림</h3>
+                  <p className="text-xs text-gray-400">회비 및 공지 현황</p>
                 </div>
-                <button onClick={() => setShowNotification(false)} className="ml-auto w-10 h-10 flex items-center justify-center rounded-xl bg-gray-100 hover:bg-gray-200 active:bg-gray-300 transition-all">
-                  <span className="material-icons-round text-gray-400 text-xl">close</span>
-                </button>
               </div>
-
-              <div className="flex-1 overflow-y-auto p-5 space-y-4 no-scrollbar bg-gray-50/50">
+              <div className="overflow-y-auto flex-1 p-5 space-y-4">
                 {notificationData.unpaid && (
-                  <div className="bg-red-50 border border-red-100 rounded-2xl p-4 shadow-sm">
-                    <div className="flex items-center gap-2 mb-2 text-red-600">
-                      <span className="material-icons-round text-lg">error_outline</span>
-                      <span className="text-[10px] font-black uppercase tracking-wider">납부 필요</span>
-                    </div>
-                    <p className="text-gray-700 text-sm leading-relaxed mb-2 font-bold">
+                  <div className="bg-red-50 rounded-2xl p-4 border border-red-100">
+                    <p className="text-sm font-bold text-red-700">
                       <span className="text-red-600 underline decoration-2">{notificationData.unpaid.labels}</span> 회비 미납
                     </p>
                     <p className="text-right text-2xl font-black text-red-600 tracking-tighter">
@@ -3493,15 +3433,6 @@ export default function App() {
           />
         )}
 
-        {/* Admin Chat Logs Rendering */}
-        {showAdminChatLogs && (
-          <AdminChatLogs
-            show={showAdminChatLogs}
-            isAdmin={isAdmin}
-            adminPassword={adminPassword || ''}
-            onClose={() => setShowAdminChatLogs(false)}
-          />
-        )}
 
 
         {/* Global Modals Moved from HomeGrid for perfect stacking */}

@@ -1,14 +1,14 @@
 // Cache Bust Script
 (function () {
   // Build version - CHANGE THIS ON EVERY DEPLOY
-  const BUILD_VERSION = '2026.02.13.0820';
+  const BUILD_VERSION = '2026.07.15.1000'; // Updated version
   const STORAGE_KEY = 'jot_build_version';
 
-  // Check if version changed
+  const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
   const storedVersion = localStorage.getItem(STORAGE_KEY);
 
-  if (storedVersion !== BUILD_VERSION) {
-    console.log('[CacheBust] Version changed:', storedVersion, '->', BUILD_VERSION);
+  if (isLocal || storedVersion !== BUILD_VERSION) {
+    console.log('[CacheBust] Version changed or Local Dev:', storedVersion, '->', BUILD_VERSION);
 
     // 1. Unregister all service workers
     if ('serviceWorker' in navigator) {
@@ -30,16 +30,12 @@
       });
     }
 
-    // 3. Clear localStorage (except version)
-    const keys = Object.keys(localStorage);
-    keys.forEach(function (key) {
-      if (key !== STORAGE_KEY) {
-        localStorage.removeItem(key);
-      }
-    });
-
-    // 4. Clear sessionStorage
+    // 4. Clear sessionStorage (preserving login session)
+    const savedMemberName = sessionStorage.getItem('memberName');
     sessionStorage.clear();
+    if (savedMemberName) {
+      sessionStorage.setItem('memberName', savedMemberName);
+    }
 
     // 5. Store new version
     localStorage.setItem(STORAGE_KEY, BUILD_VERSION);

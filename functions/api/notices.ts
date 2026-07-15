@@ -24,7 +24,8 @@ export const onRequestPost = async (context: any) => {
     try {
         const { env, request } = context;
         const body = await request.json() as any;
-        const { user, content, date, type, meetingDate, meetingTime, meetingLocation } = body;
+        const { user, content, date, type, meetingDate, meetingTime, meetingLocation,
+                expiredAt, settlementData, receiptUrls, targetAmount, memberCount, perMemberAmount } = body;
         const isAuthorizedAdmin = await verifyAdmin(request, env);
         const delegatedWriter = getDelegatedNoticeWriter(request);
         const requestedUser = resolveLoginMemberName(user);
@@ -43,7 +44,7 @@ export const onRequestPost = async (context: any) => {
         const timestamp = Date.now();
 
         await env.DB.prepare(
-            "INSERT INTO notices (user, content, date, timestamp, type, meetingDate, meetingTime, meetingLocation) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO notices (user, content, date, timestamp, type, meetingDate, meetingTime, meetingLocation, expiredAt, settlementData, receiptUrls, targetAmount, memberCount, perMemberAmount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         ).bind(
             noticeUser,
             String(content).trim(),
@@ -52,7 +53,13 @@ export const onRequestPost = async (context: any) => {
             type || 'general',
             meetingDate || null,
             meetingTime || null,
-            meetingLocation || null
+            meetingLocation || null,
+            expiredAt !== undefined && expiredAt !== null ? Number(expiredAt) : null,
+            settlementData ? String(settlementData) : null,
+            receiptUrls ? String(receiptUrls) : null,
+            targetAmount !== undefined && targetAmount !== null ? Number(targetAmount) : null,
+            memberCount !== undefined && memberCount !== null ? Number(memberCount) : null,
+            perMemberAmount !== undefined && perMemberAmount !== null ? Number(perMemberAmount) : null
         ).run();
 
         const notification = await sendNoticeCreatedNotification(env, {
@@ -166,8 +173,10 @@ export const onRequestPut = async (context: any) => {
             ? (requestedUser ?? String(body.user ?? '').trim())
             : delegatedWriter;
 
+        const { expiredAt, settlementData, receiptUrls, targetAmount, memberCount, perMemberAmount } = body;
+
         await env.DB.prepare(
-            "UPDATE notices SET user = ?, content = ?, date = ?, type = ?, meetingDate = ?, meetingTime = ?, meetingLocation = ? WHERE id = ?"
+            "UPDATE notices SET user = ?, content = ?, date = ?, type = ?, meetingDate = ?, meetingTime = ?, meetingLocation = ?, expiredAt = ?, settlementData = ?, receiptUrls = ?, targetAmount = ?, memberCount = ?, perMemberAmount = ? WHERE id = ?"
         ).bind(
             noticeUser,
             content,
@@ -176,6 +185,12 @@ export const onRequestPut = async (context: any) => {
             body.meetingDate || null,
             body.meetingTime || null,
             body.meetingLocation || null,
+            expiredAt !== undefined && expiredAt !== null ? Number(expiredAt) : null,
+            settlementData ? String(settlementData) : null,
+            receiptUrls ? String(receiptUrls) : null,
+            targetAmount !== undefined && targetAmount !== null ? Number(targetAmount) : null,
+            memberCount !== undefined && memberCount !== null ? Number(memberCount) : null,
+            perMemberAmount !== undefined && perMemberAmount !== null ? Number(perMemberAmount) : null,
             id
         ).run();
 

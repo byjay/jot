@@ -94,7 +94,24 @@ export const onRequest = async (context: any) => {
             return unauthorizedResponse();
         }
 
-        if (url.searchParams.get("type") !== "presence") {
+        const type = url.searchParams.get("type");
+
+        if (type === "all") {
+            try {
+                await env.DB.batch([
+                    env.DB.prepare("DELETE FROM activity_logs"),
+                    env.DB.prepare("DELETE FROM chat_logs"),
+                    env.DB.prepare(
+                        "INSERT INTO activity_logs (user, action, metadata, timestamp) VALUES (?, ?, ?, ?)"
+                    ).bind("SYSTEM", "LOGS_CLEARED", JSON.stringify({ clearedAt: Date.now() }), Date.now())
+                ]);
+                return successResponse({ success: true, message: "모든 활동 및 채팅 기록이 삭제되었습니다." });
+            } catch (e: any) {
+                return errorResponse(e.message);
+            }
+        }
+
+        if (type !== "presence") {
             return errorResponse("Unsupported reset type", 400);
         }
 

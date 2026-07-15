@@ -183,3 +183,32 @@ export const onRequestPut = async (context: any) => {
     return errorResponse(error.message);
   }
 };
+
+export const onRequestDelete = async (context: any) => {
+  try {
+    const { env, request } = context;
+
+    if (!(await verifyAdmin(request, env))) {
+      return unauthorizedResponse();
+    }
+
+    const url = new URL(request.url);
+    const id = Number(url.searchParams.get('id'));
+
+    if (!Number.isFinite(id) || id <= 0) {
+      return errorResponse('청구 ID가 올바르지 않습니다.', 400);
+    }
+
+    const result = await env.DB.prepare(
+      'DELETE FROM claims WHERE id = ?'
+    ).bind(id).run();
+
+    if (!result.meta?.changes) {
+      return errorResponse('해당 청구 내역을 찾지 못했습니다.', 404);
+    }
+
+    return successResponse({ success: true, id });
+  } catch (error: any) {
+    return errorResponse(error.message);
+  }
+};

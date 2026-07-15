@@ -174,9 +174,12 @@ const getMemberStatusSnapshot = (transactions: Transaction[], memberName: string
   const monthMap = buildMemberMonthMap(transactions, memberName);
   const fee = getMonthlyFee(memberName);
   const { year: startYear, month: startMonth } = getStartDate(memberName);
+  
+  // 현재 달(당월)은 회비 납부 기간이 진행 중이므로 미납 계산에서 제외 (전월 기준 계산)
   const today = new Date();
-  const currentYear = today.getFullYear();
-  const currentMonth = today.getMonth() + 1;
+  const limitDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  const currentYear = limitDate.getFullYear();
+  const currentMonth = limitDate.getMonth() + 1;
 
   let year = startYear;
   let month = startMonth;

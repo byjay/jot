@@ -53,3 +53,8 @@ CLEANUP_REPORT.md
 CLEANUP_PLAN.md
 .env.production
 .env.local
+
+# 빌드 임시 및 이원화 중복 제외
+.wrangler/tmp/
+android/app/src/main/assets/public/
+.claude/

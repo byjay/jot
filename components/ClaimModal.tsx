@@ -53,11 +53,13 @@ export default function ClaimModal({
   const [syncToLedger, setSyncToLedger] = useState(Boolean(initialDraft?.syncToLedger));
   const [editingClaimId, setEditingClaimId] = useState<number | null>(null);
   const [editingClaimStatus, setEditingClaimStatus] = useState<'PENDING' | 'COMPLETED'>('PENDING');
+  const [claimUser, setClaimUser] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const applyDraft = (draft?: ClaimDraft | null) => {
     setEditingClaimId(null);
     setEditingClaimStatus('PENDING');
+    setClaimUser('');
     setContent(draft?.content || '');
     setAmount(draft?.amount ? String(draft.amount) : '');
     setReceipt(draft?.receiptUrl || '');
@@ -110,6 +112,7 @@ export default function ClaimModal({
   const handleEditClaim = (claim: Claim) => {
     setEditingClaimId(claim.id);
     setEditingClaimStatus(claim.status);
+    setClaimUser(claim.user);
     setContent(claim.content);
     setAmount(String(claim.amount));
     setReceipt(claim.receipt_url || '');
@@ -158,7 +161,7 @@ export default function ClaimModal({
         },
         body: JSON.stringify({
           id: editingClaimId,
-          user: loginName || '익명',
+          user: isEditing ? claimUser : (loginName || '익명'),
           content: trimmedContent,
           amount: Math.round(parsedAmount),
           receipt_url: receipt || '',
@@ -241,6 +244,44 @@ export default function ClaimModal({
     }
   };
 
+  const handleDeleteClaim = async (id: number) => {
+    if (!isAdmin) {
+      alert('청구 삭제는 관리자만 할 수 있습니다.');
+      return;
+    }
+
+    if (!window.confirm('이 청구 내역을 삭제하시겠습니까?')) {
+      return;
+    }
+
+    const verifiedPassword = await getVerifiedAdminPassword({
+      forcePrompt: true,
+      promptMessage: '청구를 삭제하려면 관리자 비밀번호를 입력해주세요.'
+    });
+    if (!verifiedPassword) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/claims?id=${id}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: verifiedPassword
+        }
+      });
+
+      if (!response.ok) {
+        const errorPayload = await response.json().catch(() => ({}));
+        throw new Error(errorPayload?.error || '청구 삭제에 실패했습니다.');
+      }
+
+      alert('청구 내역이 삭제되었습니다.');
+      await fetchClaims();
+    } catch (error: any) {
+      alert(error?.message || '청구 삭제 중 오류가 발생했습니다.');
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 p-4 backdrop-blur-sm sm:items-center">
       <div className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-t-[32px] bg-white shadow-2xl sm:rounded-[32px]">
@@ -304,7 +345,7 @@ export default function ClaimModal({
                 onChange={(event) => setAmount(event.target.value)}
                 placeholder="지출 금액을 입력하세요"
                 disabled={!isAdmin}
-                className="h-12 w-full rounded-xl border border-gray-100 bg-gray-50 px-4 text-sm font-bold text-[#03C75A] outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-gray-100"
+                className="h-12 w-full rounded-xl border border-gray-100 bg-gray-50 px-4 text-sm font-bold text-[#3182f6] outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-gray-100"
               />
             </div>
 
@@ -353,12 +394,12 @@ export default function ClaimModal({
             )}
 
             {isAdmin && editingClaimId === null && (
-              <label className="flex items-center gap-3 rounded-2xl border border-[#03C75A]/20 bg-[#F7FBF8] px-4 py-3 text-sm font-medium text-blue-700">
+              <label className="flex items-center gap-3 rounded-2xl border border-[#3182f6]/10 bg-[#e8f3ff]/40 px-4 py-3 text-sm font-medium text-blue-700">
                 <input
                   type="checkbox"
                   checked={syncToLedger}
                   onChange={(event) => setSyncToLedger(event.target.checked)}
-                  className="h-4 w-4 rounded border-blue-300 text-[#03C75A] focus:ring-blue-500"
+                  className="h-4 w-4 rounded border-blue-300 text-[#3182f6] focus:ring-blue-500"
                 />
                 청구 등록과 함께 장부 지출에도 반영
               </label>
@@ -374,7 +415,7 @@ export default function ClaimModal({
             <button
               onClick={handleSubmit}
               disabled={loading || !isAdmin}
-              className="h-14 w-full rounded-2xl bg-[#03C75A] text-lg font-bold text-white shadow-lg shadow-blue-200 transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-14 w-full rounded-2xl bg-[#3182f6] text-lg font-bold text-white shadow-lg shadow-blue-100 transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 hover:bg-[#1b64f2]"
             >
               {loading ? '저장 중...' : editingClaimId !== null ? '수정 저장' : '청구 등록'}
             </button>
@@ -406,7 +447,7 @@ export default function ClaimModal({
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <p className="text-base font-black text-[#03C75A]">{formatMoney(claim.amount)}</p>
+                      <p className="text-base font-black text-[#3182f6]">{formatMoney(claim.amount)}</p>
                       <div className="flex flex-wrap items-center gap-2">
                         {claim.receipt_url && (
                           <button
@@ -417,13 +458,22 @@ export default function ClaimModal({
                           </button>
                         )}
                         {isAdmin && (
-                          <button
-                            type="button"
-                            onClick={() => handleEditClaim(claim)}
-                            className="rounded-xl border border-blue-200 bg-[#F7FBF8] px-3 py-2 text-[11px] font-bold text-blue-700"
-                          >
-                            수정
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleEditClaim(claim)}
+                              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-bold text-slate-700"
+                            >
+                              수정
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteClaim(claim.id)}
+                              className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-bold text-red-600"
+                            >
+                              삭제
+                            </button>
+                          </>
                         )}
                         {isAdmin && claim.status !== 'COMPLETED' && (
                           <button

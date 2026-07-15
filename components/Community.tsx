@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { getReceipts, saveReceipt, updateReceipt } from '../services/storage';
 import { Notice, Receipt, Vote, VoteOption } from '../types';
 import { analyzeReceiptWithAI } from '../services/aiService';
@@ -595,7 +595,7 @@ const [pendingImages, setPendingImages] = useState<{file: File; dataUrl: string}
         <div className="absolute inset-0 z-[100] bg-white/80 backdrop-blur-sm flex flex-col items-center justify-center space-y-4">
           <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
           <div className="text-center">
-            <p className="font-extrabold text-[#03C75A]">Smart Analysis</p>
+            <p className="font-extrabold text-[#3182f6]">Smart Analysis</p>
             <p className="text-xs text-gray-500 font-bold">영수증 내용을 분석하고 있습니다...</p>
           </div>
         </div>
@@ -606,13 +606,13 @@ const [pendingImages, setPendingImages] = useState<{file: File; dataUrl: string}
         <div className="flex gap-6">
           <button
             onClick={() => setActiveTab('notice')}
-            className={`pb-3 text-sm font-bold transition-all relative ${activeTab === 'notice' ? 'text-slate-950 border-b-2 border-[#03C75A]' : 'text-slate-400'}`}
+            className={`pb-3 text-sm font-bold transition-all relative ${activeTab === 'notice' ? 'text-slate-950 border-b-2 border-[#3182f6]' : 'text-slate-400'}`}
           >
             공지사항
           </button>
           <button
             onClick={() => setActiveTab('receipt')}
-            className={`pb-3 text-sm font-bold transition-all relative ${activeTab === 'receipt' ? 'text-slate-950 border-b-2 border-[#03C75A]' : 'text-slate-400'}`}
+            className={`pb-3 text-sm font-bold transition-all relative ${activeTab === 'receipt' ? 'text-slate-950 border-b-2 border-[#3182f6]' : 'text-slate-400'}`}
           >
             영수증
           </button>
@@ -621,13 +621,13 @@ const [pendingImages, setPendingImages] = useState<{file: File; dataUrl: string}
           <div className="jot-tab-shell flex p-1 mb-2">
             <button
               onClick={() => setReceiptView('grid')}
-              className={`p-1.5 rounded-md transition-all ${receiptView === 'grid' ? 'bg-white text-[#03C75A] shadow-sm' : 'text-gray-400'}`}
+              className={`p-1.5 rounded-md transition-all ${receiptView === 'grid' ? 'bg-white text-[#3182f6] shadow-sm' : 'text-gray-400'}`}
             >
               <span className="material-icons-round text-[18px]">grid_view</span>
             </button>
             <button
               onClick={() => setReceiptView('list')}
-              className={`p-1.5 rounded-md transition-all ${receiptView === 'list' ? 'bg-white text-[#03C75A] shadow-sm' : 'text-gray-400'}`}
+              className={`p-1.5 rounded-md transition-all ${receiptView === 'list' ? 'bg-white text-[#3182f6] shadow-sm' : 'text-gray-400'}`}
             >
               <span className="material-icons-round text-[18px]">view_list</span>
             </button>
@@ -744,7 +744,7 @@ const [pendingImages, setPendingImages] = useState<{file: File; dataUrl: string}
                       <button
                         onClick={handlePostNotice}
                         disabled={!newNotice.trim() || (noticeType === 'meeting' && !meetingDate)}
-                        className={`${noticeType === 'meeting' ? 'bg-pink-500 hover:bg-pink-600 shadow-pink-200' : 'bg-[#03C75A] hover:bg-blue-700 shadow-blue-200'} text-white px-6 py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-30 flex items-center gap-1 shadow-lg active:scale-95`}
+                        className={`${noticeType === 'meeting' ? 'bg-pink-500 hover:bg-pink-600 shadow-pink-200' : 'bg-[#3182f6] hover:bg-blue-700 shadow-blue-200'} text-white px-6 py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-30 flex items-center gap-1 shadow-lg active:scale-95`}
                       >
                         <span className="material-icons-round text-sm">{editingNoticeId !== null ? 'edit' : 'send'}</span>
                         {editingNoticeId !== null ? '수정 저장' : noticeType === 'meeting' ? '모임 등록' : '등록'}
@@ -1118,13 +1118,18 @@ const [pendingImages, setPendingImages] = useState<{file: File; dataUrl: string}
                       notices.map(notice => (
                         <tr key={notice.id} className="group hover:bg-[#F7FBF8]/30 transition-all duration-300">
                           <td className="px-6 py-5 whitespace-nowrap">
-                            {notice.type === 'meeting' ? (
+                            {notice.type === 'meeting_popup' ? (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 text-amber-600 text-[10px] font-black rounded-lg border border-amber-100/50 shadow-sm">
+                                <span className="material-icons-round text-[14px]">monetization_on</span>
+                                정산 공지
+                              </span>
+                            ) : notice.type === 'meeting' ? (
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-pink-50 text-pink-600 text-[10px] font-black rounded-lg border border-pink-100/50 shadow-sm">
                                 <span className="material-icons-round text-[14px]">event</span>
                                 모임 공지
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#F7FBF8] text-[#03C75A] text-[10px] font-black rounded-lg border border-[#03C75A]/20/50 shadow-sm">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#e8f3ff] text-[#3182f6] text-[10px] font-black rounded-lg border border-[#3182f6]/20 shadow-sm">
                                 <span className="material-icons-round text-[14px]">campaign</span>
                                 일반 공지
                               </span>
@@ -1132,29 +1137,64 @@ const [pendingImages, setPendingImages] = useState<{file: File; dataUrl: string}
                           </td>
                           <td className="px-6 py-5 whitespace-nowrap">
                             <div className="flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-50 to-indigo-50 border border-[#03C75A]/20 flex items-center justify-center text-[#03C75A] font-black text-xs shadow-sm">
+                              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-50 to-indigo-50 border border-[#3182f6]/20 flex items-center justify-center text-[#3182f6] font-black text-xs shadow-sm">
                                 {notice.user[0]}
                               </div>
                               <span className="text-[12px] font-black text-gray-800 tracking-tight">{notice.user}</span>
                             </div>
                           </td>
                           <td className="px-6 py-5">
-                            <div className="flex flex-col gap-1.5">
+                            <div className="flex flex-col gap-1.5 font-pretendard break-keep-all">
                               <p className="text-gray-700 text-[12px] leading-relaxed font-bold tracking-tight whitespace-pre-wrap max-w-sm">
                                 {notice.content}
                               </p>
-                              {notice.type === 'meeting' && (
+                              {(notice.type === 'meeting' || notice.type === 'meeting_popup') && (
                                 <div className="flex flex-wrap gap-3 mt-1.5">
-                                  <span className="inline-flex items-center gap-1 text-[10px] text-pink-500 font-extrabold bg-pink-50/50 px-2 py-0.5 rounded-full">
-                                    <span className="material-icons-round text-[12px]">schedule</span>
-                                    {notice.meetingDate} {notice.meetingTime}
-                                  </span>
+                                  {(notice.meetingDate || notice.meetingTime) && (
+                                    <span className="inline-flex items-center gap-1 text-[10px] text-pink-500 font-extrabold bg-pink-50/50 px-2 py-0.5 rounded-full">
+                                      <span className="material-icons-round text-[12px]">schedule</span>
+                                      {notice.meetingDate || ''} {notice.meetingTime || ''}
+                                    </span>
+                                  )}
                                   {notice.meetingLocation && (
                                     <span className="inline-flex items-center gap-1 text-[10px] text-pink-500 font-extrabold bg-pink-50/50 px-2 py-0.5 rounded-full">
                                       <span className="material-icons-round text-[12px]">place</span>
                                       {notice.meetingLocation}
                                     </span>
                                   )}
+                                </div>
+                              )}
+                              {notice.type === 'meeting_popup' && (
+                                <div className="flex flex-col gap-1.5 mt-1.5">
+                                  <div className="flex flex-wrap gap-2">
+                                    <span className="inline-flex items-center gap-1 text-[10px] text-amber-600 font-extrabold bg-amber-50/50 px-2 py-0.5 rounded-full">
+                                      <span className="material-icons-round text-[12px]">lock_clock</span>
+                                      마감: {notice.expiredAt ? new Date(notice.expiredAt).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '미정'}
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 text-[10px] text-amber-600 font-extrabold bg-amber-50/50 px-2 py-0.5 rounded-full">
+                                      <span className="material-icons-round text-[12px]">payments</span>
+                                      1인당 ₩{notice.perMemberAmount?.toLocaleString()} (총 ₩{notice.targetAmount?.toLocaleString()})
+                                    </span>
+                                  </div>
+                                  {notice.settlementData && (() => {
+                                    try {
+                                      const items = JSON.parse(notice.settlementData) as any[];
+                                      if (items && items.length > 0) {
+                                        return (
+                                          <div className="text-[10px] text-gray-500 font-semibold bg-gray-50 p-2.5 rounded-xl border border-gray-100/60 max-w-sm">
+                                            <span className="font-extrabold text-gray-700 block mb-1">정산 내역 요약:</span>
+                                            <ul className="list-disc list-inside space-y-0.5 text-gray-600">
+                                              {items.slice(0, 3).map((item: any, i: number) => (
+                                                <li key={i}>{item.item}: ₩{item.amount?.toLocaleString()} {item.note && `(${item.note})`}</li>
+                                              ))}
+                                              {items.length > 3 && <li>외 {items.length - 3}건...</li>}
+                                            </ul>
+                                          </div>
+                                        );
+                                      }
+                                    } catch { return null; }
+                                    return null;
+                                  })()}
                                 </div>
                               )}
                             </div>
@@ -1178,7 +1218,7 @@ const [pendingImages, setPendingImages] = useState<{file: File; dataUrl: string}
                                 <>
                                 <button
                                   onClick={() => startEditNotice(notice)}
-                                  className="w-8 h-8 flex items-center justify-center bg-white text-gray-400 rounded-full border border-gray-100 shadow-sm hover:text-[#03C75A] hover:border-[#03C75A]/20 hover:shadow-md transition-all"
+                                  className="w-8 h-8 flex items-center justify-center bg-white text-gray-400 rounded-full border border-gray-100 shadow-sm hover:text-[#3182f6] hover:border-[#3182f6]/20 hover:shadow-md transition-all"
                                   title="수정"
                                 >
                                   <span className="material-icons-round text-sm">edit</span>
@@ -1210,12 +1250,12 @@ const [pendingImages, setPendingImages] = useState<{file: File; dataUrl: string}
             <div className="jot-panel p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="material-icons-round text-[#03C75A] text-lg">receipt_long</span>
+                  <span className="material-icons-round text-[#3182f6] text-lg">receipt_long</span>
                   <span className="text-sm font-extrabold text-gray-800">영수증 등록</span>
-                  <span className="text-[10px] bg-[#F7FBF8] text-[#03C75A] px-2 py-0.5 rounded-full font-bold">{pendingImages.length}/5</span>
+                  <span className="text-[10px] bg-[#e8f3ff] text-[#3182f6] px-2 py-0.5 rounded-full font-bold">{pendingImages.length}/5</span>
                 </div>
                 {pendingImages.length > 0 && (
-                  <button onClick={submitPendingReceipts} className="flex items-center gap-1 bg-[#03C75A] text-white px-3 py-1.5 rounded-xl text-xs font-bold shadow-lg shadow-blue-200 active:scale-95 transition-all" disabled={isAnalyzing}>
+                  <button onClick={submitPendingReceipts} className="flex items-center gap-1 bg-[#3182f6] text-white px-3 py-1.5 rounded-xl text-xs font-bold shadow-lg shadow-blue-200 active:scale-95 transition-all" disabled={isAnalyzing}>
                     <span className="material-icons-round text-sm">{isAnalyzing ? 'hourglass_top' : 'cloud_upload'}</span>
                     {isAnalyzing ? '분석중...' : '분석/저장'}
                   </button>
@@ -1241,7 +1281,7 @@ const [pendingImages, setPendingImages] = useState<{file: File; dataUrl: string}
                   </div>
                 ))}
                 {pendingImages.length < 5 && (
-                  <button onClick={() => fileInputRef.current?.click()} className="shrink-0 w-20 h-20 rounded-xl border-2 border-dashed border-gray-200 flex flex-col items-center justify-center text-gray-400 hover:border-blue-400 hover:text-blue-500 hover:bg-[#F7FBF8]/50 transition-all active:scale-95">
+                  <button onClick={() => fileInputRef.current?.click()} className="shrink-0 w-20 h-20 rounded-xl border-2 border-dashed border-gray-200 flex flex-col items-center justify-center text-gray-400 hover:border-blue-400 hover:text-blue-500 hover:bg-[#e8f3ff]/50 transition-all active:scale-95">
                     <span className="material-icons-round text-2xl">add</span>
                     <span className="text-[8px] font-bold mt-0.5">추가</span>
                   </button>
@@ -1281,7 +1321,7 @@ const [pendingImages, setPendingImages] = useState<{file: File; dataUrl: string}
                                 <span className="absolute top-1 right-1 bg-black/60 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full">{getReceiptImages(receipt).length}장</span>
                               )}
                               {receipt.analyzed && (
-                                <div className="absolute top-2 right-2 px-1.5 py-0.5 bg-[#03C75A]/90 text-[8px] text-white font-extrabold rounded-full backdrop-blur-sm flex items-center gap-1">
+                                <div className="absolute top-2 right-2 px-1.5 py-0.5 bg-[#3182f6]/90 text-[8px] text-white font-extrabold rounded-full backdrop-blur-sm flex items-center gap-1">
                                   <span className="material-icons-round text-[10px]">auto_awesome</span>
                                   <span>자동분석</span>
                                 </div>
@@ -1293,7 +1333,7 @@ const [pendingImages, setPendingImages] = useState<{file: File; dataUrl: string}
                               <p className="text-xs font-bold text-gray-900 truncate">{getReceiptTitle(receipt)}</p>
                               <p className="text-[10px] text-gray-400 mt-0.5">{receipt.category || '기타'}</p>
                             </div>
-                            <span className="text-xs font-black text-[#03C75A] whitespace-nowrap">\{formatMoney(receipt.amount)}</span>
+                            <span className="text-xs font-black text-[#3182f6] whitespace-nowrap">\{formatMoney(receipt.amount)}</span>
                           </div>
                           <div className="mt-3 flex gap-2">
                             <button
@@ -1306,7 +1346,7 @@ const [pendingImages, setPendingImages] = useState<{file: File; dataUrl: string}
                             <button
                               type="button"
                               onClick={() => openReceiptDetail(receipt, 'items')}
-                              className="flex-1 rounded-xl bg-[#03C75A] px-3 py-2 text-[11px] font-bold text-white shadow-sm"
+                              className="flex-1 rounded-xl bg-[#3182f6] px-3 py-2 text-[11px] font-bold text-white shadow-sm"
                             >
                               상세 내역
                             </button>
@@ -1329,7 +1369,7 @@ const [pendingImages, setPendingImages] = useState<{file: File; dataUrl: string}
                             >
                               <img src={getReceiptImages(receipt)[0]} alt={getReceiptTitle(receipt)} className="h-full w-full object-cover" />
                               {receipt.analyzed && (
-                                <span className="absolute right-1.5 top-1.5 rounded-full bg-[#03C75A]/90 px-1.5 py-0.5 text-[8px] font-extrabold text-white">
+                                <span className="absolute right-1.5 top-1.5 rounded-full bg-[#3182f6]/90 px-1.5 py-0.5 text-[8px] font-extrabold text-white">
                                   AI
                                 </span>
                               )}
@@ -1433,7 +1473,7 @@ const [pendingImages, setPendingImages] = useState<{file: File; dataUrl: string}
                   <div className="mb-6 flex items-end justify-between gap-3 border-b border-gray-100 pb-4">
                     <div>
                       <p className="text-xs text-gray-400 font-bold mb-1">총 합계금액</p>
-                      <p className="text-3xl font-black text-[#03C75A] tracking-tighter">
+                      <p className="text-3xl font-black text-[#3182f6] tracking-tighter">
                         \{formatMoney(isEditingReceipt && editingReceipt ? Number(editingReceipt.amountInput || 0) : selectedReceipt.amount)}
                       </p>
                     </div>
@@ -1486,7 +1526,7 @@ const [pendingImages, setPendingImages] = useState<{file: File; dataUrl: string}
                               value={editingReceipt.amountInput}
                               onChange={(CalendarEvent) => setEditingReceipt((prev) => prev ? { ...prev, amountInput: CalendarEvent.target.value } : prev)}
                               placeholder="653100"
-                              className="h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-[#03C75A] outline-none focus:border-blue-400"
+                              className="h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-[#3182f6] outline-none focus:border-blue-400"
                             />
                           </div>
                         </div>
@@ -1512,13 +1552,13 @@ const [pendingImages, setPendingImages] = useState<{file: File; dataUrl: string}
                           />
                         </div>
 
-                        <div className="rounded-xl border border-[#03C75A]/20 bg-[#F7FBF8] p-4">
+                        <div className="rounded-xl border border-[#3182f6]/20 bg-[#e8f3ff]/40 p-4">
                           <div className="mb-1 flex justify-between gap-3">
-                            <span className="text-xs font-bold text-[#03C75A]">파일명</span>
+                            <span className="text-xs font-bold text-[#3182f6]">파일명</span>
                             <span className="truncate pl-4 text-xs font-bold text-gray-700">{selectedReceipt.name}</span>
                           </div>
                           <div className="flex justify-between gap-3">
-                            <span className="text-xs font-bold text-[#03C75A]">등록자</span>
+                            <span className="text-xs font-bold text-[#3182f6]">등록자</span>
                             <span className="text-xs font-bold text-gray-700">{selectedReceipt.user || '익명'}</span>
                           </div>
                         </div>
@@ -1534,7 +1574,7 @@ const [pendingImages, setPendingImages] = useState<{file: File; dataUrl: string}
                           <button
                             type="button"
                             onClick={() => void handleSaveReceipt()}
-                            className="flex-1 rounded-xl bg-[#03C75A] px-4 py-3 text-sm font-bold text-white shadow-sm"
+                            className="flex-1 rounded-xl bg-[#3182f6] px-4 py-3 text-sm font-bold text-white shadow-sm"
                           >
                             수정 저장
                           </button>
@@ -1549,23 +1589,23 @@ const [pendingImages, setPendingImages] = useState<{file: File; dataUrl: string}
                           </p>
                         </div>
 
-                        <div className="bg-[#F7FBF8] p-4 rounded-xl border border-[#03C75A]/20">
+                        <div className="bg-[#e8f3ff]/40 p-4 rounded-xl border border-[#3182f6]/20">
                           <div className="flex justify-between mb-1">
-                            <span className="text-xs text-[#03C75A] font-bold">파일명</span>
+                            <span className="text-xs text-[#3182f6] font-bold">파일명</span>
                             <span className="text-xs font-bold text-gray-700 truncate pl-4">{selectedReceipt.name}</span>
                           </div>
                           <div className="flex justify-between mb-1">
-                            <span className="text-xs text-[#03C75A] font-bold">카테고리</span>
+                            <span className="text-xs text-[#3182f6] font-bold">카테고리</span>
                             <span className="text-xs font-bold text-gray-700">{selectedReceipt.category || "미분류"}</span>
                           </div>
                           {selectedReceipt.merchant && (
                             <div className="flex justify-between mb-1">
-                              <span className="text-xs text-[#03C75A] font-bold">제목/장소</span>
+                              <span className="text-xs text-[#3182f6] font-bold">제목/장소</span>
                               <span className="text-xs font-bold text-gray-700">{selectedReceipt.merchant}</span>
                             </div>
                           )}
                           <div className="flex justify-between">
-                            <span className="text-xs text-[#03C75A] font-bold">등록자</span>
+                            <span className="text-xs text-[#3182f6] font-bold">등록자</span>
                             <span className="text-xs font-bold text-gray-700">{selectedReceipt.user || "익명"}</span>
                           </div>
                         </div>

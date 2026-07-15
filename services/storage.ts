@@ -165,12 +165,8 @@ const getDataSyncCutoff = () => {
 
 const isEntryAfterSync = (tx: Transaction) => {
   // INITIAL_DATA의 ID 범위(1~999)보다 큰 ID는 사용자 추가 항목
-  if (tx.id > 999) {
-    // DB에서 가져온 구 데이터는 날짜로 필터
-    const cutoff = getDataSyncCutoff();
-    return tx.date > cutoff;
-  }
-  return false;
+  // 이제 DB가 정상화되었으므로, ID가 999보다 큰 수동 추가 항목은 날짜와 무관하게 무조건 유지합니다.
+  return tx.id > 999;
 };
 
 export const getLedger = async (): Promise<Transaction[]> => {

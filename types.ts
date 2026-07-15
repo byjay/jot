@@ -24,10 +24,16 @@ export interface Notice {
   content: string;
   date: string;
   timestamp: number;
-  type?: 'general' | 'meeting';
+  type?: 'general' | 'meeting' | 'meeting_popup';
   meetingDate?: string;
   meetingTime?: string;
   meetingLocation?: string;
+  expiredAt?: number;
+  settlementData?: string;
+  receiptUrls?: string;
+  targetAmount?: number;
+  memberCount?: number;
+  perMemberAmount?: number;
 }
 
 export interface Vote {

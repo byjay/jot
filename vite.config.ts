@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => {
   const buildTimestamp = `${kst.getUTCFullYear().toString().slice(2)}.${String(kst.getUTCMonth() + 1).padStart(2, '0')}.${String(kst.getUTCDate()).padStart(2, '0')} ${String(kst.getUTCHours()).padStart(2, '0')}:${String(kst.getUTCMinutes()).padStart(2, '0')}`;
   return {
     server: {
-      port: 3000,
+      port: 3005,
       host: '0.0.0.0',
     },
     plugins: [react()],

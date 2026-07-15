@@ -1,10 +1,20 @@
 import { Transaction } from './types';
 
-export const BUILD_TIME = '2026-04-30 13:38';
-export const DATA_SYNC_DATE = '2026-04-28 00:26';
+export const BUILD_TIME = '2026-06-08 09:42';
+export const DATA_SYNC_DATE = '2026-06-07 10:11';
 
 // Initial data processed from the provided historical records
 export const INITIAL_DATA: Transaction[] = [
+  { id: 308, date: '26.06.07', transactionTime: '10:11', rawContent: '황상호', content: '황상호', withdrawal: 0, deposit: 30000, balance: 2418128, memo: '' },
+  { id: 307, date: '26.06.04', transactionTime: '08:57', rawContent: '이한욱', content: '이한욱', withdrawal: 0, deposit: 30000, balance: 2388128, memo: '' },
+  { id: 306, date: '26.05.27', transactionTime: '08:57', rawContent: '김봉정계비', content: '김봉정', withdrawal: 0, deposit: 30000, balance: 2358128, memo: '' },
+  { id: 305, date: '26.05.26', transactionTime: '09:58', rawContent: '이해경', content: '이해경', withdrawal: 0, deposit: 30000, balance: 2342128, memo: '' },
+  { id: 304, date: '26.05.25', transactionTime: '14:21', rawContent: '이금자', content: '배정길', withdrawal: 0, deposit: 30000, balance: 2312128, memo: '' },
+  { id: 303, date: '26.05.22', transactionTime: '14:02', rawContent: '김봉철', content: '김봉철', withdrawal: 0, deposit: 30000, balance: 2282128, memo: '' },
+  { id: 302, date: '26.05.20', transactionTime: '12:29', rawContent: '곽상태', content: '곽상태', withdrawal: 0, deposit: 20000, balance: 2252128, memo: '' },
+  { id: 301, date: '26.05.16', transactionTime: '08:59', rawContent: '@이자', content: '@이자', withdrawal: 0, deposit: 78, balance: 2232128, memo: '예금결산이자' },
+  { id: 300, date: '26.05.07', transactionTime: '21:06', rawContent: '황상호', content: '황상호', withdrawal: 0, deposit: 30000, balance: 2232050, memo: '' },
+  { id: 299, date: '26.05.04', transactionTime: '09:07', rawContent: '이한욱', content: '이한욱', withdrawal: 0, deposit: 30000, balance: 2202050, memo: '' },
   { id: 298, date: '26.04.28', transactionTime: '00:26', rawContent: '김봉철', content: '김봉철', withdrawal: 0, deposit: 30000, balance: 2172050, memo: '' },
   { id: 297, date: '26.04.27', transactionTime: '09:41', rawContent: '이해경', content: '이해경', withdrawal: 0, deposit: 30000, balance: 2142050, memo: '' },
   { id: 296, date: '26.04.27', transactionTime: '09:00', rawContent: '김봉정계비', content: '김봉정', withdrawal: 0, deposit: 30000, balance: 2112050, memo: '' },
