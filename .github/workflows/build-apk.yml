@@ -1,8 +1,7 @@
 name: Build Android APK
 
 on:
-  push:
-    branches: [ main ]
+  # 2026-12-02: GitHub Actions 월 2,000분 한도 소진 → 자동 트리거 중단(Cloudflare 전환), 수동 실행만 허용
   workflow_dispatch:
 
 jobs:
