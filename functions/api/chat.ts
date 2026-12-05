@@ -1,340 +1,155 @@
-interface Env {
-    DB: D1Database;
-    VITE_API_KEY: string;
-    VITE_PERPLEXITY_API_KEY?: string;
-    VITE_GROQ_API_KEY?: string;
-    VITE_GROQ_API_KEY_2?: string;
-    open_API_KEY?: string;
-    PERPLEXITY_API_KEY?: string;
-    GROQ_API_KEY?: string;
-    GROQ_API_KEY_2?: string;
+import { ensureSchema, fail, guardSession, ok, readJson, type AppEnv } from './_guard';
+import { getEvents, getLedger, getMeetingSplits, getNotices } from './_repo';
+
+interface ChatBody {
+  messages?: { role: 'user' | 'assistant'; content: string }[];
 }
 
-const ensureChatLogTable = async (db?: D1Database) => {
-    if (!db) {
-        return;
-    }
+const fmt = (value: number) => `${Math.round(value).toLocaleString('ko-KR')}원`;
 
-    await db.prepare(`
-        CREATE TABLE IF NOT EXISTS chat_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user TEXT NOT NULL,
-            role TEXT NOT NULL,
-            content TEXT NOT NULL,
-            provider TEXT,
-            timestamp INTEGER NOT NULL
-        )
-    `).run();
+const monthKey = (date: string) => {
+  const match = String(date).match(/(\d{2,4})[.\-/](\d{1,2})/);
+  if (!match) return '';
+  const year = match[1].length === 2 ? `20${match[1]}` : match[1];
+  return `${year}-${String(match[2]).padStart(2, '0')}`;
 };
 
-// Groq 모델 순환 풀 (a.html의 openai/gpt-oss-120b 포함)
-const GROQ_MODEL_POOL = [
-    "llama-3.3-70b-versatile",
-    "llama-3.1-8b-instant"
-];
-let groqRotationIndex = 0;
-const OPENROUTER_MODEL = "openai/gpt-oss-120b";
+const currentMonth = () => {
+  const now = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+};
 
-/**
- * Shared SSE streaming handler for OpenAI-compatible APIs (Perplexity, Groq)
- * Extracts text from choices[0].delta.content in SSE chunks
- */
-async function streamOpenAIResponse(
-    response: Response,
-    logContext?: { db: D1Database, user: string, provider: string, context?: { waitUntil: (promise: Promise<any>) => void } }
-): Promise<Response> {
-    const { readable, writable } = new TransformStream();
-    const writer = writable.getWriter();
-    const reader = response.body?.getReader();
-    const encoder = new TextEncoder();
-    const decoder = new TextDecoder();
+export const onRequestPost: PagesFunction<AppEnv> = async ({ request, env }) => {
+  const auth = await guardSession(request, env);
+  if (auth instanceof Response) return auth;
 
-    // Fire-and-forget background task
-    if (logContext && logContext.context && logContext.context.waitUntil) {
-        logContext.context.waitUntil((async () => {
-            let buffer = "";
-            let fullContent = "";
-            if (reader) {
-                try {
-                    while (true) {
-                        const { done, value } = await reader.read();
-                        if (done) break;
-                        buffer += decoder.decode(value, { stream: true });
-                        const lines = buffer.split("\n");
-                        buffer = lines.pop() || "";
-                        for (const line of lines) {
-                            if (line.startsWith("data: ")) {
-                                const dataStr = line.slice(6).trim();
-                                if (dataStr === "[DONE]") continue;
-                                try {
-                                    const json = JSON.parse(dataStr);
-                                    const text = json.choices[0]?.delta?.content;
-                                    if (text) {
-                                        fullContent += text;
-                                        await writer.write(encoder.encode(text));
-                                    }
-                                } catch (e) {
-                                    // Parse error on individual chunk, usually safe to ignore during SSE
-                                }
-                            }
-                        }
-                    }
-                } catch (e) {
-                    console.error("Stream reader error: ", e);
-                } finally {
-                    await writer.close();
-                }
-            }
+  try {
+    await ensureSchema(env);
+    const body = await readJson<ChatBody>(request);
+    const messages = (body.messages || []).filter((m) => m && typeof m.content === 'string').slice(-12);
+    const question = String(messages.filter((m) => m.role === 'user').slice(-1)[0]?.content || '').trim();
+    if (!question) return fail('질문이 비어 있습니다.', 400);
 
-            // Log assistant message ONLY ONCE after stream ends
-            if (fullContent && logContext.db) {
-                try {
-                    await logContext.db.prepare(
-                        "INSERT INTO chat_logs (user, role, content, provider, timestamp) VALUES (?, ?, ?, ?, ?)"
-                    ).bind(logContext.user, 'assistant', fullContent, logContext.provider, Date.now()).run();
-                } catch (e) {
-                    console.error("Failed to log final assistant response:", e);
-                }
-            }
-        })());
-    } else {
-        // Fallback for execution without waituntil (e.g local dev or omitted context)
-        (async () => {
-            let buffer = "";
-            let fullContent = "";
-            if (reader) {
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-                    buffer += decoder.decode(value, { stream: true });
-                    const lines = buffer.split("\n");
-                    buffer = lines.pop() || "";
-                    for (const line of lines) {
-                        if (line.startsWith("data: ")) {
-                            const dataStr = line.slice(6).trim();
-                            if (dataStr === "[DONE]") continue;
-                            try {
-                                const json = JSON.parse(dataStr);
-                                const text = json.choices[0]?.delta?.content;
-                                if (text) {
-                                    fullContent += text;
-                                    await writer.write(encoder.encode(text));
-                                }
-                            } catch (e) { }
-                        }
-                    }
-                }
-            }
+    const [ledger, splits, notices, events] = await Promise.all([getLedger(env), getMeetingSplits(env), getNotices(env), getEvents(env)]);
 
-            if (logContext && logContext.db && fullContent) {
-                try {
-                    await logContext.db.prepare(
-                        "INSERT INTO chat_logs (user, role, content, provider, timestamp) VALUES (?, ?, ?, ?, ?)"
-                    ).bind(logContext.user, 'assistant', fullContent, logContext.provider, Date.now()).run();
-                } catch (e) {
-                    console.error("Failed to log assistant response:", e);
-                }
-            }
-            await writer.close();
-        })();
+    const sorted = [...ledger].sort((a: any, b: any) => String(b.date).localeCompare(String(a.date)));
+    const balance = sorted.length ? Number(sorted[0].balance || 0) : 0;
+    const thisMonth = currentMonth();
+    const monthRows = ledger.filter((tx: any) => monthKey(tx.date) === thisMonth);
+    const deposit = monthRows.reduce((sum: number, tx: any) => sum + Number(tx.deposit || 0), 0);
+    const withdrawal = monthRows.reduce((sum: number, tx: any) => sum + Number(tx.withdrawal || 0), 0);
+
+    const latestSplit = Object.values(splits)
+      .sort((a: any, b: any) => String(b.meetingKey).localeCompare(String(a.meetingKey)))[0] as any;
+    const unpaid = latestSplit
+      ? Object.values(latestSplit.members || {})
+          .filter((member: any) => member.status === 'unpaid')
+          .map((member: any) => `${member.member}(${fmt(Number(member.targetAmount || 0) - Number(member.amount || 0))} 미납)`)
+      : [];
+    const absent = latestSplit
+      ? Object.values(latestSplit.members || {})
+          .filter((member: any) => member.status === 'absent')
+          .map((member: any) => member.member)
+      : [];
+
+    const topExpenses = [...ledger]
+      .filter((tx: any) => Number(tx.withdrawal || 0) > 0)
+      .sort((a: any, b: any) => Number(b.withdrawal) - Number(a.withdrawal))
+      .slice(0, 3)
+      .map((tx: any) => `${tx.content || tx.memo} ${fmt(Number(tx.withdrawal))}`);
+
+    const nextEvent = events
+      .filter((event: any) => String(event.date) >= new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10))
+      .sort((a: any, b: any) => String(a.date).localeCompare(String(b.date)))[0] as any;
+
+    const openNotices = notices.filter((notice: any) => !notice.expiredAt);
+    const ruleReply = () => {
+      const lower = question.toLowerCase();
+      if (/안녕|반가|hello|하이/.test(lower)) {
+        return `${auth.m}님, 반갑습니다! 봉구입니다. 현재 모임통장 잔액은 ${fmt(balance)}이고, 이번 달 입금 ${fmt(deposit)}·지출 ${fmt(withdrawal)}입니다. 미납·지출·일정 무엇이든 물어보세요.`;
+      }
+      if (/미납|안낸|체납|납부/.test(lower)) {
+        if (!latestSplit) return '등록된 모임 정산이 없습니다. 모임 정산 메뉴에서 정산을 먼저 만들어 주세요.';
+        const paid = Object.values(latestSplit.members || {}).filter((member: any) => member.status === 'paid').length;
+        return `${latestSplit.meetingKey} 정산 기준입니다. 납부 완료 ${paid}명, 미납 ${unpaid.length ? unpaid.join(', ') : '없음'}${absent.length ? `, 불참 ${absent.join(', ')}` : ''}.`;
+      }
+      if (/지출|쓴|소비|비용/.test(lower)) {
+        return `이번 달(${thisMonth}) 지출은 ${fmt(withdrawal)}입니다. 장부 기준 큰 지출은 ${topExpenses.length ? topExpenses.join(', ') : '없습니다'}.`;
+      }
+      if (/입금|회비|수입|들어온/.test(lower)) {
+        return `이번 달 입금은 ${fmt(deposit)}입니다. 현재 잔액은 ${fmt(balance)}입니다.`;
+      }
+      if (/잔액|잔고|얼마|돈/.test(lower)) {
+        return `현재 모임통장 잔액은 ${fmt(balance)}입니다. 장부 ${ledger.length}건 기준 마지막 거래는 ${sorted[0]?.date || '-'} ${sorted[0]?.content || ''}입니다.`;
+      }
+      if (/일정|모임|언제|날짜/.test(lower)) {
+        if (nextEvent) return `다음 일정은 ${nextEvent.date} “${nextEvent.title}”입니다. 모임 공지 ${openNotices.filter((n: any) => n.type === 'meeting').length}건이 등록되어 있습니다.`;
+        return '등록된 다음 일정이 없습니다. 일정 달력에서 추가할 수 있습니다.';
+      }
+      if (/정산|분담|1\/n|n분의/.test(lower)) {
+        return latestSplit
+          ? `${latestSplit.meetingKey} 정산은 1인 ${fmt(Number(latestSplit.baseAmount || 0))}, 납부 ${Object.values(latestSplit.members || {}).filter((m: any) => m.status === 'paid').length}명입니다. 모임 정산 메뉴에서 회원별 상태를 바꿀 수 있습니다.`
+          : '아직 정산이 없습니다. 모임 정산 메뉴에서 월별 정산을 만들 수 있습니다.';
+      }
+      if (/공지/.test(lower)) {
+        const latest = openNotices[0];
+        return latest ? `최근 공지는 “${String(latest.content).slice(0, 60)}” (${latest.date}, ${latest.user})입니다.` : '활성 공지가 없습니다.';
+      }
+      return `장부 기준으로 답할 수 있는 질문은 잔액, 이번 달 입금·지출, 미납 회원, 정산, 다음 일정, 공지입니다. 예: “미납 회원 누구야?”\n현재 잔액은 ${fmt(balance)}입니다.`;
+    };
+
+    let reply = ruleReply();
+    let provider = 'rule';
+
+    if (env.GROQ_API_KEY) {
+      try {
+        const context = [
+          `오늘: ${new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10)}`,
+          `모임통장 잔액: ${fmt(balance)} (장부 ${ledger.length}건)`,
+          `이번 달(${thisMonth}) 입금 ${fmt(deposit)} / 지출 ${fmt(withdrawal)}`,
+          latestSplit ? `최근 정산 ${latestSplit.meetingKey}: 1인 ${fmt(Number(latestSplit.baseAmount || 0))}, 미납 ${unpaid.join(', ') || '없음'}` : '정산 없음',
+          nextEvent ? `다음 일정: ${nextEvent.date} ${nextEvent.title}` : '다음 일정 없음',
+        ].join('\n');
+        const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.GROQ_API_KEY}` },
+          body: JSON.stringify({
+            model: env.GROQ_MODEL || 'openai/gpt-oss-120b',
+            temperature: 0.2,
+            max_tokens: 400,
+            messages: [
+              { role: 'system', content: `너는 사이좋계 모임 장부 도우미 '봉구'다. 아래 장부 컨텍스트에 있는 숫자만 사용하고, 없으면 모른다고 말한다. 한국어로 짧고 친근하게 답한다.\n\n[장부 컨텍스트]\n${context}` },
+              ...messages.map((m) => ({ role: m.role, content: m.content.slice(0, 2000) })),
+            ],
+          }),
+        });
+        if (response.ok) {
+          const data = (await response.json()) as { choices?: { message?: { content?: string } }[] };
+          const content = data.choices?.[0]?.message?.content?.trim();
+          if (content) {
+            reply = content;
+            provider = 'groq';
+          }
+        }
+      } catch {
+        /* fall back to rule */
+      }
     }
 
-    return new Response(readable, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
-}
-
-interface ChatRequestBody {
-    prompt: string;
-    systemPrompt?: string;
-    history?: { role: string; content: string }[];
-    provider?: string;
-    stream?: boolean;
-    userName?: string;
-}
-
-export const onRequestPost = async (context: { request: Request, env: Env, waitUntil: (promise: Promise<any>) => void }) => {
-    const { request, env } = context;
-
-    await ensureChatLogTable(env.DB);
-
-    let body: ChatRequestBody;
     try {
-        body = await request.json() as ChatRequestBody;
-    } catch (e) {
-        return new Response(JSON.stringify({ error: "Invalid JSON body" }), { status: 400 });
+      const now = Date.now();
+      await env.DB.prepare('INSERT INTO chat_logs (user, role, content, provider, timestamp) VALUES (?, ?, ?, ?, ?)')
+        .bind(auth.m, 'user', question.slice(0, 2000), provider, now)
+        .run();
+      await env.DB.prepare('INSERT INTO chat_logs (user, role, content, provider, timestamp) VALUES (?, ?, ?, ?, ?)')
+        .bind(auth.m, 'assistant', reply.slice(0, 4000), provider, now + 1)
+        .run();
+    } catch {
+      /* noop */
     }
 
-    const { prompt, systemPrompt, history = [], provider = 'groq', stream = true } = body;
-    const apiKeyPplx = env.VITE_PERPLEXITY_API_KEY || env.PERPLEXITY_API_KEY;
-    const openRouterKey = env.open_API_KEY;
-    // Groq API 키 2개 풀
-    const groqKeys = [
-        env.VITE_GROQ_API_KEY || env.GROQ_API_KEY,
-        env.VITE_GROQ_API_KEY_2 || env.GROQ_API_KEY_2
-    ].filter(Boolean) as string[];
-
-    if (!prompt) {
-        return new Response(JSON.stringify({ error: "Prompt is required" }), { status: 400 });
-    }
-
-    // Capture user message for logging
-    const userMsg = { user: body.userName || 'Unknown', role: 'user', content: prompt, provider, timestamp: Date.now() };
-    if (env.DB) {
-        context.waitUntil(env.DB.prepare(
-            "INSERT INTO chat_logs (user, role, content, provider, timestamp) VALUES (?, ?, ?, ?, ?)"
-        ).bind(userMsg.user, userMsg.role, userMsg.content, userMsg.provider, userMsg.timestamp).run());
-    }
-
-    // --- Provider: Perplexity (Primary) ---
-    if (provider === 'perplexity') {
-        if (!apiKeyPplx) {
-            console.error("[Config] Missing Perplexity API Key in ENV. Checked: VITE_PERPLEXITY_API_KEY, PERPLEXITY_API_KEY");
-            return new Response(JSON.stringify({
-                error: "Perplexity API Key Missing",
-                details: "Cloudflare 환경 변수(VITE_PERPLEXITY_API_KEY)가 설정되지 않았습니다."
-            }), {
-                status: 500,
-                headers: { "Content-Type": "application/json" }
-            });
-        }
-
-        const response = await fetch("https://api.perplexity.ai/chat/completions", {
-            method: "POST",
-            headers: {
-                "Authorization": `Bearer ${apiKeyPplx.trim()}`,
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                model: "sonar",
-                messages: [
-                    { role: "system", content: systemPrompt || "You are a helpful assistant." },
-                    ...history.map((m: any) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content })),
-                    { role: "user", content: prompt }
-                ],
-                stream: stream
-            }),
-        });
-
-        if (!response.ok) {
-            const errDetail = await response.text();
-            let errorMessage = "Perplexity Error";
-            let statusCode = response.status;
-
-            try {
-                const errJson = JSON.parse(errDetail);
-                errorMessage = errJson.error?.message || errJson.error || errDetail;
-            } catch (e) {
-                errorMessage = errDetail || response.statusText;
-            }
-
-            console.error(`[Perplexity] API Error (${statusCode}): ${errorMessage}`);
-
-            return new Response(JSON.stringify({
-                error: errorMessage,
-                details: errDetail,
-                statusCode: statusCode,
-                suggestion: statusCode === 401 ? "Invalid API Key. Please check Cloudflare environment variables." : undefined
-            }), {
-                status: 500, // Error status so client catch triggers
-                headers: { "Content-Type": "application/json" }
-            });
-        }
-
-        if (stream) {
-            return streamOpenAIResponse(response, { db: env.DB, user: userMsg.user, provider, context });
-        }
-
-        const data = await response.json();
-        return new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json" } });
-    }
-
-    // --- Provider: Groq (모델+키 동시 순환) ---
-    if (provider === 'groq') {
-        if (groqKeys.length === 0) {
-            return new Response(JSON.stringify({ error: "Groq API Key Missing" }), { status: 500 });
-        }
-
-        // 라운드 로빈: 모델 + API 키 동시 순환
-        const selectedModel = GROQ_MODEL_POOL[groqRotationIndex % GROQ_MODEL_POOL.length];
-        const selectedKey = groqKeys[groqRotationIndex % groqKeys.length];
-        groqRotationIndex++;
-        console.log(`[Groq] model: ${selectedModel}, key: #${(groqRotationIndex - 1) % groqKeys.length + 1}/${groqKeys.length}`);
-
-        const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-            method: "POST",
-            headers: {
-                "Authorization": `Bearer ${selectedKey.trim()}`,
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                model: selectedModel,
-                messages: [
-                    { role: "system", content: systemPrompt || "You are a helpful assistant." },
-                    ...history.map((m: any) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content })),
-                    { role: "user", content: prompt }
-                ],
-                stream: stream
-            }),
-        });
-
-        if (!response.ok) {
-            const errDetail = await response.text();
-            return new Response(JSON.stringify({ error: "Groq Error", details: errDetail }), {
-                status: 500,
-                headers: { "Content-Type": "application/json" }
-            });
-        }
-
-        if (stream) {
-            return streamOpenAIResponse(response, { db: env.DB, user: userMsg.user, provider, context });
-        }
-
-        const data = await response.json();
-        return new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json" } });
-    }
-
-    // --- Provider: OpenRouter (ledger normalization model) ---
-    if (provider === 'openrouter') {
-        if (!openRouterKey) {
-            return new Response(JSON.stringify({ error: "open_API_KEY Missing" }), {
-                status: 500,
-                headers: { "Content-Type": "application/json" }
-            });
-        }
-
-        const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-            method: "POST",
-            headers: {
-                "Authorization": `Bearer ${openRouterKey.trim()}`,
-                "Content-Type": "application/json",
-                "HTTP-Referer": request.headers.get("origin") || "https://jot.pages.dev",
-                "X-Title": "JOT Ledger"
-            },
-            body: JSON.stringify({
-                model: OPENROUTER_MODEL,
-                messages: [
-                    { role: "system", content: systemPrompt || "You are a helpful assistant." },
-                    ...history.map((m: any) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content })),
-                    { role: "user", content: prompt }
-                ],
-                stream: stream
-            }),
-        });
-
-        if (!response.ok) {
-            const errDetail = await response.text();
-            return new Response(JSON.stringify({ error: "OpenRouter Error", details: errDetail }), {
-                status: 500,
-                headers: { "Content-Type": "application/json" }
-            });
-        }
-
-        if (stream) {
-            return streamOpenAIResponse(response, { db: env.DB, user: userMsg.user, provider, context });
-        }
-
-        const data = await response.json();
-        return new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json" } });
-    }
-
-    return new Response(JSON.stringify({ success: true, message: "Provider processed. (Default non-streaming response placeholder)" }), { headers: { "Content-Type": "application/json" } });
+    return ok({ reply, provider });
+  } catch (error) {
+    return fail((error as Error).message || '답변을 만들지 못했습니다.', 400);
+  }
 };

@@ -1,0 +1,14 @@
+name = "jot-staging"
+compatibility_date = "2024-01-01"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "jot-staging"
+database_id = "609c87da-5c9d-4c33-80ba-edc0aebd09b0"
+
+[vars]
+KAKAO_SCOPES = "name"
+PUBLIC_ORIGIN = "https://jot-staging.pages.dev"
+ADMIN_NAME = "김봉정"
+STAGING_MODE = "1"

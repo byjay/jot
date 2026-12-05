@@ -54,3 +54,8 @@ CLEANUP_PLAN.md
 .env.production
 .env.local
 .dev.vars
+
+# v6 staging artifacts
+.tmp/
+scripts/screenshots/
+wrangler.production.toml.bak

@@ -1,1088 +1,150 @@
-/* Premium Design System - JOT */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --canvas: #f2f4f6;
+  --surface: #ffffff;
+  --ink: #191f28;
+  --sub: #4e5968;
+  --muted: #8b95a1;
+  --line: #e5e8eb;
+  --primary: #3182f6;
+  --primary-strong: #1b64da;
+  --primary-soft: #e8f3ff;
+  --woori: #0067ac;
+  --positive: #12b76a;
+  --negative: #f04452;
+}
+
 * {
-  font-family: 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  word-break: keep-all;
-  word-wrap: break-word;
-  line-height: 1.5;
-  letter-spacing: -0.025em;
   -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
 }
 
-html, body {
+html {
+  background: var(--canvas);
+  color-scheme: light;
+}
+
+body {
   margin: 0;
-  padding: 0;
-  background: linear-gradient(135deg, #f8fafb 0%, #f0f4f8 100%);
-  color: #191f28;
-  min-height: 100dvh;
+  min-height: 100vh;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  font-feature-settings: 'tnum' on;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
-.app-desktop-bg {
-  background: linear-gradient(135deg, #f8fafb 0%, #f0f4f8 100%);
+#root {
+  min-height: 100vh;
 }
 
-.bg-app-surface {
-  background: linear-gradient(135deg, #f8fafb 0%, #f0f4f8 100%);
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
 }
 
-.app-login-bg {
-  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+button {
+  cursor: pointer;
 }
 
-.app-hero {
-  position: relative;
-  background: #3182f6; /* Toss Blue */
-  border-radius: 26px;
+::selection {
+  background: #cfe4ff;
 }
 
-.app-hero::after {
-  display: none;
+/* thin, unobtrusive scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #c9cfd6 transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #c9cfd6;
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-.jot-page {
-  background: #f2f4f6 !important;
-}
-
-.jot-panel {
-  background: #ffffff !important;
-  border: none !important;
-  border-radius: 26px !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.03), 0 2px 8px rgba(0, 0, 0, 0.02) !important;
-}
-
-.jot-card {
-  background: #ffffff !important;
-  border: none !important;
-  border-radius: 24px !important;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.02), 0 2px 6px rgba(0, 0, 0, 0.01) !important;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
-}
-
-.jot-card:active {
-  transform: scale(0.975);
-  background: #f9fafb !important;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.01) !important;
-}
-
-.jot-tab-shell {
-  background: #e5e8eb !important;
-  border: none !important;
-  border-radius: 16px !important;
-}
-
-.jot-kakao-active {
-  background: #3182f6 !important;
-  color: #ffffff !important;
-  box-shadow: 0 8px 20px rgba(49, 130, 246, 0.25) !important;
-}
-
-.jot-naver-text {
-  color: #3182f6 !important; /* 토스 블루 통일 */
-}
-
-.jot-kakao-chip {
-  background: #3182f6 !important;
-  border: none !important;
-  color: #ffffff !important;
-}
-
-@keyframes float {
-  0% { transform: translateY(0px); }
-  50% { transform: translateY(-6px); }
-  100% { transform: translateY(0px); }
-}
-
-@keyframes pulse-soft {
-  0% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(49, 130, 246, 0.3);
+@layer components {
+  .card {
+    @apply rounded-card bg-surface shadow-card ring-1 ring-black/[0.03];
   }
-  70% {
-    transform: scale(1.03);
-    box-shadow: 0 0 0 8px rgba(49, 130, 246, 0);
+  .card-flat {
+    @apply rounded-card bg-surface ring-1 ring-black/[0.04];
   }
-  100% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(49, 130, 246, 0);
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-3 text-[14px] font-bold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-primary text-white shadow-[0_6px_18px_rgba(49,130,246,0.28)] hover:bg-primary-strong;
+  }
+  .btn-soft {
+    @apply btn bg-[#F2F4F6] text-ink hover:bg-[#E8EBEE];
+  }
+  .btn-ghost {
+    @apply btn bg-transparent text-sub hover:bg-black/[0.04];
+  }
+  .btn-danger {
+    @apply btn bg-[#FFF0F2] text-negative hover:bg-[#FFE1E5];
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold;
+  }
+  .input {
+    @apply w-full rounded-2xl border border-line bg-[#F9FAFB] px-4 py-3 text-[15px] font-semibold text-ink outline-none transition placeholder:font-medium placeholder:text-muted focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10;
+  }
+  .label {
+    @apply mb-1.5 block text-[12px] font-bold text-sub;
+  }
+  .section-title {
+    @apply text-[15px] font-extrabold tracking-tight text-ink;
+  }
+  .muted {
+    @apply text-muted;
   }
 }
 
-@keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+/* Hide the number input spinners for a cleaner money UI */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
-@keyframes fade-in-up {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes fade-in-down {
-  from {
-    opacity: 0;
-    transform: translateY(-16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes fade-in-right {
-  from {
-    opacity: 0;
-    transform: translateX(-16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes scale-in {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.animate-float {
-  animation: float 3s ease-in-out infinite;
-}
-
-.animate-pulse-soft {
-  animation: pulse-soft 2s infinite;
-}
-
-.animate-fade-in {
-  animation: fade-in 0.3s ease-out;
-}
-
-.animate-fade-in-up {
-  animation: fade-in-up 0.4s ease-out;
-}
-
-.animate-fade-in-down {
-  animation: fade-in-down 0.4s ease-out;
-}
-
-.animate-fade-in-right {
-  animation: fade-in-right 0.4s ease-out;
-}
-
-.animate-scale-in {
-  animation: scale-in 0.3s ease-out;
-}
-
-.bg-vibrant-purple {
-  background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
-}
-
-.bg-vibrant-emerald {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-}
-
-.bg-vibrant-orange {
-  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-}
-
-.bg-vibrant-rose {
-  background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%);
-}
-
-.bg-vibrant-mesh {
-  background-color: #3b82f6;
-  background-image:
-    radial-gradient(at 0% 0%, hsla(253, 16%, 7%, 1) 0, transparent 50%),
-    radial-gradient(at 50% 0%, hsla(225, 39%, 30%, 1) 0, transparent 50%),
-    radial-gradient(at 100% 0%, hsla(339, 49%, 30%, 1) 0, transparent 50%);
-}
-
-.bg-gemini-gradient {
-  background: linear-gradient(to tr, #3b82f6, #8b5cf6, #ec4899);
-}
-
-.glass-light {
-  background: rgba(255, 255, 255, 0.7);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.3);
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
-
 .no-scrollbar {
   -ms-overflow-style: none;
-  /* IE and Edge */
   scrollbar-width: none;
-  /* Firefox */
 }
 
-.custom-scrollbar::-webkit-scrollbar {
-  width: 4px;
+.gradient-hero {
+  background:
+    radial-gradient(120% 120% at 0% 0%, rgba(49, 130, 246, 0.22) 0%, rgba(49, 130, 246, 0) 55%),
+    radial-gradient(90% 120% at 100% 0%, rgba(0, 103, 172, 0.18) 0%, rgba(0, 103, 172, 0) 60%),
+    linear-gradient(135deg, #0b2a4a 0%, #0f3a63 45%, #0b2a4a 100%);
 }
 
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.1);
-  border-radius: 10px;
-}
-
-/* iOS Safe Area Support */
-@supports (padding: max(0px)) {
-  body {
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-inset-bottom) env(safe-inset-left);
-  }
-}
-
-.pb-safe {
-  padding-bottom: env(safe-area-inset-bottom, 20px);
-}
-
-/* iOS 스크롤 부드에 약간의 바운스 효과 */
-.ios-bounce {
-  touch-action: pan-x pan-y;
-}
-
-/* 홈 인디케이터 모양 */
-.home-indicator {
-  position: fixed;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 100%;
-  height: 5px;
-  background-color: rgba(0, 0, 0, 0.15);
-  border-radius: 0 0 12px 12px;
-}
-
-/* 전체적으로 플랫폭한 디자인 */
-* {
-  -webkit-tap-highlight-color: transparent;
-  /* 스크롤/핀치 줌임 현상 방지 */
-  touch-action: manipulation;
-}
-
-/* Premium Glassmorphism & 3D ISO Effects */
-.premium-glass-pill {
-  background: rgba(255, 255, 255, 0.4);
-  -webkit-backdrop-filter: blur(15px);
-  backdrop-filter: blur(15px);
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  box-shadow:
-    0 8px 32px 0 rgba(31, 38, 135, 0.15),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.2);
-  border-radius: 9999px;
-  padding: 8px 24px;
-}
-
-.premium-glass-text {
-  font-weight: 900;
-  letter-spacing: -0.05em;
-  background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
-}
-
-.premium-3d-text {
-  text-shadow:
-    1px 1px 0px #bcbcbc,
-    2px 2px 0px #9c9c9c;
-}
-
-/* Glass Tabs */
-.glass-tab-active {
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-}
-
-/* Google Ads Restriction */
-.adsbygoogle {
-  display: none !important;
-}
-
-.show-ads .adsbygoogle {
-  display: block !important;
-}
-
-/* ==========================================================================
-   Excel Spreadsheet Grid & Premium Ledger Feed CSS (Supanova Style)
-   ========================================================================== */
-
-/* Modern Transitions & Animations */
-.transition-cubic {
-  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.break-keep {
-  word-break: keep-all;
-  line-break: anywhere;
-}
-
-/* Premium Financial Feed Card */
-.feed-item-container {
-  position: relative;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.feed-item-container:hover {
-  background-color: rgba(248, 250, 252, 0.7);
-  transform: translateY(-1px);
-}
-
-/* Beautiful Category Icons Badge */
-.icon-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 14px;
-  transition: transform 0.3s ease;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.03);
-}
-
-.feed-item-container:hover .icon-badge {
-  transform: scale(1.06) rotate(3deg);
-}
-
-/* Double-Bezel Premium Container */
-.premium-double-bezel {
-  background: #ffffff;
-  border: 1px solid rgba(3, 199, 90, 0.15);
-  border-radius: 20px;
-  box-shadow: 
-    0 10px 30px -10px rgba(3, 199, 90, 0.06),
-    0 1px 1px rgba(255, 255, 255, 0.8) inset,
-    0 -3px 0 rgba(15, 23, 42, 0.02) inset;
-  padding: 4px;
-}
-
-.premium-double-bezel-inner {
-  background: #fafcfb;
-  border-radius: 16px;
-  border: 1px dashed rgba(3, 199, 90, 0.08);
-}
-
-/* Excel Spreadsheet Table Styles */
-.excel-spreadsheet-container {
-  overflow-x: auto;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  background: #ffffff;
-  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
-}
-
-.excel-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-family: 'Pretendard', -apple-system, sans-serif;
-  text-align: left;
-  font-size: 12px;
-}
-
-.excel-th {
-  background-color: #f8fafc;
-  color: #475569;
-  font-weight: 800;
-  font-size: 11px;
-  padding: 8px 12px;
-  border-bottom: 2px solid #cbd5e1;
-  border-right: 1px solid #e2e8f0;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-  user-select: none;
-}
-
-.excel-th-sticky {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-}
-
-.excel-td {
-  padding: 5px 8px;
-  border-bottom: 1px solid #e2e8f0;
-  border-right: 1px solid #e2e8f0;
-  color: #334155;
-  white-space: nowrap;
-  font-size: 12px;
-  transition: background-color 0.1s ease;
-}
-
-.excel-tr {
-  transition: background-color 0.15s ease;
-}
-
-.excel-tr:nth-child(even) {
-  background-color: #f8fafc;
-  background-color: rgba(248, 250, 252, 0.4);
-}
-
-.excel-tr:hover {
-  background-color: #f1f5f9 !important;
-}
-
-/* Cell edit mode indicators */
-.excel-cell-editable {
-  cursor: cell;
-  position: relative;
-}
-
-.excel-cell-editable:hover {
-  background-color: #eff6ff;
-  outline: 1.5px dashed #3b82f6;
-  outline-offset: -1.5px;
-}
-
-.excel-cell-editing {
-  background-color: #ffffff !important;
-  padding: 0 !important;
-  outline: 2px solid #2563eb;
-  outline-offset: -2px;
-  box-shadow: 0 0 8px rgba(37, 99, 235, 0.2);
-  z-index: 5;
-}
-
-.excel-input {
-  width: 100%;
-  height: 100%;
-  padding: 5px 8px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  font-size: 12px;
-  font-family: inherit;
-  color: inherit;
-}
-
-.excel-input:focus {
-  background-color: #ffffff;
-}
-
-.excel-select {
-  width: 100%;
-  height: 100%;
-  padding: 4px 6px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-/* Row edit/delete buttons column */
-.excel-action-btn {
-  padding: 3px 6px;
-  border-radius: 4px;
-  font-size: 10px;
-  font-weight: 700;
-  transition: all 0.15s ease;
-}
-
-.excel-action-btn-save {
-  background-color: #dcfce7;
-  color: #15803d;
-  border: 1px solid #bbf7d0;
-}
-
-.excel-action-btn-save:hover {
-  background-color: #16a34a;
-  color: #ffffff;
-  border-color: #16a34a;
-}
-
-.excel-action-btn-delete {
-  background-color: #fee2e2;
-  color: #b91c1c;
-  border: 1px solid #fecaca;
-}
-
-.excel-action-btn-delete:hover {
-  background-color: #dc2626;
-  color: #ffffff;
-  border-color: #dc2626;
-}
-
-/* Numeric alignment in Excel */
-.excel-num {
-  font-family: 'JetBrains Mono', 'Courier New', monospace;
-  text-align: right;
-  font-weight: 600;
-}
-
-.excel-deposit-text {
-  color: #10b981;
-}
-
-.excel-withdrawal-text {
-  color: #ef4444;
-}
-
-/* Grid controls and summaries */
-.excel-toolbar {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  padding: 6px 12px;
-  margin-bottom: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.excel-badge {
-  background: #e2e8f0;
-  color: #475569;
-  font-size: 10px;
-  font-weight: 800;
-  padding: 2px 6px;
-  border-radius: 6px;
-  text-transform: uppercase;
-}
-
-/* Modern floating search & filter pill */
-.floating-filter-pill {
-  position: sticky;
-  top: 10px;
-  z-index: 30;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  box-shadow: 
-    0 10px 30px -10px rgba(0, 0, 0, 0.08),
-    0 1px 1px rgba(255, 255, 255, 0.9) inset;
-}
-
-/* ==========================================================================
-   Mobile-optimized Floating Bottom Navigation & Presence Override
-   ========================================================================== */
-
-/* 1. 하단 네비게이션 플로팅 처리 */
-.safe-area-inset-bottom {
-  bottom: 16px !important;
-}
-
-.safe-area-inset-bottom > div {
-  max-width: 384px !important; /* max-w-sm */
-  padding-left: 16px !important;
-  padding-right: 16px !important;
-}
-
-.safe-area-inset-bottom > div > div {
-  height: 66px !important;
-  border-radius: 26px !important;
-  border: 1px solid rgba(255, 255, 255, 0.4) !important;
-  background: rgba(255, 255, 255, 0.85) !important;
-  box-shadow: 
-    0 12px 36px rgba(15, 23, 42, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
-  backdrop-filter: blur(24px) !important;
-  -webkit-backdrop-filter: blur(24px) !important;
-  padding: 8px 12px !important;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* 탭 버튼 및 활성화/비활성화 효과 */
-.safe-area-inset-bottom button {
-  border-radius: 16px !important;
-  font-family: 'Pretendard', sans-serif !important;
-  font-weight: 800 !important;
-  color: #64748b !important;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
-}
-
-.safe-area-inset-bottom button.text-slate-950,
-.safe-area-inset-bottom button.text-slate-900 {
-  color: #0f172a !important;
-}
-
-.safe-area-inset-bottom button div {
-  border-radius: 12px !important;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
-}
-
-/* 활성화 시 아이콘 배경 */
-.safe-area-inset-bottom button div.bg-slate-950 {
-  background-color: #0f172a !important;
-  color: #facc15 !important; /* yellow-400 */
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.25) !important;
-}
-
-/* 2. 접속 중인 유저 플로팅 배지 오버라이드 */
-.bottom-\[75px\] {
-  bottom: 86px !important;
-  transition: bottom 0.3s ease;
-}
-
-.bottom-\[75px\] > div {
-  background: rgba(15, 23, 42, 0.82) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2) !important;
-  backdrop-filter: blur(8px) !important;
-  -webkit-backdrop-filter: blur(8px) !important;
-  padding: 6px 12px !important;
-  border-radius: 9999px !important;
-  transition: all 0.3s ease;
-}
-
-.bottom-\[75px\] > div span.text-gray-400 {
-  color: #e2e8f0 !important;
-  font-weight: 800 !important;
-  font-size: 10px !important;
-  letter-spacing: -0.02em !important;
-}
-
-.bottom-\[75px\] > div .bg-blue-100 {
-  background-color: #1e293b !important;
-  border-color: #0f172a !important;
-  color: #e2e8f0 !important;
-  font-weight: 700 !important;
-}
-
-.bottom-\[75px\] > div .bg-gray-100 {
-  background-color: #334155 !important;
-  border-color: #1e293b !important;
-  color: #cbd5e1 !important;
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════
-   SEcMS Professional Excel & Form Control Styles (차용됨 2026-06-22)
-   ─────────────────────────────────────────────────────────────────────────── */
-
-/* 입력 필드 — SAP Fiori 스타일 */
-input.scms-input,
-select.scms-input {
-  background: #f8fafc !important;
-  border: 1px solid #cbd5e1 !important;
-  color: #1e293b !important;
-  font-size: 12px !important;
-  padding: 5px 8px !important;
-  border-radius: 4px !important;
-  outline: none;
-  font-family: 'Pretendard', 'Courier New', monospace !important;
-  transition: all 0.15s ease !important;
-}
-
-input.scms-input:focus,
-select.scms-input:focus {
-  border-color: #2563eb !important;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1) !important;
-  background: #ffffff !important;
-}
-
-input.scms-input:hover,
-select.scms-input:hover {
-  border-color: #94a3b8 !important;
-}
-
-/* 폼 필드 행 레이아웃 */
-.scms-form-row {
-  display: grid;
-  gap: 6px 12px;
-  align-items: center;
-}
-
-.scms-form-row.cols-6 { grid-template-columns: repeat(6, 1fr); }
-.scms-form-row.cols-5 { grid-template-columns: repeat(5, 1fr); }
-.scms-form-row.cols-4 { grid-template-columns: repeat(4, 1fr); }
-.scms-form-row.cols-3 { grid-template-columns: repeat(3, 1fr); }
-.scms-form-row.cols-2 { grid-template-columns: repeat(2, 1fr); }
-.scms-form-row.cols-1 { grid-template-columns: 1fr; }
-
-/* 폼 필드 (라벨 + 입력) */
-.scms-form-field {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.scms-form-field label {
-  font-size: 10px !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.05em !important;
-  text-transform: uppercase !important;
-  color: #64748b !important;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.scms-form-field input,
-.scms-form-field select {
-  width: 100%;
-  background: #f8fafc !important;
-  border: 1px solid #cbd5e1 !important;
-  border-radius: 4px !important;
-  color: #1e293b !important;
-  font-size: 12px !important;
-  padding: 4px 6px !important;
-  outline: none;
-  min-width: 0;
-  font-family: inherit;
-  transition: all 0.15s ease;
-}
-
-.scms-form-field input:focus,
-.scms-form-field select:focus {
-  border-color: #2563eb !important;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1) !important;
-  background: #ffffff !important;
-}
-
-.scms-form-field input:hover,
-.scms-form-field select:hover {
-  border-color: #94a3b8 !important;
-}
-
-.scms-form-field input.auto-filled {
-  background: rgba(245, 158, 11, 0.08) !important;
-  border-color: rgba(245, 158, 11, 0.3) !important;
-}
-
-.scms-form-field input.auto-filled:focus {
-  border-color: #f59e0b !important;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.1) !important;
-}
-
-/* SAP Fieldset 섹션 박스 */
-.scms-fieldset {
-  position: relative;
-  border: 1px solid #cbd5e1;
-  border-radius: 4px;
-  padding: 10px 10px 6px;
-  margin-top: 10px;
-  background: #f8fafc;
-}
-
-.scms-fieldset-title {
-  position: absolute;
-  top: -7px;
-  left: 8px;
-  background: #ffffff;
-  padding: 0 5px;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #64748b;
-  pointer-events: none;
-  user-select: none;
-}
-
-/* SEcMS 프로페셔널 테이블 — Excel 모드 업그레이드 */
-.scms-table,
-.scms-data-table {
-  border-spacing: 0;
-  border-collapse: collapse;
-}
-
-.scms-data-table thead th,
-table.scms-table thead th {
-  font-size: 11px !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 6px 8px !important;
-  background: #f1f5f9 !important;
-  border-bottom: 2px solid #cbd5e1 !important;
-  border-right: 1px solid #e2e8f0 !important;
-  color: #475569 !important;
-  white-space: nowrap;
-  user-select: none;
-}
-
-.scms-data-table tbody td,
-table.scms-table tbody td {
-  font-size: 12px !important;
-  padding: 5px 8px !important;
-  border-bottom: 1px solid #e2e8f0 !important;
-  border-right: 1px solid #e2e8f0 !important;
-  color: #334155 !important;
-  vertical-align: middle;
-}
-
-/* 교번색 (미세한 차이) */
-table.scms-table tbody tr:nth-child(even) {
-  background-color: rgba(248, 250, 252, 0.5) !important;
-}
-
-/* 호버 행 강조 */
-table.scms-table tbody tr:hover {
-  background-color: #f1f5f9 !important;
-}
-
-/* 선택 행 강조 */
-table.scms-table tbody tr.selected {
-  background-color: #fef3c7 !important;
-  border-left: 3px solid #f59e0b;
-}
-
-/* 숫자형 셀 */
-td.scms-num {
-  text-align: right;
+.tabular {
   font-variant-numeric: tabular-nums;
-  font-family: 'JetBrains Mono', 'Courier New', monospace;
-  font-weight: 600;
 }
 
-/* 상태 뱃지 */
-.scms-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 6px;
-  border-radius: 3px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.scms-badge-ok  { background: rgba(16, 185, 129, 0.1); color: #059669; border: 1px solid rgba(16, 185, 129, 0.2); }
-.scms-badge-err { background: rgba(239, 68, 68, 0.1);  color: #dc2626; border: 1px solid rgba(239, 68, 68, 0.2); }
-.scms-badge-warn { background: rgba(245, 158, 11, 0.1); color: #d97706; border: 1px solid rgba(245, 158, 11, 0.2); }
-
-/* 섹션 헤더 */
-.scms-section-header {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #64748b;
-  padding: 6px 12px;
-  border-bottom: 1px solid #cbd5e1;
-  background: #f8fafc;
-}
-
-/* 툴바 */
-.scms-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  background: #f8fafc;
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.scms-toolbar-sep {
-  width: 1px;
-  height: 16px;
-  background: #cbd5e1;
-  margin: 0 4px;
-  flex-shrink: 0;
-}
-
-/* ════════════════════════════════════════════════════════════════════════════
-   글자 진하게 + 색상 진하게 처리 (2026-06-22 복원)
-   ════════════════════════════════════════════════════════════════════════════ */
-
-* {
-  font-weight: 600 !important;
-}
-
-/* 흰 바탕에서 색상 진하게 */
-html,
-body {
-  color: #0f172a !important;
-}
-
-p,
-span,
-div,
-label,
-th,
-td {
-  color: #0f172a !important;
-  font-weight: 600 !important;
-}
-
-.text-gray-700,
-.text-slate-900,
-.text-slate-800,
-.text-slate-700 {
-  color: #0f172a !important;
-  font-weight: 700 !important;
-}
-
-.text-gray-600,
-.text-slate-600 {
-  color: #1e293b !important;
-  font-weight: 600 !important;
-}
-
-.text-gray-500,
-.text-slate-500 {
-  color: #334155 !important;
-  font-weight: 600 !important;
-}
-
-/* 헤딩과 제목 */
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  color: #0f172a !important;
-  font-weight: 900 !important;
-}
-
-.title {
-  color: #0f172a !important;
-  font-weight: 900 !important;
-}
-
-/* 버튼 글자 진하게 */
-button,
-.btn,
-a {
-  font-weight: 700 !important;
-  color: #0f172a !important;
-}
-
-/* 입력 필드 글자 */
-input,
-select,
-textarea {
-  color: #0f172a !important;
-  font-weight: 600 !important;
-}
-
-/* 테이블 헤더 */
-table th,
-.excel-th,
-.scms-data-table thead th {
-  color: #0f172a !important;
-  font-weight: 800 !important;
-}
-
-/* 테이블 셀 */
-table td,
-.excel-td,
-.scms-data-table tbody td {
-  color: #0f172a !important;
-  font-weight: 600 !important;
-}
-
-/* 모달과 카드 텍스트 */
-.card,
-.modal,
-.jot-panel,
-.jot-card {
-  color: #0f172a !important;
-}
-
-.card p,
-.modal p,
-.card span,
-.modal span {
-  color: #0f172a !important;
-  font-weight: 600 !important;
-}
-
-/* 배지와 라벨 */
-.badge,
-.scms-badge,
-.label {
-  color: #0f172a !important;
-  font-weight: 700 !important;
-}
-
-/* ════════════════════════════════════════════════════════════════════════════
-   검은색/어두운 배경에 텍스트 색상 명시 (대비 확보)
-   ════════════════════════════════════════════════════════════════════════════ */
-
-/* 모든 어두운 배경 요소 — 컨테이너 + 자식 텍스트까지 흰색 진하게.
-   ⚠️ 전역 `p,span,div{color:#0f172a !important}` 규칙을 이기려면 자손 셀렉터로 명시해야 함
-   (자식에 직접 걸린 !important 선언은 컨테이너에서 상속된 color 를 무시하기 때문). */
-.bg-slate-950,
-.bg-black,
-.bg-gray-900,
-.bg-slate-900,
-[class*="bg-slate-950"],
-[class*="bg-black"],
-[class*="bg-gray-900"],
-[class*="bg-slate-900"],
-.bg-slate-950 p, .bg-slate-950 span, .bg-slate-950 div, .bg-slate-950 li, .bg-slate-950 label, .bg-slate-950 a, .bg-slate-950 strong, .bg-slate-950 small, .bg-slate-950 h1, .bg-slate-950 h2, .bg-slate-950 h3, .bg-slate-950 h4, .bg-slate-950 h5,
-.bg-black p, .bg-black span, .bg-black div, .bg-black li, .bg-black label, .bg-black a, .bg-black strong, .bg-black small, .bg-black h1, .bg-black h2, .bg-black h3, .bg-black h4, .bg-black h5,
-.bg-gray-900 p, .bg-gray-900 span, .bg-gray-900 div, .bg-gray-900 li, .bg-gray-900 label, .bg-gray-900 a, .bg-gray-900 strong, .bg-gray-900 small, .bg-gray-900 h1, .bg-gray-900 h2, .bg-gray-900 h3, .bg-gray-900 h4, .bg-gray-900 h5,
-.bg-slate-900 p, .bg-slate-900 span, .bg-slate-900 div, .bg-slate-900 li, .bg-slate-900 label, .bg-slate-900 a, .bg-slate-900 strong, .bg-slate-900 small, .bg-slate-900 h1, .bg-slate-900 h2, .bg-slate-900 h3, .bg-slate-900 h4, .bg-slate-900 h5 {
-  color: #ffffff !important;
-}
-
-/* 어두운 컨테이너 안의 '밝은 배경(흰색)' 카드는 다시 진한 글씨로 (흰색-위-흰색 방지) */
-.bg-slate-950 .bg-white, .bg-black .bg-white, .bg-gray-900 .bg-white, .bg-slate-900 .bg-white,
-.bg-slate-950 .bg-white p, .bg-slate-950 .bg-white span, .bg-slate-950 .bg-white div, .bg-slate-950 .bg-white li, .bg-slate-950 .bg-white label, .bg-slate-950 .bg-white h1, .bg-slate-950 .bg-white h2, .bg-slate-950 .bg-white h3, .bg-slate-950 .bg-white h4,
-.bg-black .bg-white p, .bg-black .bg-white span, .bg-black .bg-white div, .bg-black .bg-white li, .bg-black .bg-white label, .bg-black .bg-white h1, .bg-black .bg-white h2, .bg-black .bg-white h3, .bg-black .bg-white h4,
-.bg-gray-900 .bg-white p, .bg-gray-900 .bg-white span, .bg-gray-900 .bg-white div, .bg-gray-900 .bg-white li, .bg-gray-900 .bg-white label, .bg-gray-900 .bg-white h1, .bg-gray-900 .bg-white h2, .bg-gray-900 .bg-white h3, .bg-gray-900 .bg-white h4,
-.bg-slate-900 .bg-white p, .bg-slate-900 .bg-white span, .bg-slate-900 .bg-white div, .bg-slate-900 .bg-white li, .bg-slate-900 .bg-white label, .bg-slate-900 .bg-white h1, .bg-slate-900 .bg-white h2, .bg-slate-900 .bg-white h3, .bg-slate-900 .bg-white h4 {
-  color: #0f172a !important;
-}
-
-/* 명시적 밝은 액센트 텍스트 (어두운 배경 위) — 흰색 자손 규칙보다 뒤에 와서 이김.
-   inherit 금지(이제 부모가 흰색이라 액센트가 사라짐) → 밝은 명시 색으로 유지 */
-.bg-slate-950 .text-yellow-300, .bg-black .text-yellow-300, .bg-gray-900 .text-yellow-300, .bg-slate-900 .text-yellow-300 { color:#fde047 !important; }
-.bg-slate-950 .text-yellow-400, .bg-black .text-yellow-400, .bg-gray-900 .text-yellow-400, .bg-slate-900 .text-yellow-400 { color:#facc15 !important; }
-.bg-slate-950 .text-amber-300, .bg-black .text-amber-300, .bg-gray-900 .text-amber-300, .bg-slate-900 .text-amber-300 { color:#fcd34d !important; }
-.bg-slate-950 .text-amber-400, .bg-black .text-amber-400, .bg-gray-900 .text-amber-400, .bg-slate-900 .text-amber-400 { color:#fbbf24 !important; }
-.bg-slate-950 .text-cyan-200, .bg-black .text-cyan-200, .bg-gray-900 .text-cyan-200, .bg-slate-900 .text-cyan-200 { color:#a5f3fc !important; }
-.bg-slate-950 .text-cyan-300, .bg-black .text-cyan-300, .bg-gray-900 .text-cyan-300, .bg-slate-900 .text-cyan-300 { color:#67e8f9 !important; }
-.bg-slate-950 .text-emerald-300, .bg-black .text-emerald-300, .bg-gray-900 .text-emerald-300, .bg-slate-900 .text-emerald-300 { color:#6ee7b7 !important; }
-.bg-slate-950 .text-\[\#FEE500\], .bg-black .text-\[\#FEE500\], .bg-gray-900 .text-\[\#FEE500\], .bg-slate-900 .text-\[\#FEE500\] { color:#FEE500 !important; }
-.bg-slate-950 .text-\[\#03C75A\], .bg-black .text-\[\#03C75A\], .bg-gray-900 .text-\[\#03C75A\], .bg-slate-900 .text-\[\#03C75A\] { color:#03C75A !important; }
-
-/* 추가 다크 배경 (slate-800 / slate-700) — 동일하게 자식 텍스트 흰색 진하게 */
-.bg-slate-800, .bg-slate-700, [class*="bg-slate-800"], [class*="bg-slate-700"],
-.bg-slate-800 p, .bg-slate-800 span, .bg-slate-800 div, .bg-slate-800 li, .bg-slate-800 label, .bg-slate-800 a, .bg-slate-800 strong, .bg-slate-800 small, .bg-slate-800 h1, .bg-slate-800 h2, .bg-slate-800 h3, .bg-slate-800 h4, .bg-slate-800 h5, .bg-slate-800 button,
-.bg-slate-700 p, .bg-slate-700 span, .bg-slate-700 div, .bg-slate-700 li, .bg-slate-700 label, .bg-slate-700 a, .bg-slate-700 strong, .bg-slate-700 small, .bg-slate-700 h1, .bg-slate-700 h2, .bg-slate-700 h3, .bg-slate-700 h4, .bg-slate-700 h5, .bg-slate-700 button {
-  color: #ffffff !important;
-}
-/* slate-800/700 안의 밝은 카드 복원 */
-.bg-slate-800 .bg-white, .bg-slate-700 .bg-white,
-.bg-slate-800 .bg-white p, .bg-slate-800 .bg-white span, .bg-slate-800 .bg-white div, .bg-slate-800 .bg-white h1, .bg-slate-800 .bg-white h2, .bg-slate-800 .bg-white h3, .bg-slate-800 .bg-white h4, .bg-slate-800 .bg-white label,
-.bg-slate-700 .bg-white p, .bg-slate-700 .bg-white span, .bg-slate-700 .bg-white div, .bg-slate-700 .bg-white h1, .bg-slate-700 .bg-white h2, .bg-slate-700 .bg-white h3, .bg-slate-700 .bg-white h4, .bg-slate-700 .bg-white label {
-  color: #0f172a !important;
-}
-/* slate-800/700 위 밝은 액센트 유지 */
-.bg-slate-800 .text-yellow-300, .bg-slate-700 .text-yellow-300 { color:#fde047 !important; }
-.bg-slate-800 .text-amber-300, .bg-slate-700 .text-amber-300 { color:#fcd34d !important; }
-.bg-slate-800 .text-cyan-300, .bg-slate-700 .text-cyan-300 { color:#67e8f9 !important; }
-.bg-slate-800 .text-indigo-300, .bg-slate-700 .text-indigo-300 { color:#a5b4fc !important; }
-.bg-slate-800 .text-emerald-300, .bg-slate-700 .text-emerald-300 { color:#6ee7b7 !important; }
-
-/* 버튼에 명시적 텍스트 색상 */
-.bg-slate-950 button,
-.bg-black button,
-.bg-gray-900 button {
-  color: #ffffff !important;
-  font-weight: 900 !important;
-}
-
-button[class*="bg-slate-950"],
-button[class*="bg-black"],
-button[class*="bg-gray-900"] {
-  color: #ffffff !important;
-  font-weight: 900 !important;
+@media print {
+  body {
+    background: #fff;
+  }
 }

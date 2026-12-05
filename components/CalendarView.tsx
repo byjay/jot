@@ -1,327 +1,221 @@
-import React, { useState, useMemo } from 'react';
-import { Transaction, Notice, Event } from '../types';
-import { parseTransactionDate } from '../services/analysisService';
+import React, { useMemo, useState } from 'react';
+import type { BootstrapData } from '../lib/types';
+import { post, del } from '../lib/api';
+import { formatDateWithWeekday, parseTxDate, todayKey } from '../lib/format';
+import { Badge, Field, Icon, Modal } from './ui';
 
-interface CalendarViewProps {
-    transactions: Transaction[];
-    notices: Notice[];
-    events: Event[];
-    onClose: () => void;
-    currentUser: string;
-    isAdmin: boolean;
-    getVerifiedAdminPassword: (options?: { forcePrompt?: boolean; promptMessage?: string }) => Promise<string | null>;
-    onRefreshEvents: () => void;
-}
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+type CalendarEvent = {
+  id?: number;
+  date: string;
+  title: string;
+  time?: string | null;
+  location?: string | null;
+  source: 'event' | 'notice';
+};
 
 export default function CalendarView({
-    transactions,
-    notices,
-    events,
-    onClose,
-    currentUser,
-    isAdmin,
-    getVerifiedAdminPassword,
-    onRefreshEvents
-}: CalendarViewProps) {
-    const [currentDate, setCurrentDate] = useState(new Date());
-    const [selectedDay, setSelectedDay] = useState<number | null>(new Date().getDate());
+  data,
+  isAdmin,
+  refresh,
+  toast,
+}: {
+  data: BootstrapData;
+  isAdmin: boolean;
+  refresh: () => Promise<void>;
+  toast: (message: string, tone?: 'default' | 'error') => void;
+}) {
+  const today = todayKey();
+  const [cursor, setCursor] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
+  const [selected, setSelected] = useState(today);
+  const [addOpen, setAddOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [date, setDate] = useState(today);
+  const [busy, setBusy] = useState(false);
 
-    const handleDeleteEvent = async (eventId: number) => {
-        const verifiedPassword = await getVerifiedAdminPassword({
-            forcePrompt: true,
-            promptMessage: '일정을 삭제하려면 관리자 비밀번호를 입력해주세요.'
-        });
-        if (!verifiedPassword) return;
-        if (!confirm('이 이벤트를 삭제하시겠습니까?')) return;
-        try {
-            const res = await fetch(`/api/events?id=${eventId}`, {
-                method: 'DELETE',
-                headers: {
-                    Authorization: verifiedPassword
-                }
-            });
-            if (res.ok) {
-                alert('삭제되었습니다.');
-                onRefreshEvents();
-            } else {
-                alert('삭제 실패');
-            }
-        } catch (e) {
-            alert('오류 발생');
-        }
-    };
+  const meetings = useMemo(
+    () =>
+      data.notices
+        .filter((n) => n.type === 'meeting' && n.meetingDate)
+        . map((n) => ({
+          date: String(n.meetingDate).replace(/[^0-9]/g, '-').replace(/^-|-$/g, '').slice(0, 10),
+          title: n.content,
+          time: n.meetingTime,
+          location: n.meetingLocation,
+          source: 'notice' as const,
+        })),
+    [data.notices],
+  );
 
-    const year = currentDate.getFullYear();
-    const month = currentDate.getMonth();
+  const cells = useMemo(() => {
+    const first = new Date(cursor.year, cursor.month, 1);
+    const startDay = first.getDay();
+    const daysInMonth = new Date(cursor.year, cursor.month + 1, 0).getDate();
+    const out: { key: string; day: number; inMonth: boolean }[] = [];
+    for (let i = 0; i < startDay; i += 1) out.push({ key: '', day: 0, inMonth: false });
+    for (let d = 1; d <= daysInMonth; d += 1) {
+      out.push({ key: `${cursor.year}-${String(cursor.month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`, day: d, inMonth: true });
+    }
+    while (out.length % 7 !== 0) out.push({ key: '', day: 0, inMonth: false });
+    return out;
+  }, [cursor]);
 
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const firstDayOfMonth = new Date(year, month, 1).getDay();
+  const eventsOn = (key: string): CalendarEvent[] => [
+    ...data.events
+      .filter((event) => String(event.date).replace(/[^0-9]/g, '-').replace(/^-|-$/g, '').slice(0, 10) === key || event.date === key)
+      .map((event) => ({ id: event.id, date: event.date, title: event.title, source: 'event' as const })),
+    ...meetings.filter((meeting) => meeting.date === key),
+  ];
 
-    const prevMonth = () => setCurrentDate(new Date(year, month - 1, 1));
-    const nextMonth = () => setCurrentDate(new Date(year, month + 1, 1));
+  const selectedEvents = eventsOn(selected);
+  const monthLabel = `${cursor.year}년 ${cursor.month + 1}월`;
 
-    // Map events to dates
-    const eventsByDate = useMemo(() => {
-        const map: Record<number, { transactions: Transaction[], notices: Notice[], events: Event[] }> = {};
+  const move = (delta: number) => {
+    const next = new Date(cursor.year, cursor.month + delta, 1);
+    setCursor({ year: next.getFullYear(), month: next.getMonth() });
+  };
 
-        // Transactions
-        transactions.forEach(tx => {
-            const parsed = parseTransactionDate(tx.date);
-            if (parsed && parsed.year === year && parsed.month === month + 1) {
-                if (!map[parsed.day]) map[parsed.day] = { transactions: [], notices: [], events: [] };
-                map[parsed.day].transactions.push(tx);
-            }
-        });
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!title.trim() || busy) return;
+    setBusy(true);
+    try {
+      await post('/api/events', { date, title: title.trim() });
+      setTitle('');
+      setAddOpen(false);
+      await refresh();
+      toast('일정을 등록했습니다.');
+    } catch (error) {
+      toast((error as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
 
-        // Notices
-        notices.forEach(notice => {
-            const parsed = parseTransactionDate(notice.date);
-            if (parsed && parsed.year === year && parsed.month === month + 1) {
-                if (!map[parsed.day]) map[parsed.day] = { transactions: [], notices: [], events: [] };
-                map[parsed.day].notices.push(notice);
-            }
-        });
+  const removeEvent = async (id: number) => {
+    if (!window.confirm('이 일정을 삭제할까요?')) return;
+    try {
+      await del(`/api/events/${id}`);
+      await refresh();
+      toast('일정을 삭제했습니다.');
+    } catch (error) {
+      toast((error as Error).message, 'error');
+    }
+  };
 
-        // Events
-        events.forEach(evt => {
-            const parsed = parseTransactionDate(evt.date);
-            if (parsed && parsed.year === year && parsed.month === month + 1) {
-                if (!map[parsed.day]) map[parsed.day] = { transactions: [], notices: [], events: [] };
-                map[parsed.day].events.push(evt);
-            }
-        });
-
-        return map;
-    }, [transactions, notices, events, year, month]);
-
-    const selectedEvents = selectedDay ? eventsByDate[selectedDay] : null;
-
-    const [newEventTitle, setNewEventTitle] = useState('');
-    const [isSaving, setIsSaving] = useState(false);
-
-    const handleAddEvent = async () => {
-        if (!isAdmin) {
-            alert('관리자(김봉정)만 일정을 등록할 수 있습니다.');
-            return;
-        }
-        if (!selectedDay) return;
-        if (!newEventTitle.trim()) {
-            alert('이벤트 내용을 입력해주세요.');
-            return;
-        }
-
-        const verifiedPassword = await getVerifiedAdminPassword({
-            forcePrompt: true,
-            promptMessage: '일정을 등록하려면 관리자 비밀번호를 입력해주세요.'
-        });
-        if (!verifiedPassword) {
-            return;
-        }
-
-        setIsSaving(true);
-        try {
-            const dateStr = `${year}.${String(month + 1).padStart(2, '0')}.${String(selectedDay).padStart(2, '0')}`;
-            const res = await fetch('/api/events', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: verifiedPassword
-                },
-                body: JSON.stringify({
-                    date: dateStr,
-                    title: newEventTitle,
-                    user: currentUser || '비회원'
-                })
-            });
-
-            if (res.ok) {
-                setNewEventTitle('');
-                onRefreshEvents();
-                alert('일정이 등록되었습니다.');
-            } else {
-                alert('등록 실패');
-            }
-        } catch (e) {
-            alert('오류 발생');
-        } finally {
-            setIsSaving(false);
-        }
-    };
-
-    return (
-        <div className="jot-page absolute inset-0 z-[80] flex flex-col animate-fade-in-up">
-            {/* Header */}
-            <header className="h-14 bg-slate-950 flex items-center justify-between px-4 shrink-0 text-[#FEE500] shadow-md">
-                <div className="flex items-center gap-2">
-                    <span className="material-icons-round text-xl">calendar_month</span>
-                    <span className="text-sm font-bold">활동 달력</span>
-                </div>
-                <button onClick={onClose} className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20 transition-all">
-                    <span className="material-icons-round text-2xl">close</span>
-                </button>
-            </header>
-
-            <div className="flex-1 overflow-y-auto p-4 pb-10 space-y-6 no-scrollbar">
-                {/* Calendar Card */}
-                <div className="jot-panel p-5">
-                    <div className="flex items-center justify-between mb-6">
-                        <h2 className="text-lg font-extrabold text-gray-800">{year}년 {month + 1}월</h2>
-                        <div className="flex gap-2">
-                            <button onClick={prevMonth} className="w-9 h-9 rounded-xl bg-[#FFF8B5] border border-[#FEE500] flex items-center justify-center text-slate-950 hover:bg-[#FEE500] transition-colors">
-                                <span className="material-icons-round">chevron_left</span>
-                            </button>
-                            <button onClick={nextMonth} className="w-9 h-9 rounded-xl bg-[#FFF8B5] border border-[#FEE500] flex items-center justify-center text-slate-950 hover:bg-[#FEE500] transition-colors">
-                                <span className="material-icons-round">chevron_right</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-7 gap-y-3 text-center">
-                        {['일', '월', '화', '수', '목', '금', '토'].map((d, i) => (
-                            <span key={d} className={`text-[10px] font-black mb-2 ${i === 0 ? 'text-red-400' : 'text-gray-400'}`}>{d}</span>
-                        ))}
-                        {Array(firstDayOfMonth).fill(null).map((_, i) => <div key={`empty-${i}`} />)}
-                        {Array.from({ length: daysInMonth }, (_, i) => i + 1).map(day => {
-                            const events = eventsByDate[day];
-                            const isSelected = selectedDay === day;
-                            const hasDeposit = events?.transactions.some(tx => tx.deposit > 0);
-                            const hasWithdrawal = events?.transactions.some(tx => tx.withdrawal > 0);
-                            const hasNotice = events?.notices.length > 0;
-                            const hasEvent = events?.events.length > 0;
-
-                            return (
-                                <button
-                                    key={day}
-                                    onClick={() => setSelectedDay(day)}
-                                    className={`relative aspect-square flex flex-col items-center justify-center rounded-2xl transition-all duration-200
-                    ${isSelected ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200 scale-110 z-10' : 'text-gray-700 hover:bg-gray-100'}
-                  `}
-                                >
-                                    <span className="text-xs font-bold leading-none">{day}</span>
-                                    <div className="flex gap-0.5 mt-1">
-                                        {hasDeposit && <div className={`w-1 h-1 rounded-full ${isSelected ? 'bg-white' : 'bg-blue-500'}`} />}
-                                        {hasWithdrawal && <div className={`w-1 h-1 rounded-full ${isSelected ? 'bg-white' : 'bg-red-500'}`} />}
-                                        {hasNotice && <div className={`w-1 h-1 rounded-full ${isSelected ? 'bg-white' : 'bg-purple-500'}`} />}
-                                        {hasEvent && <div className={`w-1 h-1 rounded-full ${isSelected ? 'bg-white' : 'bg-pink-500'}`} />}
-                                    </div>
-                                </button>
-                            );
-                        })}
-                    </div>
-                </div>
-
-                {/* Event Addition Form */}
-                {selectedDay && isAdmin && (
-                    <div className="bg-white rounded-3xl p-5 shadow-sm border border-gray-100 animate-fade-in">
-                        <label className="text-xs font-bold text-gray-400 mb-3 block">{month + 1}월 {selectedDay}일 일정 추가</label>
-                        <div className="flex gap-2">
-                            <input
-                                type="text"
-                                value={newEventTitle}
-                                onChange={e => setNewEventTitle(e.target.value)}
-                                placeholder="어떤 활동인가요?"
-                                className="flex-1 h-12 px-4 rounded-xl bg-gray-50 border border-gray-100 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all text-sm font-medium"
-                                onKeyDown={e => e.key === 'Enter' && handleAddEvent()}
-                            />
-                            <button
-                                onClick={handleAddEvent}
-                                disabled={isSaving || !newEventTitle.trim()}
-                                className="w-12 h-12 bg-indigo-600 text-white rounded-xl flex items-center justify-center shadow-lg shadow-indigo-100 disabled:opacity-50 active:scale-95 transition-all"
-                            >
-                                <span className="material-icons-round">add</span>
-                            </button>
-                        </div>
-                    </div>
-                )}
-
-                {selectedDay && !isAdmin && (
-                    <div className="bg-white rounded-3xl p-5 shadow-sm border border-gray-100 animate-fade-in">
-                        <p className="text-sm font-bold text-gray-700">일정 등록은 관리자 김봉정만 할 수 있습니다.</p>
-                        <p className="mt-2 text-xs text-gray-400">회원은 일정과 공지, 장부 기록을 조회만 할 수 있습니다.</p>
-                    </div>
-                )}
-
-                {/* Selected Day Details */}
-                <div className="space-y-3">
-                    <h3 className="text-sm font-black text-gray-800 flex items-center gap-2 px-1">
-                        <span className="w-1.5 h-4 bg-indigo-500 rounded-full"></span>
-                        {selectedDay}일 상세 내역
-                    </h3>
-
-                    {!selectedEvents || (selectedEvents.transactions.length === 0 && selectedEvents.notices.length === 0 && selectedEvents.events.length === 0) ? (
-                        <div className="bg-white rounded-3xl p-8 text-center border border-dashed border-gray-200">
-                            <div className="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-3">
-                                <span className="material-icons-round text-gray-300">event_busy</span>
-                            </div>
-                            <p className="text-gray-400 text-xs font-medium">등록된 일정이 없습니다.</p>
-                        </div>
-                    ) : (
-                        <div className="space-y-3">
-                            {/* Notices First */}
-                            {selectedEvents.notices.map(notice => (
-                                <div key={notice.id} className="bg-purple-50 border border-purple-100 rounded-3xl p-5 shadow-sm">
-                                    <div className="flex items-center gap-2 mb-2 text-purple-600">
-                                        <span className="material-icons-round text-sm">campaign</span>
-                                        <span className="text-[10px] font-black uppercase tracking-widest">공지사항</span>
-                                    </div>
-                                    <p className="text-[13px] text-gray-700 font-bold leading-relaxed">{notice.content}</p>
-                                </div>
-                            ))}
-
-                            {/* Events */}
-                            {selectedEvents.events.map(evt => (
-                                <div key={evt.id} className="bg-pink-50 border border-pink-100 rounded-3xl p-5 shadow-sm">
-                                    <div className="flex items-center justify-between mb-2">
-                                        <div className="flex items-center gap-2 text-pink-600">
-                                            <span className="material-icons-round text-sm">celebration</span>
-                                            <span className="text-[10px] font-black uppercase tracking-widest">이벤트</span>
-                                        </div>
-                                        {isAdmin && (
-                                            <button
-                                                onClick={() => handleDeleteEvent(evt.id)}
-                                                className="w-8 h-8 rounded-lg bg-white/50 hover:bg-red-50 text-red-500 transition-colors flex items-center justify-center"
-                                                title="삭제"
-                                            >
-                                                <span className="material-icons-round text-sm">delete</span>
-                                            </button>
-                                        )}
-                                    </div>
-                                    <p className="text-[13px] text-gray-800 font-black leading-relaxed">{evt.title}</p>
-                                    <div className="flex items-center gap-1 mt-2">
-                                        <div className="w-4 h-4 rounded-full bg-pink-200 flex items-center justify-center overflow-hidden">
-                                            <span className="material-icons-round text-[10px] text-pink-600">person</span>
-                                        </div>
-                                        <span className="text-[10px] text-gray-400 font-bold">{evt.user}</span>
-                                    </div>
-                                </div>
-                            ))}
-
-                            {/* Transactions */}
-                            {selectedEvents.transactions.map(tx => {
-                                const isDeposit = tx.deposit > 0;
-                                return (
-                                    <div key={tx.id} className="bg-white rounded-3xl p-5 border border-gray-100 flex justify-between items-center shadow-sm">
-                                        <div className="flex flex-col gap-1 min-w-0 mr-4">
-                                            <span className="text-sm font-black text-gray-800 leading-tight whitespace-normal break-all">{tx.content}</span>
-                                            <div className="flex items-center gap-1.5">
-                                                <span className={`text-[9px] font-black px-2 py-0.5 rounded-md ${isDeposit ? 'bg-blue-50 text-blue-600' : 'bg-red-50 text-red-600'}`}>
-                                                    {isDeposit ? '입금' : '지출'}
-                                                </span>
-                                            </div>
-                                        </div>
-                                        <div className="text-right">
-                                            <p className={`text-md font-black ${isDeposit ? 'text-blue-600' : 'text-rose-500'}`}>
-                                                {isDeposit ? '+' : '-'}₩{new Intl.NumberFormat('ko-KR').format(isDeposit ? tx.deposit : tx.withdrawal)}
-                                            </p>
-                                            <p className="text-[10px] text-gray-400 font-bold opacity-70">잔액 ₩{tx.balance.toLocaleString()}</p>
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    )}
-                </div>
-            </div>
+  return (
+    <div className="grid gap-4 xl:grid-cols-[1.7fr_1fr]">
+      <section className="card p-4 sm:p-5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[19px] font-extrabold tracking-tight">{monthLabel}</h2>
+          <div className="flex items-center gap-1">
+            <button type="button" onClick={() => move(-1)} className="btn-ghost h-9 w-9 rounded-xl p-0" aria-label="이전 달"><Icon name="chevron_left" size={20} /></button>
+            <button type="button" onClick={() => { const now = new Date(); setCursor({ year: now.getFullYear(), month: now.getMonth() }); setSelected(today); }} className="btn-ghost px-2 py-1 text-[12px]">오늘</button>
+            <button type="button" onClick={() => move(1)} className="btn-ghost h-9 w-9 rounded-xl p-0" aria-label="다음 달"><Icon name="chevron_right" size={20} /></button>
+          </div>
         </div>
-    );
+
+        <div className="mt-4 grid grid-cols-7 gap-1 text-center text-[11px] font-bold">
+          {WEEKDAYS.map((day, index) => (
+            <span key={day} className={index === 0 ? 'text-negative' : index === 6 ? 'text-[#1B64DA]' : 'text-muted'}>{day}</span>
+          ))}
+        </div>
+
+        <div className="mt-1.5 grid grid-cols-7 gap-1">
+          {cells.map((cell, index) => {
+            if (!cell.inMonth) return <div key={`empty-${index}`} className="min-h-[64px] sm:min-h-[82px]" />;
+            const dayEvents = eventsOn(cell.key);
+            const isToday = cell.key === today;
+            const isSelected = cell.key === selected;
+            return (
+              <button
+                key={cell.key}
+                type="button"
+                onClick={() => setSelected(cell.key)}
+                className={`relative flex min-h-[64px] flex-col items-start gap-1 rounded-xl border p-1.5 text-left transition sm:min-h-[82px] sm:p-2 ${
+                  isSelected ? 'border-[#3182F6] bg-[#F5FAFF]' : 'border-transparent hover:border-[#E5E8EB] hover:bg-[#F8FAFC]'
+                }`}
+              >
+                <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold ${isToday ? 'bg-[#3182F6] text-white' : 'text-sub'}`}>{cell.day}</span>
+                <div className="flex w-full flex-col gap-0.5">
+                  {dayEvents.slice(0, 2).map((event, i) => (
+                    <span key={i} className="truncate rounded bg-[#E8F3FF] px-1 py-0.5 text-[9px] font-bold text-[#1B64DA] sm:text-[10px]">{event.title}</span>
+                  ))}
+                  {dayEvents.length > 2 && <span className="text-[9px] font-bold text-muted">+{dayEvents.length - 2}</span>}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <div className="space-y-4">
+        <section className="card p-4 sm:p-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="section-title">{formatDateWithWeekday(selected)}</h3>
+              <p className="mt-0.5 text-[11px] font-medium text-muted">{selectedEvents.length}개의 일정</p>
+            </div>
+            {isAdmin && (
+              <button type="button" onClick={() => { setDate(selected); setAddOpen(true); }} className="btn-primary px-3 py-2 text-[12px]"><Icon name="add" size={16} /> 일정</button>
+            )}
+          </div>
+          <div className="mt-3 space-y-2">
+            {selectedEvents.length === 0 && <p className="rounded-xl bg-[#F7F8FA] px-3 py-5 text-center text-[12px] font-semibold text-muted">등록된 일정이 없습니다.</p>}
+            {selectedEvents.map((event, index) => (
+              <div key={index} className="rounded-2xl border border-[#EEF0F2] px-3.5 py-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1.5 text-[13px] font-extrabold">
+                      {event.source === 'notice' && <Icon name="event" size={15} className="text-[#1B64DA]" />}
+                      <span className="truncate">{event.title}</span>
+                    </p>
+                    <p className="mt-0.5 text-[11px] font-semibold text-muted">
+                      {event.source === 'notice'
+                        ? `모임 공지 · ${event.time || '시간 미정'} · ${event.location || '장소 미정'}`
+                        : '등록 일정'}
+                    </p>
+                  </div>
+                  {isAdmin && event.source !== 'notice' && event.id && (
+                    <button type="button" onClick={() => void removeEvent(event.id!)} className="text-negative" aria-label="일정 삭제">
+                      <Icon name="delete" size={16} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="card p-4 sm:p-5">
+          <h3 className="section-title">이번 달 모임</h3>
+          <div className="mt-2 space-y-1.5">
+            {meetings
+              .filter((meeting) => meeting.date.startsWith(`${cursor.year}-${String(cursor.month + 1).padStart(2, '0')}`))
+              .map((meeting, index) => (
+                <div key={index} className="flex items-center gap-2 text-[12px]">
+                  <Badge tone="blue">{meeting.date.slice(5).replace('-', '/')}</Badge>
+                  <span className="min-w-0 flex-1 truncate font-bold">{meeting.title}</span>
+                </div>
+              ))}
+            {meetings.filter((meeting) => meeting.date.startsWith(`${cursor.year}-${String(cursor.month + 1).padStart(2, '0')}`)).length === 0 && (
+              <p className="rounded-xl bg-[#F7F8FA] px-3 py-4 text-center text-[12px] font-semibold text-muted">이번 달 모임 일정이 없습니다.</p>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="일정 등록" width="max-w-md">
+        <form onSubmit={submit} className="space-y-3">
+          <Field label="날짜"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="input" /></Field>
+          <Field label="일정"><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="예: 정규모임(부산)" className="input" /></Field>
+          <button type="submit" disabled={busy || !title.trim()} className="btn-primary w-full py-3">{busy ? '등록 중…' : '등록'}</button>
+        </form>
+      </Modal>
+    </div>
+  );
 }

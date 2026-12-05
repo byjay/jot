@@ -1,76 +1,29 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ko">
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport"
-    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F2F4F6" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="robots" content="noindex,nofollow" />
 
-  <!-- Aggressive Cache Busting -->
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <meta http-equiv="Pragma" content="no-cache">
-  <meta http-equiv="Expires" content="0">
+  <title>사이좋계 — 우리 모임 장부</title>
+  <meta name="description" content="우리은행 모임통장 입출금 장부, 회비 완납 현황, 1/N 정산, 공지와 영수증을 한 화면에서 관리합니다." />
 
-  <!-- AGGRESSIVE CACHE BUSTING - Version 2026.02.13.0820 -->
-  <script src="/cache-bust.js"></script>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="manifest" href="/manifest.json" />
 
-  <!-- KakaoTalk In-App Browser Fix -->
-  <script>
-    var userAgent = navigator.userAgent.toLowerCase();
-    var isKakaoTalk = /kakaotalk/i.test(userAgent);
-    var isInAppBrowser = /instagram|fban|fbav/i.test(userAgent);
-    var isKakaoAuthCallback = /[?&](code|error)=/.test(window.location.search);
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" as="style" crossorigin
+    href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" />
 
-    if (isKakaoTalk && !isKakaoAuthCallback) {
-      // KakaoTalk specific redirect
-      var currentUrl = encodeURIComponent(window.location.href);
-      window.location.href = 'kakaotalk://web/openExternal?url=' + currentUrl;
-    } else if (isInAppBrowser) {
-      // Other in-app browsers
-      alert('외부 브라우저에서 열어주세요!');
-    }
-  </script>
-
-  <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.5/kakao.min.js" crossorigin="anonymous"></script>
-
-  <!-- PWA Manifest -->
-  <link rel="manifest" href="/manifest.json">
-
-  <!-- Favicon & App Icons -->
-  <link rel="icon" type="image/png" href="https://jot.blogreet.com/ledger_app_icon.png">
-  <link rel="apple-touch-icon" href="https://jot.blogreet.com/ledger_app_icon.png">
-  <link rel="shortcut icon" href="https://jot.blogreet.com/ledger_app_icon.png">
-
-  <!-- SEO & Meta Tags -->
-  <title>사이좋계 장부 - 똑똑한 금융 가계부</title>
-  <meta name="description" content="사이좋계 장부 - 자동 정산, 통계 분석, AI 비서 기능까지 지원하는 프리미엄 장부 서비스입니다.">
-  <meta name="keywords" content="장부, 가계부, 자산관리, 정산, 금융, AI비서, 사이좋계">
-  <link rel="canonical" href="https://jot.blogreet.com/" />
-
-  <!-- Open Graph / Facebook -->
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://jot.blogreet.com/">
-  <meta property="og:title" content="사이좋계 장부">
-  <meta property="og:description" content="자동 정산과 스마트한 관리로 완성하는 우리 공동체의 똑똑한 장부.">
-  <meta property="og:image" content="https://jot.blogreet.com/ledger_app_icon.png">
-
-  <!-- Twitter -->
-  <meta property="twitter:card" content="summary_large_image">
-  <meta property="twitter:url" content="https://jot.blogreet.com/">
-  <meta property="twitter:title" content="사이좋계 장부">
-  <meta property="twitter:description" content="자동 정산과 스마트한 관리로 완성하는 우리 공동체의 똑똑한 장부.">
-  <meta property="twitter:image" content="https://jot.blogreet.com/ledger_app_icon.png">
-
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap"
-    rel="stylesheet">
-  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
-  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-  <link rel="stylesheet" href="/inline-style.css">
-  <link rel="stylesheet" href="/index.css">
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="사이좋계 — 우리 모임 장부" />
+  <meta property="og:description" content="모임통장 장부·회비 정산·공지를 한 화면에서." />
 </head>
 
 <body>

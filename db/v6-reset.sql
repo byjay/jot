@@ -1,0 +1,15 @@
+DROP TABLE IF EXISTS transactions;
+DROP TABLE IF EXISTS notices;
+DROP TABLE IF EXISTS receipts;
+DROP TABLE IF EXISTS claims;
+DROP TABLE IF EXISTS events;
+DROP TABLE IF EXISTS votes;
+DROP TABLE IF EXISTS vote_options;
+DROP TABLE IF EXISTS vote_records;
+DROP TABLE IF EXISTS chat_logs;
+DROP TABLE IF EXISTS activity_logs;
+DROP TABLE IF EXISTS members;
+DROP TABLE IF EXISTS meeting_splits;
+DROP TABLE IF EXISTS settings;
+DROP TABLE IF EXISTS webhook_events;
+DROP TABLE IF EXISTS rate_events;
