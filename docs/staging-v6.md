@@ -72,5 +72,5 @@ git checkout wrangler.toml   # 운영 설정 복원
 1. **카카오 스테이징 콜백 미등록** — 카카오 콘솔에 `https://jot-staging.pages.dev/auth/kakao/callback`이 없고 콘솔 권한이 없어 실제 카카오 로그인 완료는 검증하지 못했다. 리다이렉트·state 검증까지는 검증됨. 콘솔에서 Redirect URI 한 줄 추가하면 동작한다.
 2. **AI 자유 대화** — 스테이징에 `GROQ_API_KEY`가 없어 규칙 응답으로 동작. 키를 넣으면 자유 대화로 확장된다.
 3. **영수증 OCR** — 스테이징에서는 사진 + 수기 금액/품목 입력으로 저장. 자동 분석은 Vision 키 설정 후 연결.
-4. **`/bat`** — 기존 멀티테넌트 워커 함수를 그대로 포함(200 확인). `BAT_KV` 바인딩은 `wrangler.staging.toml`에 유지.
+4. **`/bat`** — 기존 멀티테넌트 워커를 그대로 포함하고, KV 바인딩이 없는 스테이징에서는 D1 기반 KV 호환 어댑터(`functions/bat/[[path]].js`)로 동작하도록 했다(`/bat` 200, `/bat/api/fixture·list·notice` 200). 프로덕션은 실제 `BAT_KV`를 그대로 쓴다.
 5. **프로덕션 전환 전 확인** — ① 운영 D1 백업(`wrangler d1 export jot-db`) ② `jot-db`에 `v6-schema.sql` 적용(기존 테이블 컬럼명 차이 주의) ③ `members` 명부 채우기 ④ `SESSION_SECRET`·`WOORI_WEBHOOK_SECRET` 신규 발급 ⑤ 카카오 Redirect URI 유지 ⑥ `verify-security.sh https://jot.codeb.app` 전수 통과 후에만 컷오버.
