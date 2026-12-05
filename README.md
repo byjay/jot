@@ -1,3 +1,5 @@
+> **2026-12-05 스테이징 재구축본** — 라이브 `jot.codeb.app`(FINTECH_V6) 기준으로 화면·기능을 다시 구현하고 서명 세션·카카오 서버 OAuth·전 API 인증 가드·데스크톱 반응형 디자인을 적용했다. 배포: `https://jot-staging.pages.dev` (브랜치 `feat/fintech-v6-staging`). 상세: [docs/staging-v6.md](docs/staging-v6.md)
+
 # 사이좋계 장부 (JOT)
 
 JOT는 모임 회비, 입출금 장부, 미납 현황, 공지, 일정, 투표, 영수증 청구를 한 화면에서 관리하는 React 기반 장부 앱입니다. Cloudflare Pages와 D1을 사용하며, AI 채팅을 통해 장부 업데이트와 관리자 업무 등록을 보조합니다.
