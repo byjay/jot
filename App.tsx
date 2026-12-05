@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { BootstrapData, SessionInfo, TabId } from './lib/types';
+import { parseTxDate } from './lib/format';
 import { api } from './lib/api';
 import { Icon, Logo, Avatar, useToast, Badge } from './components/ui';
 import Login from './components/Login';
@@ -347,9 +348,15 @@ function NotificationCenter({
 }) {
   if (!open) return null;
   const notices = (data?.notices || []).filter((n) => !n.expiredAt).slice(0, 5);
-  const upcoming = (data?.events || [])
-    .filter((e) => e.date >= new Date().toISOString().slice(0, 10))
-    .sort((a, b) => a.date.localeCompare(b.date))
+  const isoToday = new Date().toISOString().slice(0, 10);
+  const upcoming = [
+    ...(data?.events || []).map((e) => ({ id: `e-${e.id}`, title: e.title, iso: parseTxDate(e.date)?.key || e.date })),
+    ...(data?.notices || [])
+      .filter((n) => n.type === 'meeting' && n.meetingDate)
+      .map((n) => ({ id: `n-${n.id}`, title: n.content, iso: parseTxDate(n.meetingDate)?.key || String(n.meetingDate) })),
+  ]
+    .filter((e) => e.iso >= isoToday)
+    .sort((a, b) => a.iso.localeCompare(b.iso))
     .slice(0, 3);
   const unpaid = data && data.meetingSplits
     ? Object.values(data.meetingSplits)
@@ -402,7 +409,7 @@ function NotificationCenter({
           {upcoming.length === 0 && <p className="rounded-xl bg-[#F7F8FA] px-3 py-4 text-center text-[12px] font-semibold text-muted">예정된 일정이 없습니다.</p>}
           {upcoming.map((event) => (
             <button key={event.id} type="button" onClick={() => onGo('calendar')} className="mb-1.5 flex w-full items-center gap-3 rounded-2xl bg-[#F7F8FA] px-3.5 py-2.5 text-left">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[11px] font-black text-primary shadow-sm">{event.date.slice(5).replace('-', '/')}</span>
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[11px] font-black text-primary shadow-sm">{event.iso.slice(5).replace('-', '/')}</span>
               <span className="min-w-0 flex-1 truncate text-[13px] font-bold">{event.title}</span>
             </button>
           ))}
