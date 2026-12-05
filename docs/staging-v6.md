@@ -74,3 +74,17 @@ git checkout wrangler.toml   # 운영 설정 복원
 3. **영수증 OCR** — 스테이징에서는 사진 + 수기 금액/품목 입력으로 저장. 자동 분석은 Vision 키 설정 후 연결.
 4. **`/bat`** — 기존 멀티테넌트 워커를 그대로 포함하고, KV 바인딩이 없는 스테이징에서는 D1 기반 KV 호환 어댑터(`functions/bat/[[path]].js`)로 동작하도록 했다(`/bat` 200, `/bat/api/fixture·list·notice` 200). 프로덕션은 실제 `BAT_KV`를 그대로 쓴다.
 5. **프로덕션 전환 전 확인** — ① 운영 D1 백업(`wrangler d1 export jot-db`) ② `jot-db`에 `v6-schema.sql` 적용(기존 테이블 컬럼명 차이 주의) ③ `members` 명부 채우기 ④ `SESSION_SECRET`·`WOORI_WEBHOOK_SECRET` 신규 발급 ⑤ 카카오 Redirect URI 유지 ⑥ `verify-security.sh https://jot.codeb.app` 전수 통과 후에만 컷오버.
+
+### 7-1. 운영 D1 마이그레이션 주의 (컷오버 전 필수)
+
+운영 `jot-db`의 기존 테이블은 컬럼명이 다르다. `v6-schema.sql`은 `CREATE TABLE IF NOT EXISTS`라 기존 테이블을 바꾸지 않으므로, 그대로 배포하면 영수증·청구 조회가 깨진다. 컷오버 전에 아래 매핑으로 마이그레이션한다.
+
+| 테이블 | 기존 | 신규 |
+| --- | --- | --- |
+| receipts | `data_url`, `purchase_date`, `created_at` | `dataUrl`, `purchaseDate`, `createdAt` |
+| claims | `receipt_url`, `created_at`, `expired_at` | `receiptUrl`, `createdAt`, `expiredAt` |
+| members | `id`, `created_at`, `updated_at` | `joined_at` 추가(기존 컬럼 유지 가능) |
+| notices | 8컬럼 | `expiresAt`, `expiredAt`, `settlementData`, `receiptUrls`, `targetAmount`, `memberCount`, `perMemberAmount` 추가 |
+| transactions | `id INTEGER` | `id TEXT`(신규 적재 시 문자열 ID) |
+
+권장 절차: ① `wrangler d1 export jot-db`로 백업 → ② 새 테이블(`*_v6`) 생성 후 `INSERT ... SELECT`로 이관 → ③ 이름 교체 → ④ `verify-security.sh https://jot.codeb.app` 통과 확인. 스테이징처럼 데이터가 비어 있으면 `v6-reset.sql` 후 `v6-schema.sql`·`v6-seed.sql`로 재구성하면 된다.
