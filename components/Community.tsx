@@ -190,9 +190,12 @@ function Notices({
                 <Field label="장소"><input value={meetingLocation} onChange={(e) => setMeetingLocation(e.target.value)} placeholder="예: 창원" className="input py-2.5" /></Field>
               </div>
             )}
-            <div className="mt-3 flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-muted">{displayName} 작성 중 · 등록 시 카톡 공유 문구가 만들어집니다</span>
-              <button type="submit" disabled={busy || !content.trim()} className="btn-primary px-4 py-2.5 text-[13px]">
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-muted">
+                <span className="hidden sm:inline">{displayName} 작성 중 · 등록 시 카톡 공유 문구가 만들어집니다</span>
+                <span className="sm:hidden">{displayName} 작성 중</span>
+              </span>
+              <button type="submit" disabled={busy || !content.trim()} className="btn-primary shrink-0 whitespace-nowrap px-4 py-2.5 text-[13px]">
                 <Icon name="send" size={16} /> {busy ? '등록 중…' : '공지 등록'}
               </button>
             </div>
