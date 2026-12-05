@@ -1,0 +1,58 @@
+[
+  {
+    "viewport": "desktop-1440",
+    "console_errors": [],
+    "page_errors": [],
+    "failed_requests": [],
+    "tabs": {
+      "home": {
+        "title_visible": true,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflow_x": 0
+      },
+      "ledger": {
+        "title_visible": true,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflow_x": 0
+      },
+      "stats": {
+        "title_visible": true,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflow_x": 0
+      },
+      "community": {
+        "title_visible": true,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflow_x": 0
+      },
+      "settlement": {
+        "title_visible": true,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflow_x": 0
+      },
+      "calendar": {
+        "title_visible": true,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflow_x": 0
+      },
+      "menu": {
+        "title_visible": true,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflow_x": 0
+      },
+      "admin": {
+        "title_visible": true,
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflow_x": 0
+      }
+    }
+  }
+]

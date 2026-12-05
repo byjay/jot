@@ -1,0 +1,38 @@
+== 무세션 읽기 차단 ==
+ok   무세션 GET /api/ledger                      401
+ok   무세션 GET /api/notices                     401
+ok   무세션 GET /api/meeting-splits              401
+ok   무세션 GET /api/receipts                    401
+ok   무세션 GET /api/bootstrap                   401
+ok   무세션 GET /api/members                     401
+ok   무세션 GET /api/claims                      401
+ok   무세션 GET /api/votes                       401
+ok   무세션 GET /api/events                      401
+ok   무세션 GET /api/logs (관리자)            401
+== 세션 프로브 ==
+ok   GET /api/auth/me (미인증)                   200
+ok   GET /api/auth/me 미인증 응답              포함
+== 구 인증·하드코딩 비번 ==
+ok   POST /api/auth (폐기됨)                     410
+ok   POST /api/auth/admin 잘못된 비번          401
+== 무세션 쓰기 차단 ==
+ok   무세션 POST /api/ledger                     401
+ok   무세션 POST /api/notices                    401
+ok   무세션 POST /api/meeting-splits             401
+ok   무세션 POST /api/receipts                   401
+ok   무세션 POST /api/claims                     401
+ok   무세션 POST /api/votes                      401
+ok   무세션 POST /api/events                     401
+ok   무세션 POST /api/ledger/import              401
+== 카카오 OAuth ==
+ok   GET /auth/kakao/login                          302 kauth.kakao.com
+ok   GET /auth/kakao/callback                       state 검증
+== 우리은행 웹훅 서명 ==
+ok   POST /api/woori-webhook 서명 없음          401
+ok   POST /api/woori-webhook 잘못된 서명       401
+== 공개 번들 비밀값 부재 ==
+ok   하드코딩 비밀번호 2239                 없음
+ok   우회 파라미터 kakao_login                없음
+ok   ADMIN_PASSWORD 참조                          없음
+
+전부 통과

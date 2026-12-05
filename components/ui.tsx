@@ -103,7 +103,7 @@ export const Segmented = <T extends string>({
   className?: string;
   size?: 'sm' | 'md';
 }) => (
-  <div className={`inline-flex items-center gap-0.5 rounded-full bg-[#F2F4F6] p-0.5 ${className}`}>
+  <div className={`no-scrollbar inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-[#F2F4F6] p-0.5 ${className}`}>
     {options.map((option) => {
       const active = option.value === value;
       return (
@@ -111,11 +111,15 @@ export const Segmented = <T extends string>({
           key={option.value}
           type="button"
           onClick={() => onChange(option.value)}
-          className={`inline-flex items-center gap-1 rounded-full font-bold transition ${
+          className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full font-bold transition ${
             size === 'sm' ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-1.5 text-[12px]'
           } ${active ? 'bg-white text-ink shadow-sm' : 'text-sub hover:text-ink'}`}
         >
-          {option.icon && <Icon name={option.icon} size={14} />}
+          {option.icon && (
+            <span className="hidden sm:inline-flex">
+              <Icon name={option.icon} size={14} />
+            </span>
+          )}
           {option.label}
         </button>
       );
